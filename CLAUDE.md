@@ -13,6 +13,11 @@
   - les scénarios à tester (cas nominaux, cas d'erreur, cas limites) ;
   - pour chaque scénario : prérequis, étapes (requête HTTP, payload), résultat attendu (code HTTP, réponse, état en BDD) ;
   - les tests automatisés écrits ou à écrire (Feature / Unit).
+- **Tickets sur Notion** : les tickets sont dans Notion. L'utilisateur donne le numéro du ticket (ex. `KAN-13`) ;
+  il faut alors :
+  1. retrouver le ticket dans Notion et traiter ses tâches **backend** uniquement ;
+  2. **commiter** le travail ;
+  3. **cocher** dans le ticket Notion les tâches backend traitées (après le commit, pas avant).
 
 ---
 
@@ -290,6 +295,17 @@ public function toDTO(): CheckInDTO
 - `Song` et `SongSection` ciblent la colonne `uuid` (`uniqueIds()`) : `HasUuids` visait sinon la clé `id`, entière. Huit autres
   modèles ont le même défaut (`Libretto`, `Prayer`, `UserPayment`, `SongLibretto`, `LinkType`, `MassPart`, `SongLink`,
   `SongTheme`), non corrigé ici.
+
+### Ajout d'un cantique (KAN-13)
+
+- Ajout (US-01) : `POST /api/songs` (`CreateSongAction`, `CreateSongRequest`), **admin seulement**. Rien de nouveau côté code : la
+  route, la Policy et l'enregistrement viennent de KAN-38 et KAN-18 ; KAN-13 ajoute la couverture de tests des champs du cantique.
+- Champs : `title` (obligatoire, 255 au plus), `author` (255), `reference` (50), `notes` (2000), tous facultatifs sauf le titre ;
+  `sections` (voir KAN-38). Chaîne vide lue comme absente (`null`), espaces autour des valeurs retirés.
+- Points ouverts, non traités : doublons (deux cantiques de même titre ou de même référence sont acceptés), thème liturgique
+  (champ de la maquette d'édition, reporté à KAN-23), au moins une section ou non.
+- **Vérifié** : `CreateSongTest` (20 tests), suite `tests/Feature/Song` (158 réussis) sous SQLite, `pint --test`. **Non vérifié** :
+  PostgreSQL (laissé à la CI), texte du ticket Jira (connecteur Atlassian non authentifié).
 
 ### Présences (KAN-12)
 
