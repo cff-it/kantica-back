@@ -10,6 +10,8 @@ use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\SongController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserImportController;
+use App\Models\Event;
+use App\Models\Song;
 use App\Models\User;
 use App\Models\UserProfile;
 use Illuminate\Support\Facades\Route;
@@ -60,6 +62,10 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
     Route::put('/members/{member}', [MemberController::class, 'update'])
         ->whereNumber('member')
         ->can('update', UserProfile::class);
+    // Attribution de la voix seule (KAN-34, US-10) : la fiche complète n'est pas demandée
+    Route::put('/members/{member}/voice', [MemberController::class, 'assignVoice'])
+        ->whereNumber('member')
+        ->can('update', UserProfile::class);
 
     // ── Validation des membres ──────────────────────────────────────────
     Route::post('/members/{member}/validate', [MemberController::class, 'validateAccount'])
@@ -70,12 +76,25 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
         ->can('export', User::class);
 
     // ── Répertoire chants ───────────────────────────────────────────────
-    Route::prefix('songs')->group(function () {
-        Route::get('/', [SongController::class, 'index']);
-        Route::post('/', [SongController::class, 'store']);
-        Route::get('/{song}', [SongController::class, 'show']);
-        Route::put('/{song}', [SongController::class, 'update']);
-        Route::delete('/{song}', [SongController::class, 'destroy']);
+    // `{song}` : 18 chiffres au plus, sous PHP_INT_MAX, pour toutes les routes du groupe. Un identifiant non numérique ou
+    // trop grand donne un 404, au lieu d'une erreur 500 sur le paramètre `int $song` du contrôleur (`whereNumber`
+    // laissait passer les nombres trop grands)
+    Route::prefix('songs')->where(['song' => '[0-9]{1,18}',])->group(function () {
+        // Répertoire (KAN-18, US-04) : `?search=` (titre ou auteur) et `?page=`
+        Route::get('/', [SongController::class, 'index'])
+            ->can('viewAny', Song::class);
+        // Chaque route contrôle le rôle elle-même, avec la classe (403 avant tout 404) : lecture pour les trois rôles,
+        // ajout, modification et suppression pour l'admin (KAN-13). Avant, tout compte validé pouvait écrire. Les
+        // FormRequests le vérifient aussi (UpdateSongRequest avec le cantique, lu grâce à la contrainte de `{song}`)
+        Route::post('/', [SongController::class, 'store'])
+            ->can('create', Song::class);
+        // Un cantique se lit avec le même droit que la liste : un compte sans rôle reçoit un 403, avant tout 404
+        Route::get('/{song}', [SongController::class, 'show'])
+            ->can('viewAny', Song::class);
+        Route::put('/{song}', [SongController::class, 'update'])
+            ->can('update', Song::class);
+        Route::delete('/{song}', [SongController::class, 'destroy'])
+            ->can('delete', Song::class);
     });
 
     // ── Liturgie messes ─────────────────────────────────────────────────
@@ -102,19 +121,41 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
                 ->middleware('can:view,userImport');
         });
 
-        Route::get('/', [UserController::class, 'index']);
-        Route::post('/', [UserController::class, 'store']);
-        Route::get('/{user}', [UserController::class, 'show']);
-        Route::post('/{user}/roles', [UserController::class, 'assignRole']);
+        // Réservées à l'admin (KAN-35) : « Gestion des rôles » et comptes. Identifiants bruts et Policy appelée avec la
+        // classe : le refus 403 passe avant tout 404
+        Route::get('/', [UserController::class, 'index'])
+            ->can('viewAny', User::class);
+        Route::post('/', [UserController::class, 'store'])
+            ->can('create', User::class);
+        Route::get('/{user}', [UserController::class, 'show'])
+            ->whereNumber('user')
+            ->can('viewAny', User::class);
+        // Un seul rôle par compte : remplace l'ancien POST /{user}/roles, qui ajoutait un rôle sans retirer les autres
+        Route::put('/{user}/role', [UserController::class, 'assignRole'])
+            ->whereNumber('user')
+            ->can('assignRole', User::class);
     });
 
     // ── Événements ──────────────────────────────────────────────────────
     Route::prefix('events')->group(function () {
         Route::get('/', [EventController::class, 'index']);
-        Route::post('/', [EventController::class, 'store']);
+        // Création (KAN-12, « Nouvel événement ») : Secrétaire et Admin, Policy appelée avec la classe (403 avant tout)
+        Route::post('/', [EventController::class, 'store'])->can('create', Event::class);
+        // Choix de l'événement des présences (KAN-12) : à déclarer avant `/{event}`, qui n'a pas de contrainte numérique
+        // et prendrait « attendance-overview » pour un identifiant
+        Route::get('/attendance-overview', [EventController::class, 'attendanceOverview'])
+            ->can('manageAttendances', Event::class);
         Route::get('/{event}', [EventController::class, 'show']);
         Route::post('/{event}/subscribe', [EventController::class, 'subscribe']);
         Route::post('/{event}/check-in', [EventController::class, 'checkIn']);
+        // Saisie des présences (KAN-12, US-11) : Secrétaire et Admin. Policy appelée avec la classe, sans événement : le
+        // refus 403 passe avant tout 404 ; `{event}` limité à 18 chiffres (sous PHP_INT_MAX), comme `{song}`
+        Route::get('/{event}/attendances', [EventController::class, 'attendances'])
+            ->where('event', '[0-9]{1,18}')
+            ->can('manageAttendances', Event::class);
+        Route::put('/{event}/attendances', [EventController::class, 'recordAttendances'])
+            ->where('event', '[0-9]{1,18}')
+            ->can('manageAttendances', Event::class);
     });
 
     // ── Paiements ───────────────────────────────────────────────────────
