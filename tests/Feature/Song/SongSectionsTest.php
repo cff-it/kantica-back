@@ -753,15 +753,17 @@ class SongSectionsTest extends TestCase
         $this->assertDatabaseCount('mass_song_sections', 2);
     }
 
-    public function test_an_empty_list_cannot_delete_the_sections_used_by_a_mass(): void
+    // Une liste vide est refusée par la requête (au moins une section, KAN-13) : pour atteindre la protection des messes avec
+    // toutes les sections utilisées absentes de la liste, on les remplace par une section neuve
+    public function test_replacing_all_the_sections_used_by_a_mass_is_refused(): void
     {
         $this->actingAsAdmin();
         $song = $this->song([[SectionType::Verse, 'Un',], [SectionType::Chorus, 'Deux',],]);
         $this->useInMass($song, ...$this->sectionIds($song));
 
-        $this->putJson("/api/songs/{$song->id}", $this->payload([]))
+        $this->putJson("/api/songs/{$song->id}", $this->payload([['type' => 'pont', 'text' => 'Neuf',],]))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['sections',]);
+            ->assertJsonValidationErrors(['sections' => 'Une section utilisée dans l\'ordre d\'une messe ne peut pas être supprimée.',]);
 
         $this->assertDatabaseCount('song_sections', 2);
         $this->assertDatabaseCount('mass_song_sections', 2);
