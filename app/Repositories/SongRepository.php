@@ -9,7 +9,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 class SongRepository
 {
     // Index unique de `songs.reference` (migration 2026_11_29_000000, KAN-13)
-    private const string REFERENCE_UNIQUE_INDEX = 'songs_reference_unique';
+    public const string REFERENCE_UNIQUE_INDEX = 'songs_reference_unique';
 
     public function all(): Collection
     {

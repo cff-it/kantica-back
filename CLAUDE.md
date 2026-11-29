@@ -321,9 +321,9 @@ public function toDTO(): CheckInDTO
   renvoyer de liste. `SongRequest::sectionsPresenceRules()` porte la différence entre l'ajout et la modification.
 - Thème liturgique (champ de la maquette d'édition) : reporté à KAN-23 (décision du 29/11), comme le filtre du répertoire.
 - **Vérifié** : `CreateSongTest` (38 tests : champs, bornes, référence unique à l'ajout et à la modification, course convertie
-  en 422, autre violation d'unicité relancée), `SongReferenceMigrationTest` (2 : doublons existants, NULL multiples),
-  `SongSectionsTest` (70) et `SaveSongAuthorizationTest` (10) mis à jour, suite `tests/Feature/Song` (181) et suite complète (860
-  réussis, 1 ignoré) sous SQLite, `pint --test` ; PostgreSQL (index unique, migration) par le job « Tests » de la CI.
+  en 422, autre violation d'unicité relancée), `SongReferenceMigrationTest` (3 : doublons existants, NULL multiples, nom de
+  l'index lu par `isReferenceViolation()`), `SongSectionsTest` (70) et `SaveSongAuthorizationTest` (10) mis à jour, suite
+  `tests/Feature/Song` (182) et suite complète (861 réussis, 1 ignoré) sous SQLite, `pint --test` ; PostgreSQL (index unique, migration) par le job « Tests » de la CI.
   **Non vérifié** : appels réels sur le back de dev.
 
 ### Présences (KAN-12)

@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\Song;
 
+use App\Repositories\SongRepository;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\TestCase;
@@ -67,5 +69,14 @@ class SongReferenceMigrationTest extends TestCase
         $this->insertSong('Encore sans référence', null);
         $this->expectException(UniqueConstraintViolationException::class);
         $this->insertSong('Doublon', '041');
+    }
+
+    // SongRepository::isReferenceViolation() reconnaît la violation au nom de l'index dans le message de la base (revue de la
+    // PR #24) : si la migration le renomme, ce test échoue au lieu d'un 500 silencieux sur une course
+    public function test_the_unique_index_has_the_name_the_repository_looks_for(): void
+    {
+        $names = array_column(Schema::getIndexes('songs'), 'name');
+
+        $this->assertContains(SongRepository::REFERENCE_UNIQUE_INDEX, $names);
     }
 }
