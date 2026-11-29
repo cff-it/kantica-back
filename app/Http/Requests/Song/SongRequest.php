@@ -12,9 +12,11 @@ use Illuminate\Validation\Rule;
  * avec la liste ordonnée de ses sections : `sections: [{id?, type: "couplet"|"refrain"|"pont", number?, text}]`.
  *
  * L'ordre de la liste est l'ordre des sections. Le numéro (Couplet 1, 2, 3) est saisi, facultatif et sans contrôle d'unicité.
- * Les sections ne sont pas obligatoires : un cantique peut être ajouté avant d'avoir ses paroles (point ouvert de KAN-38 :
- * au moins une section ?). À la modification, `sections` absent ou `null` laisse les sections inchangées, `[]` les supprime
- * toutes (sauf celles qu'une messe utilise : 422).
+ * Un cantique a au moins une section (KAN-13) : obligatoires à l'ajout ; à la modification, `sections` absent ou `null`
+ * laisse les sections inchangées, mais `[]` est refusé (422), faute de pouvoir supprimer toutes les paroles.
+ *
+ * La référence est unique dans le répertoire (KAN-13 : « la référence fait foi »). Comparaison exacte, après retrait des
+ * espaces : « 041 » et « 41 » sont deux références. Un cantique sans référence n'en réserve aucune.
  */
 abstract class SongRequest extends FormRequest
 {
@@ -30,11 +32,12 @@ abstract class SongRequest extends FormRequest
         return [
             'title'     => ['required', 'string', 'max:255',],
             'author'    => ['nullable', 'string', 'max:255',],
-            'reference' => ['nullable', 'string', 'max:50',],
+            // `ignore` : à la modification, le cantique garde sa propre référence ; absent de la route à l'ajout (aucune exclusion)
+            'reference' => ['nullable', 'string', 'max:50', Rule::unique('songs', 'reference')->ignore($this->route('song')),],
             'notes'     => ['nullable', 'string', 'max:'.self::NOTES_MAX_LENGTH,],
 
             // Chaque section est une écriture en base (et une règle `exists` à la modification) : la liste est bornée
-            'sections'          => ['nullable', 'array', 'max:'.self::SECTIONS_MAX_COUNT,],
+            'sections'          => [...$this->sectionsPresenceRules(), 'array', 'min:1', 'max:'.self::SECTIONS_MAX_COUNT,],
             'sections.*.id'     => $this->sectionIdRules(),
             'sections.*.type'   => ['required', Rule::enum(SectionType::class),],
             'sections.*.number' => ['nullable', 'integer', 'min:1', 'max:999',],
@@ -46,6 +49,9 @@ abstract class SongRequest extends FormRequest
     {
         return [
             'notes.max'                => 'Les notes ne peuvent pas dépasser :max caractères.',
+            'reference.unique'         => 'Cette référence est déjà utilisée par un autre cantique.',
+            'sections.required'        => 'Un cantique doit avoir au moins une section.',
+            'sections.min'             => 'Un cantique doit avoir au moins une section.',
             'sections.array'           => 'Les sections doivent être envoyées sous forme de liste.',
             'sections.max'             => 'Un cantique ne peut pas avoir plus de :max sections.',
             'sections.*.text.max'      => 'Le texte d\'une section ne peut pas dépasser :max caractères.',
@@ -61,6 +67,13 @@ abstract class SongRequest extends FormRequest
             'sections.*.text.required' => 'Le texte de la section est obligatoire.',
         ];
     }
+
+    /**
+     * Présence de `sections` : obligatoire à l'ajout, facultative à la modification (absente ou `null` : sections inchangées).
+     *
+     * @return list<string>
+     */
+    abstract protected function sectionsPresenceRules(): array;
 
     /**
      * Règles de `sections.*.id` : l'identifiant d'une section déjà enregistrée, qui ne peut venir que du cantique modifié.

@@ -59,7 +59,9 @@ docs {
   La position de chaque section est son rang dans la liste : pour réordonner, renvoyer la liste dans un autre ordre.
   Chaque section est remplacée en entier par ce qui est envoyé : sans `number`, la section n'a plus de numéro.
 
-  `sections` omis ou `null` : les sections existantes sont conservées. `sections: []` : toutes les sections sont supprimées.
+  `sections` omis ou `null` : les sections existantes sont conservées. `sections: []` : refusé (422), un cantique garde au moins
+  une section (KAN-13).
+  `reference` reste unique (KAN-13) : le cantique peut garder la sienne, mais pas prendre celle d'un autre (422 sur `reference`).
   Une section que l'ordre d'une messe utilise ne peut pas être supprimée : 422 sur `sections`, rien n'est enregistré (pas même le
   titre). Elle peut être modifiée ou déplacée. Blocage à confirmer avec la présidente avant US-18.
   Limites : 100 sections au plus, `text` de 5000 caractères au plus, `notes` de 2000 (422 sinon).

@@ -9,7 +9,8 @@ use Illuminate\Database\Seeder;
  * Cantiques de démonstration du répertoire (KAN-18) : les 13 cantiques de la maquette 03-Repertoire-et-voix/01-Repertoire,
  * avec leur auteur et leur référence, sans thème (le thème liturgique arrive avec KAN-23).
  *
- * Sert au développement et à la recette tant que l'ajout d'un cantique (KAN-13) n'existe pas. Se lance à la main
+ * Sert au développement et à la recette. Ces cantiques n'ont ni thème ni section : les paroles se saisissent en modifiant le
+ * cantique (KAN-13, un cantique modifié sans liste de sections garde les siennes). Se lance à la main
  * (`php artisan db:seed --class=SongReferenceSeeder`), jamais par `app:deploy`. Relancé, il ne crée que les titres absents
  * et ne modifie ni ne supprime aucun cantique.
  */

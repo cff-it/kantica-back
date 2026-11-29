@@ -133,15 +133,33 @@ class SongSectionsTest extends TestCase
         ], $this->storedSections($song));
     }
 
-    public function test_a_song_can_be_created_without_sections(): void
+    /**
+     * @return array<string, array{0: array<string, mixed>}>
+     */
+    public static function payloadsWithoutSections(): array
+    {
+        return [
+            'liste absente' => [['title' => 'Gloria',],],
+            'liste null'    => [['title' => 'Gloria', 'sections' => null,],],
+            'liste vide'    => [['title' => 'Gloria', 'sections' => [],],],
+        ];
+    }
+
+    /**
+     * Un cantique a au moins une section (KAN-13, réponse du 29/11 ; point ouvert de KAN-38) : rien n'est enregistré.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    #[DataProvider('payloadsWithoutSections')]
+    public function test_a_song_cannot_be_created_without_sections(array $payload): void
     {
         $this->actingAsAdmin();
 
-        $this->postJson('/api/songs', $this->payload(null))
-            ->assertCreated()
-            ->assertJsonPath('data.sections', []);
+        $this->postJson('/api/songs', $payload)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['sections' => 'Un cantique doit avoir au moins une section.',]);
 
-        $this->assertDatabaseCount('songs', 1);
+        $this->assertDatabaseCount('songs', 0);
         $this->assertDatabaseCount('song_sections', 0);
     }
 
@@ -313,17 +331,31 @@ class SongSectionsTest extends TestCase
         $this->assertSame([['couplet', 'Un', 0,], ['refrain', 'Deux', 1,],], $this->storedSections($song));
     }
 
-    public function test_an_empty_list_deletes_all_the_sections(): void
+    // Un cantique garde au moins une section (KAN-13) : une liste vide est refusée, ni les sections ni le titre ne changent
+    public function test_an_empty_list_is_refused_and_the_sections_are_kept(): void
     {
         $this->actingAsAdmin();
         $song = $this->song([[SectionType::Verse, 'Un',], [SectionType::Chorus, 'Deux',],]);
 
-        $this->putJson("/api/songs/{$song->id}", $this->payload([]))
-            ->assertOk()
-            ->assertJsonPath('data.sections', []);
+        $this->putJson("/api/songs/{$song->id}", $this->payload([], 'Titre modifié'))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['sections' => 'Un cantique doit avoir au moins une section.',]);
 
-        $this->assertDatabaseCount('song_sections', 0);
-        $this->assertDatabaseCount('songs', 1);
+        $this->assertSame('Gloria', $song->fresh()->title);
+        $this->assertSame([['couplet', 'Un', 0,], ['refrain', 'Deux', 1,],], $this->storedSections($song));
+    }
+
+    // Les cantiques enregistrés avant la règle (par exemple ceux du jeu de démonstration) n'ont aucune section : on peut
+    // les modifier sans renvoyer de liste, la règle ne s'applique qu'à une liste envoyée
+    public function test_a_song_without_sections_can_be_updated_without_sending_a_list(): void
+    {
+        $this->actingAsAdmin();
+        $song = $this->song();
+
+        $this->putJson("/api/songs/{$song->id}", $this->payload(null, 'Nouveau titre'))
+            ->assertOk()
+            ->assertJsonPath('data.title', 'Nouveau titre')
+            ->assertJsonPath('data.sections', []);
     }
 
     public function test_a_null_list_keeps_the_existing_sections(): void
@@ -721,15 +753,17 @@ class SongSectionsTest extends TestCase
         $this->assertDatabaseCount('mass_song_sections', 2);
     }
 
-    public function test_an_empty_list_cannot_delete_the_sections_used_by_a_mass(): void
+    // Une liste vide est refusée par la requête (au moins une section, KAN-13) : pour atteindre la protection des messes avec
+    // toutes les sections utilisées absentes de la liste, on les remplace par une section neuve
+    public function test_replacing_all_the_sections_used_by_a_mass_is_refused(): void
     {
         $this->actingAsAdmin();
         $song = $this->song([[SectionType::Verse, 'Un',], [SectionType::Chorus, 'Deux',],]);
         $this->useInMass($song, ...$this->sectionIds($song));
 
-        $this->putJson("/api/songs/{$song->id}", $this->payload([]))
+        $this->putJson("/api/songs/{$song->id}", $this->payload([['type' => 'pont', 'text' => 'Neuf',],]))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['sections',]);
+            ->assertJsonValidationErrors(['sections' => 'Une section utilisée dans l\'ordre d\'une messe ne peut pas être supprimée.',]);
 
         $this->assertDatabaseCount('song_sections', 2);
         $this->assertDatabaseCount('mass_song_sections', 2);

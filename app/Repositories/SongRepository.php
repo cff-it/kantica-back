@@ -4,9 +4,13 @@ namespace App\Repositories;
 
 use App\Models\Song;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\UniqueConstraintViolationException;
 
 class SongRepository
 {
+    // Index unique de `songs.reference` (migration 2026_11_29_000000, KAN-13)
+    public const string REFERENCE_UNIQUE_INDEX = 'songs_reference_unique';
+
     public function all(): Collection
     {
         return Song::orderBy('title')->get();
@@ -51,5 +55,14 @@ class SongRepository
     public function delete(Song $song): void
     {
         $song->delete();
+    }
+
+    // La violation d'unicité vient-elle de l'index de `songs.reference` ? Son nom figure dans le message sous PostgreSQL
+    // (et MySQL), la colonne `songs.reference` sous SQLite. Les autres contraintes uniques (uuid du cantique ou d'une section)
+    // ne sont pas une référence déjà prise.
+    public function isReferenceViolation(UniqueConstraintViolationException $exception): bool
+    {
+        return str_contains($exception->getMessage(), self::REFERENCE_UNIQUE_INDEX)
+            || str_contains($exception->getMessage(), 'songs.reference');
     }
 }

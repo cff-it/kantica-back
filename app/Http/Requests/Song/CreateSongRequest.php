@@ -14,6 +14,12 @@ class CreateSongRequest extends SongRequest
         return $this->user()->can('create', Song::class);
     }
 
+    // Un cantique est ajouté avec au moins une section (KAN-13)
+    protected function sectionsPresenceRules(): array
+    {
+        return ['required',];
+    }
+
     // Un cantique qui n'existe pas encore n'a pas de section à reprendre
     protected function sectionIdRules(): array
     {
