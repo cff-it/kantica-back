@@ -10,11 +10,15 @@ use App\Enums\RoleName;
 use App\Enums\SectionType;
 use App\Models\Song;
 use App\Models\User;
+use App\Repositories\SongRepository;
 use Database\Seeders\RoleSeeder;
+use Exception;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
+use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -329,6 +333,56 @@ class CreateSongTest extends TestCase
 
         $this->assertSame('058', $other->fresh()->reference);
         $this->assertSame('Minuit, chrétiens', $other->fresh()->title);
+    }
+
+    // Seule la violation de l'index de la référence devient un 422 « référence déjà utilisée » (revue de la PR #24) : sous
+    // PostgreSQL le nom de l'index figure dans le message, sous SQLite la colonne
+
+    private function uniqueViolation(string $message): UniqueConstraintViolationException
+    {
+        return new UniqueConstraintViolationException('pgsql', 'insert into "songs" ("title") values (?)', [], new Exception($message));
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: bool}> message de la base, violation de la référence ?
+     */
+    public static function uniqueViolationMessages(): array
+    {
+        return [
+            'PostgreSQL, index de la référence'  => ['ERROR: duplicate key value violates unique constraint "songs_reference_unique"', true,],
+            'SQLite, colonne de la référence'    => ['UNIQUE constraint failed: songs.reference', true,],
+            'PostgreSQL, uuid du cantique'       => ['ERROR: duplicate key value violates unique constraint "songs_uuid_unique"', false,],
+            'SQLite, uuid du cantique'           => ['UNIQUE constraint failed: songs.uuid', false,],
+            'PostgreSQL, uuid d\'une section'    => ['ERROR: duplicate key value violates unique constraint "song_sections_uuid_unique"', false,],
+            'SQLite, uuid d\'une section'        => ['UNIQUE constraint failed: song_sections.uuid', false,],
+        ];
+    }
+
+    #[DataProvider('uniqueViolationMessages')]
+    public function test_only_the_reference_index_is_recognised_as_a_reference_violation(string $message, bool $expected): void
+    {
+        $this->assertSame($expected, app(SongRepository::class)->isReferenceViolation($this->uniqueViolation($message)));
+    }
+
+    public function test_another_unique_violation_is_not_reported_as_a_taken_reference_on_creation(): void
+    {
+        $violation = $this->uniqueViolation('ERROR: duplicate key value violates unique constraint "songs_uuid_unique"');
+        $this->partialMock(SongRepository::class, fn (MockInterface $mock) => $mock->shouldReceive('create')->andThrow($violation));
+
+        $this->expectExceptionObject($violation);
+
+        app(CreateSongAction::class)(new CreateSongDTO(title: 'Gloria', author: null, reference: '041', notes: null, sections: []));
+    }
+
+    public function test_another_unique_violation_is_not_reported_as_a_taken_reference_on_update(): void
+    {
+        $song = $this->song('Gloria', '041');
+        $violation = $this->uniqueViolation('ERROR: duplicate key value violates unique constraint "songs_uuid_unique"');
+        $this->partialMock(SongRepository::class, fn (MockInterface $mock) => $mock->shouldReceive('update')->andThrow($violation));
+
+        $this->expectExceptionObject($violation);
+
+        app(UpdateSongAction::class)(new UpdateSongDTO(id: $song->id, title: 'Modifié', author: null, reference: '042', notes: null, sections: null));
     }
 
     // ── Dans le répertoire ──────────────────────────────────────────────────

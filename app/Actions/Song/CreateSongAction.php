@@ -34,9 +34,14 @@ readonly class CreateSongAction
 
                 return $song->load('sections');
             });
-        } catch (UniqueConstraintViolationException) {
+        } catch (UniqueConstraintViolationException $exception) {
             // Filet : la même référence enregistrée par une autre requête entre le contrôle de CreateSongRequest et
-            // l'écriture (index unique de `songs.reference`)
+            // l'écriture (index unique de `songs.reference`). Une autre contrainte unique (uuid) n'est pas une référence
+            // déjà prise : l'exception est relancée telle quelle
+            if (!$this->songs->isReferenceViolation($exception)) {
+                throw $exception;
+            }
+
             throw ValidationException::withMessages([
                 'reference' => ['Cette référence est déjà utilisée par un autre cantique.',],
             ]);

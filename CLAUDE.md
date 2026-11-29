@@ -309,18 +309,22 @@ public function toDTO(): CheckInDTO
   retrait des espaces : « 041 » et « 41 » sont deux références, « cff-001 » et « CFF-001 » aussi. Le titre n'est pas une clé, et
   plusieurs cantiques sans référence restent possibles. Filet : index unique `songs.reference` (migration `2026_11_29_000000`) ;
   une course entre deux enregistrements donne un 422 (`UniqueConstraintViolationException` convertie par `CreateSongAction` et
-  `UpdateSongAction`), pas une erreur 500.
+  `UpdateSongAction`), pas une erreur 500. Seule la violation de l'index de la référence est convertie
+  (`SongRepository::isReferenceViolation()` : nom de l'index sous PostgreSQL, colonne `songs.reference` sous SQLite) ; une autre
+  contrainte unique (uuid) est relancée telle quelle (revue de la PR #24).
 - La migration **s'arrête** s'il existe déjà des références en double (elles sont listées dans le message) : choisir le cantique à
-  supprimer est une décision métier. Tant qu'elles ne sont pas corrigées à la main, `app:deploy` échoue au démarrage.
+  supprimer est une décision métier. Tant qu'elles ne sont pas corrigées à la main, `app:deploy` échoue au démarrage. À vérifier
+  avant de déployer : `SELECT reference, COUNT(*) FROM songs WHERE reference IS NOT NULL GROUP BY reference HAVING COUNT(*) > 1;`
 - **Au moins une section** : `sections` obligatoire à l'ajout (absent, `null` ou `[]` : 422 « Un cantique doit avoir au moins une
   section. »). À la modification, `sections` absent ou `null` laisse les sections inchangées, mais `[]` est refusé (avant, il les
   supprimait toutes). Les cantiques enregistrés avant la règle, sans section (jeu de démonstration), restent modifiables sans
   renvoyer de liste. `SongRequest::sectionsPresenceRules()` porte la différence entre l'ajout et la modification.
 - Thème liturgique (champ de la maquette d'édition) : reporté à KAN-23 (décision du 29/11), comme le filtre du répertoire.
-- **Vérifié** : `CreateSongTest` (30 tests : champs, bornes, référence unique à l'ajout et à la modification, course convertie
-  en 422), `SongReferenceMigrationTest` (2 : doublons existants, NULL multiples), `SongSectionsTest` (70) et
-  `SaveSongAuthorizationTest` (10) mis à jour, suite `tests/Feature/Song` (173) et suite complète (782 réussis, 1 ignoré) sous
-  SQLite, `pint --test`. **Non vérifié** : PostgreSQL (index unique, migration), laissé à la CI ; appels réels sur le back de dev.
+- **Vérifié** : `CreateSongTest` (38 tests : champs, bornes, référence unique à l'ajout et à la modification, course convertie
+  en 422, autre violation d'unicité relancée), `SongReferenceMigrationTest` (2 : doublons existants, NULL multiples),
+  `SongSectionsTest` (70) et `SaveSongAuthorizationTest` (10) mis à jour, suite `tests/Feature/Song` (181) et suite complète (860
+  réussis, 1 ignoré) sous SQLite, `pint --test` ; PostgreSQL (index unique, migration) par le job « Tests » de la CI.
+  **Non vérifié** : appels réels sur le back de dev.
 
 ### Présences (KAN-12)
 
