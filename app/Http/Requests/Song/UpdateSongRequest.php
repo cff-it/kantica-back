@@ -16,6 +16,12 @@ class UpdateSongRequest extends SongRequest
         return $this->user()->can('update', $songs->findById((int) $this->route('song')));
     }
 
+    // `sections` absent ou `null` laisse les sections inchangées ; une liste, elle, ne peut pas être vide (KAN-13)
+    protected function sectionsPresenceRules(): array
+    {
+        return ['nullable',];
+    }
+
     // Une section envoyée avec son identifiant doit appartenir à ce cantique, sans apparaître deux fois
     protected function sectionIdRules(): array
     {

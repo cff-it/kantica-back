@@ -5,7 +5,7 @@ namespace App\DTOs\Song;
 class CreateSongDTO
 {
     /**
-     * @param  list<SongSectionDTO>  $sections  sections dans l'ordre de saisie (vide : cantique sans section)
+     * @param  list<SongSectionDTO>  $sections  sections dans l'ordre de saisie (au moins une : CreateSongRequest l'exige)
      */
     public function __construct(
         public readonly string $title,

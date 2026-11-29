@@ -62,6 +62,9 @@ docs {
   `type` : `couplet`, `refrain` ou `pont` (422 sinon). `text` : obligatoire, retours à la ligne conservés (un vers par ligne).
   `number` : numéro saisi (Couplet 1, 2, 3), facultatif, entier de 1 à 999. La numérotation est manuelle : le back ne calcule rien,
   ne contrôle pas l'unicité et ne renumérote pas.
-  Les sections sont facultatives : sans `sections`, le cantique est créé sans paroles.
+  Un cantique a au moins une section (KAN-13) : `sections` est obligatoire, absent, `null` ou vide donne 422.
+  `reference` est unique dans le répertoire (« la référence fait foi », KAN-13) : une référence déjà prise donne 422 sur
+  `reference`. Rejouer cette requête telle quelle échoue donc ; changer `reference` (ou la retirer : plusieurs cantiques sans
+  référence sont possibles).
   `id` n'est pas accepté ici : un nouveau cantique n'a pas encore de section à reprendre.
 }

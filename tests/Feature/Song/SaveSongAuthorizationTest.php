@@ -41,7 +41,10 @@ class SaveSongAuthorizationTest extends TestCase
     {
         $this->actingAsRole(RoleName::Admin);
 
-        $id = $this->postJson('/api/songs', ['title' => 'Adeste fideles',])
+        $id = $this->postJson('/api/songs', [
+            'title'    => 'Adeste fideles',
+            'sections' => [['type' => 'couplet', 'text' => 'Adeste fideles laeti triumphantes',],],
+        ])
             ->assertCreated()
             ->json('data.id');
 
