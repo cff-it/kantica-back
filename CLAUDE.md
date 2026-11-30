@@ -186,7 +186,7 @@ public function toDTO(): CheckInDTO
 | Module | Actions principales |
 |---|---|
 | **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-23 : `?theme=`), `ListLiturgicalThemesAction`, `CreateLiturgicalThemeAction`, `UpdateLiturgicalThemeAction` (`/api/liturgical-themes`, KAN-23), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
-| **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) |
+| **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `PublishMassAction` et `UnpublishMassAction` (`POST` et `DELETE /api/masses/{mass}/publish`, KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{token}` et `/parts/{part}`, sans connexion, KAN-11), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée) |
 | **Paiements** | `CreateEventPayment`, `RecordUserPayment` |
@@ -410,8 +410,8 @@ public function toDTO(): CheckInDTO
   Requêtes `CreateMassRequest` et `UpdateMassRequest` (règles communes dans `MassRequest`), `ListMassesRequest` (trait
   `ValidatesPage`) et `DeleteMassRequest` ; DTO `MassDTO` (création et modification) et `ListMassesDTO`.
 - Champs : `date` (`AAAA-MM-JJ`, entre 2000 et 2100), `liturgical_name` (255 au plus) et `prayer_cycle` (`LiturgicalCycle` :
-  `A`, `B`, `C`), tous obligatoires. `notes` et `is_public` ne se saisissent plus (aucun écran) : valeur par défaut de la base à
-  la création, inchangés à la modification. Plusieurs messes le même jour sont permises (veillée et messe du jour, décision du
+  `A`, `B`, `C`), tous obligatoires. `notes` et `is_public` ne se saisissent pas (aucun écran) : valeur par défaut de la base à
+  la création (`is_public` faux depuis KAN-11, qui en fait l'indicateur du partage), inchangés à la modification. Plusieurs messes le même jour sont permises (veillée et messe du jour, décision du
   cadrage). Le back ne calcule jamais le cycle : le front le propose d'après la date.
 - Parties : à la création, une partie vide par type de partie, dans l'ordre de `mass_part_types.position`. La migration
   `2026_11_30_000001` ajoute cette colonne et crée les sept types de la maquette de composition (Entrée, Kyrie, Offertoire,
@@ -536,17 +536,59 @@ public function toDTO(): CheckInDTO
   source inconnue avant la validation, trois rôles, sans rôle, compte en attente, invité, verrous sous PostgreSQL) sous SQLite et
   PostgreSQL, `pint --test`.
 
+### Programme public d'une messe (KAN-11)
+
+- Décisions du cadrage (30 novembre 2026) : le programme d'une messe se partage par un **lien public, ouvert sans connexion**
+  (fidèles) ; **tout membre validé** peut partager, comme il compose la messe ; les paroles publiques sont les **sections cochées
+  dans l'ordre de la messe**.
+- Modèle : `masses.is_public` (MCD) devient l'indicateur du partage, **faux par défaut** ; colonne `masses.share_token` (32
+  caractères, unique, nullable, **hors MCD**, validée par l'utilisateur au cadrage). La migration `2026_11_30_000005` passe toutes
+  les messes existantes en privé : aucune n'avait de lien, et rien ne lisait `is_public` (vrai par défaut jusque-là). Le jeton
+  n'est pas remplissable en masse (`$fillable`) : seul `MassRepository::share` le pose (`Str::random(32)`, générateur
+  cryptographique) ; ni la création, ni la modification, ni la duplication (KAN-24 : copie privée, sans jeton) ne le reprennent.
+- `POST /api/masses/{mass}/publish` (`PublishMassAction`) : la messe devient publique, son jeton est créé s'il n'existe pas
+  (même lien à chaque partage) ; `DELETE` (`UnpublishMassAction`, sans écran) : privée, jeton effacé, l'ancien lien donne un 404,
+  un nouveau partage en crée un autre. Messe verrouillée (`findByIdForUpdate`) : deux partages simultanés donnent le même jeton.
+  `MassPolicy::update` sur la route (trois rôles, 403 avant tout 404) ; réponse `MassShareResource` (`id`, `is_public`,
+  `share_token`). Le programme des membres (`GET /api/masses/{mass}/program`) porte aussi `share_token` (ou `null`) : l'écran
+  partage alors le lien sans requête, ce qu'exige le partage natif d'iOS.
+- Lecture publique, **sans connexion**, `throttle:60,1` (60 appels par minute et par adresse, 429 au-delà), `{token}` limité à 32
+  caractères alphanumériques (autre forme : 404) :
+  - `GET /api/public/masses/{token}` (`ShowPublicMassAction`, `PublicMassResource`) : date, nom liturgique, cycle, temps, puis
+    les parties que le PPTX projette (`MassProgramBuilder` : une partie sans cantique ou sans section cochée n'y est pas,
+    comme la Communion vide de la maquette), chacune `{id, name, title}`. Rien d'autre : ni identifiant de la messe, ni créateur,
+    ni donnée des membres. La messe n'est lue qu'une fois, par son jeton, avec sa composition (revue de la PR : une seconde
+    lecture par identifiant doublait le coût et pouvait renvoyer une messe dépubliée entre-temps) ;
+  - `GET /api/public/masses/{token}/parts/{part}` (`ShowPublicMassLyricsAction`, `PublicMassLyricsResource`) : `part`, `song`
+    (`title`, `author`) et `sections` (`type`, `number` : numéro de la pastille de la fiche, `text`) dans l'ordre de chant de la
+    messe, refrain répété compris ;
+  - messe privée, partage arrêté, jeton inconnu, partie d'une autre messe ou partie non montrée : le même 404, sans dire si la
+    messe existe (`findPublicByToken`).
+- Requêtes Bruno `masses/publish` (range `shareToken`), `masses/unpublish`, `public/mass` et `public/mass-lyrics` (dossier `public`,
+  sans authentification) ; `remove-song`, `update` et `delete` passent en 11, 12 et 13.
+- Arrêter le partage est ouvert à tout membre, même pour la messe d'un autre (décision du cadrage « tout membre », comme la
+  composition) ; seule la suppression de la messe reste au créateur et à l'admin. Un test le fixe (revue de la PR).
+- **Vérifié** : `PublishMassTest` (18 tests : messe privée à la création, jeton de 32 caractères, même lien au second partage,
+  partage arrêté puis nouveau lien, arrêt par un autre membre, un lien par messe, jeton jamais repris d'une saisie, copie privée, programme portant le jeton,
+  trois rôles, 404, 403 avant 404, compte en attente, invité, verrou sous PostgreSQL, migration et unicité), `PublicMassTest`
+  (7 : programme sans connexion et parties montrées, paroles dans l'ordre de la messe, parties cachées ou étrangères, messe privée
+  et jetons inconnus ou mal formés, partage arrêté, compte connecté, limite de 60 appels, une seule lecture de la messe), `CreateMassTest` et `UpdateMassTest`
+  (visibilité par défaut fausse, jamais saisie) ; suite complète sous SQLite et PostgreSQL, `pint --test`. Sur la base de dev
+  (migration jouée) : partage depuis l'écran du front, programme public et paroles sans connexion, jeton inconnu.
+  **Non vérifié** : la préprod Railway.
+
 ### Programme et PPTX d'une messe (KAN-5, KAN-19)
 
 - Les deux tickets sont livrés ensemble (cadrage du 30 novembre 2026) : ils partagent l'écran « Programme » et le même moteur.
-  `BuildMassProgramAction` assemble le programme (`MassProgramDTO`) : les parties dans l'ordre liturgique, numérotées de 1 à 7,
+  `BuildMassProgramAction` assemble le programme (`MassProgramDTO`, par `App\Support\MassProgramBuilder`, que le programme
+  public de KAN-11 reprend sur la messe lue par son jeton) : les parties dans l'ordre liturgique, numérotées de 1 à 7,
   puis, pour chaque cantique, ses sections **cochées** dans l'ordre de chant (un refrain répété revient autant de fois). La
   prévisualisation et le PPTX partent de ce même programme : l'aperçu correspond toujours au fichier. Lecture seule, ouverte
   aux trois rôles (`MassPolicy::view` sur la route, 403 avant tout 404), nombre de requêtes constant
   (`MassRepository::findForProgram`, la composition sans les thèmes).
 - `GET /api/masses/{mass}/program` (`MassProgramResource`) : la messe (`id`, `date`, `liturgical_name`, `prayer_cycle`,
-  `liturgical_season`), `parts[]` (`id`, `number`, `name`, `song` : `{id, title}` ou `null`, `summary` de KAN-17,
-  `slides_count`) et `slides[]` (`part_id`, `label`, `lines`, `font_size`). Une partie sans cantique, ou dont aucune section
+  `liturgical_season`, `share_token` de KAN-11), `parts[]` (`id`, `number`, `name`, `song` : `{id, title}` ou `null`, `summary` de
+  KAN-17, `slides_count`) et `slides[]` (`part_id`, `label`, `lines`, `font_size`). Une partie sans cantique, ou dont aucune section
   n'est cochée, a `slides_count` à 0 : « partie ignorée » par le PPTX, sans erreur.
 - Surtitre d'une diapositive : « Partie · Section » (« Entrée · Refrain », « Entrée · Couplet 2 » avec le numéro de la pastille
   de la fiche, `VerseNumbering` ; « Entrée · Pont ») ; pour un cantique d'une seule section (« Texte complet »), le nom de la

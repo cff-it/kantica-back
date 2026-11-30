@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property LiturgicalCycle|null $prayer_cycle
  * @property string|null $notes
  * @property bool $is_public
+ * @property string|null $share_token
  * @property int|null $created_by
  * @property Carbon $created_at
  * @property Carbon $updated_at
@@ -29,6 +30,7 @@ class Mass extends Model
 {
     use HasFactory;
 
+    // `share_token` (KAN-11) n'est pas remplissable en masse : seul MassRepository::share le pose, jamais une saisie
     protected $fillable = ['date', 'liturgical_name', 'prayer_cycle', 'notes', 'is_public', 'created_by'];
 
     protected function casts(): array

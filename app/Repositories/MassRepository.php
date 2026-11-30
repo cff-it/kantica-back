@@ -13,6 +13,7 @@ use App\Models\Song;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Str;
 
 class MassRepository
 {
@@ -119,6 +120,40 @@ class MassRepository
             'parts.massSong.song.themes',
             'parts.massSong.sections',
         ])->findOrFail($id);
+    }
+
+    /**
+     * Lien de partage (KAN-11) : la messe devient publique. Son jeton est gardé s'il existe (même lien à chaque partage),
+     * créé sinon : 32 caractères aléatoires (`Str::random`, générateur cryptographique), impossibles à deviner.
+     */
+    public function share(Mass $mass): void
+    {
+        $mass->forceFill([
+            'is_public'   => true,
+            'share_token' => $mass->share_token ?? Str::random(32),
+        ])->save();
+    }
+
+    // Partage arrêté (KAN-11) : la messe redevient privée et son jeton est effacé ; l'ancien lien ne mène plus nulle part, un
+    // nouveau partage en crée un autre
+    public function unshare(Mass $mass): void
+    {
+        $mass->forceFill(['is_public' => false, 'share_token' => null,])->save();
+    }
+
+    // Messe d'un lien de partage (KAN-11), seulement si elle est publique : 404 sinon, sans dire si la messe existe. Avec ses
+    // parties, leur cantique et son ordre de chant (paroles publiques)
+    public function findPublicByToken(string $token): Mass
+    {
+        return Mass::query()
+            ->where('share_token', $token)
+            ->where('is_public', true)
+            ->with([
+                'parts.type',
+                'parts.massSong.song.sections',
+                'parts.massSong.sections',
+            ])
+            ->firstOrFail();
     }
 
     // Programme d'une messe (KAN-5, KAN-19) : comme la composition, sans les thèmes des cantiques. Nombre de requêtes

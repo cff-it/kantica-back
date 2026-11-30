@@ -1,0 +1,33 @@
+meta {
+  name: mass-lyrics
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/public/masses/{{shareToken}}/parts/{{publicPartId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("paroles dans l'ordre de chant de la messe", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.song).to.have.keys(["title", "author"]);
+    res.body.data.sections.forEach((section) => expect(section).to.have.keys(["type", "number", "text"]));
+  });
+}
+
+docs {
+  Paroles d'un cantique d'une messe publique (KAN-11, lien « Paroles ») : **sans connexion**. Lancer d'abord `masses/show`
+  (range `partId`), `masses/assign-song` et `masses/publish` (range `shareToken` et `publicPartId`).
+
+  - `part` (`id`, `name`), `song` (`title`, `author`), puis `sections[]` : les sections cochées, dans l'ordre de chant de la
+    messe (un refrain répété revient), `type` (`couplet`, `refrain`, `pont`), `number` (numéro de la pastille d'un couplet) et
+    `text`
+  - Partie sans cantique ou sans section cochée, partie d'une autre messe, messe privée ou jeton inconnu : 404
+}

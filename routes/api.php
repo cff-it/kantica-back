@@ -8,6 +8,7 @@ use App\Http\Controllers\MassController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MemberProfileController;
 use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\PublicMassController;
 use App\Http\Controllers\SongController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserImportController;
@@ -31,6 +32,17 @@ Route::prefix('auth')->group(function () {
 });
 
 Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
+
+// ── Programme public d'une messe (KAN-11) ───────────────────────────────
+// Sans connexion, par le jeton du lien de partage (32 caractères alphanumériques ; autre forme : 404), limité à 60 appels
+// par minute et par adresse. Une messe privée ou un jeton inconnu donnent le même 404
+Route::prefix('public/masses')
+    ->middleware('throttle:60,1')
+    ->where(['token' => '[A-Za-z0-9]{32}', 'part' => '[0-9]{1,18}',])
+    ->group(function () {
+        Route::get('/{token}', [PublicMassController::class, 'show']);
+        Route::get('/{token}/parts/{part}', [PublicMassController::class, 'lyrics']);
+    });
 
 // Lien signé envoyé par email : ouvert sans token
 Route::get('/email/verify/{user}/{hash}', [EmailVerificationController::class, 'verify'])
@@ -139,6 +151,11 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
         Route::delete('/{mass}/parts/{part}/song', [MassController::class, 'removeSong'])
             ->can('update', Mass::class);
         Route::put('/{mass}/parts/{part}/sections', [MassController::class, 'setSectionOrder'])
+            ->can('update', Mass::class);
+        // Partage du programme (KAN-11) : tout membre validé publie la messe (lien public) ou arrête le partage
+        Route::post('/{mass}/publish', [MassController::class, 'publish'])
+            ->can('update', Mass::class);
+        Route::delete('/{mass}/publish', [MassController::class, 'unpublish'])
             ->can('update', Mass::class);
         // Programme (KAN-5) et PPTX (KAN-19) : lecture seule, tout membre validé
         Route::get('/{mass}/program', [MassController::class, 'program'])

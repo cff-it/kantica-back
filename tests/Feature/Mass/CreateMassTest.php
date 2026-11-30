@@ -40,7 +40,7 @@ class CreateMassTest extends TestCase
             ->assertJsonPath('data.liturgical_name', '1er dimanche de l\'Avent')
             ->assertJsonPath('data.prayer_cycle', 'B')
             ->assertJsonPath('data.liturgical_season', 'advent')
-            ->assertJsonPath('data.is_public', true)
+            ->assertJsonPath('data.is_public', false)
             ->assertJsonPath('data.notes', null);
 
         $mass = Mass::findOrFail($response->json('data.id'));
@@ -102,10 +102,10 @@ class CreateMassTest extends TestCase
     {
         $this->actingAsRole(RoleName::Member);
 
-        $this->postJson('/api/masses', [...$this->payload(), 'notes' => 'Chorale au complet', 'is_public' => false,])
+        $this->postJson('/api/masses', [...$this->payload(), 'notes' => 'Chorale au complet', 'is_public' => true,])
             ->assertCreated()
             ->assertJsonPath('data.notes', null)
-            ->assertJsonPath('data.is_public', true);
+            ->assertJsonPath('data.is_public', false);
     }
 
     // Espaces retirés autour du nom ; 255 caractères au plus
