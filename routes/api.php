@@ -154,6 +154,10 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
             ->can('update', Mass::class);
         Route::put('/{mass}/parts/{part}/sections', [MassController::class, 'setSectionOrder'])
             ->can('update', Mass::class);
+        // Animateurs (KAN-26) : la secrétaire et l'admin choisissent les membres qui animent la messe (rôle de messe
+        // « Animation ») ; la réponse est la messe composée
+        Route::put('/{mass}/animators', [MassController::class, 'setAnimators'])
+            ->can('assignAnimators', Mass::class);
         // Partage du programme (KAN-11) : tout membre validé publie la messe (lien public) ou arrête le partage
         Route::post('/{mass}/publish', [MassController::class, 'publish'])
             ->can('update', Mass::class);
@@ -222,11 +226,13 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
     // Celui du compte connecté seulement : aucun identifiant de membre dans l'adresse. `?page=`
     Route::get('/me/attendances', [AttendanceHistoryController::class, 'index']);
 
-    // ── Classements (KAN-3) ─────────────────────────────────────────────
+    // ── Classements (KAN-3, KAN-26) ─────────────────────────────────────
     // Lecture seule pour les trois rôles (porte `view-rankings`, RankingPolicy) : 403 pour un compte sans rôle
     Route::prefix('rankings')->middleware('can:view-rankings')->group(function () {
         // Top 7 de la présence (US-13), depuis le 1er janvier 2023
         Route::get('/attendance', [RankingController::class, 'attendance']);
+        // Top 3 de l'animation (KAN-26, US-14) : messes animées depuis le 1er janvier 2023
+        Route::get('/animation', [RankingController::class, 'animation']);
     });
 
     // ── Paiements ───────────────────────────────────────────────────────

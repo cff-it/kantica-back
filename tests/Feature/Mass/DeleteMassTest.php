@@ -54,7 +54,8 @@ class DeleteMassTest extends TestCase
         ]);
         $massSong = MassSong::create(['mass_part_id' => $this->mass->parts()->first()->id, 'song_id' => $song->id,]);
         MassSongSection::create(['mass_song_id' => $massSong->id, 'song_section_id' => $section->id, 'position' => 1,]);
-        $role = MassRole::create(['name' => 'Animation',]);
+        // Le rôle « Animation » existe déjà (migration de KAN-26, nom unique)
+        $role = MassRole::query()->firstOrCreate(['name' => 'Animation',]);
         MassRoleAssignment::create(['user_id' => $this->creator->id, 'mass_id' => $this->mass->id, 'mass_role_id' => $role->id,]);
         Sanctum::actingAs($this->creator);
 

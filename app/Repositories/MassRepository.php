@@ -4,9 +4,12 @@ namespace App\Repositories;
 
 use App\DTOs\Mass\MassSectionOrderItemDTO;
 use App\Enums\MassPeriod;
+use App\Enums\MassRoleName;
 use App\Models\Mass;
 use App\Models\MassPart;
 use App\Models\MassPartType;
+use App\Models\MassRole;
+use App\Models\MassRoleAssignment;
 use App\Models\MassSong;
 use App\Models\MassSongSection;
 use App\Models\Song;
@@ -111,7 +114,8 @@ class MassRepository
     }
 
     // Messe composée (KAN-7, KAN-17) : parties dans l'ordre, cantique de chaque partie avec ses sections et ses thèmes, et
-    // ordre de chant. Nombre de requêtes constant, quel que soit le nombre de parties
+    // ordre de chant ; animateurs avec leurs prénoms (KAN-26). Nombre de requêtes constant, quel que soit le nombre de
+    // parties et d'animateurs
     public function findWithComposition(int $id): Mass
     {
         return Mass::with([
@@ -119,7 +123,67 @@ class MassRepository
             'parts.massSong.song.sections',
             'parts.massSong.song.themes',
             'parts.massSong.sections',
+            'animationAssignments.user.firstnames',
         ])->findOrFail($id);
+    }
+
+    // Rôle de messe « Animation » (KAN-26), créé par sa migration ; recréé s'il a disparu, pour que la saisie ne dépende
+    // pas d'une ligne de référence. Le nom est unique en base : deux recréations simultanées n'en font qu'une
+    // (`firstOrCreate` relit la ligne quand l'insertion heurte l'index)
+    public function animationRole(): MassRole
+    {
+        return MassRole::query()->firstOrCreate(['name' => MassRoleName::Animation->value,]);
+    }
+
+    /**
+     * Identifiants des animateurs d'une messe (KAN-26).
+     *
+     * @return list<int>
+     */
+    public function animatorIds(Mass $mass, MassRole $role): array
+    {
+        return MassRoleAssignment::query()
+            ->where('mass_id', $mass->id)
+            ->where('mass_role_id', $role->id)
+            ->pluck('user_id')
+            ->all();
+    }
+
+    /**
+     * @param  list<int>  $userIds
+     */
+    public function addAnimators(Mass $mass, MassRole $role, array $userIds): void
+    {
+        if ($userIds === []) {
+            return;
+        }
+
+        $now = now();
+
+        // insertOrIgnore : un animateur déjà affecté (index unique) donne le résultat voulu, sans faire échouer la saisie
+        MassRoleAssignment::insertOrIgnore(array_map(fn (int $userId) => [
+            'mass_id'      => $mass->id,
+            'mass_role_id' => $role->id,
+            'user_id'      => $userId,
+            'created_at'   => $now,
+            'updated_at'   => $now,
+        ], $userIds));
+    }
+
+    /**
+     * @param  list<int>  $userIds
+     */
+    public function removeAnimators(Mass $mass, MassRole $role, array $userIds): void
+    {
+        if ($userIds === []) {
+            return;
+        }
+
+        MassRoleAssignment::query()
+            ->where('mass_id', $mass->id)
+            ->where('mass_role_id', $role->id)
+            ->whereIn('user_id', $userIds)
+            ->delete();
     }
 
     /**

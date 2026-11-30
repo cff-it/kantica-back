@@ -1,0 +1,42 @@
+meta {
+  name: animation
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/rankings/animation
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("au plus 3 rangs, du premier au dernier", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data).to.be.an("array");
+    expect(res.body.data.length).to.be.at.most(3);
+    res.body.data.forEach(function (line, index) {
+      expect(line.rank).to.equal(index + 1);
+      expect(line.total).to.be.a("number");
+    });
+    expect(res.body.meta.since).to.equal("2023-01-01");
+    expect(res.body.meta.limit).to.equal(3);
+  });
+}
+
+docs {
+  Top 3 de l'animation (KAN-26, US-14). Tout compte validé qui a un rôle (membre, secrétaire ou admin ; 403 sinon, 401 sans
+  token). Lancer d'abord `auth/login`.
+
+  Messes animées par chaque membre (rôle de messe « Animation », choisi depuis la composition : `masses/animators`), datées
+  du 1er janvier 2023 au jour en cours à l'heure de la chorale (une messe à venir ne compte pas encore). Mêmes membres,
+  même départage (ordre alphabétique du nom puis du prénom, sans ex-aequo) et même format que `rankings/attendance`.
+}
