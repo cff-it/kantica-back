@@ -134,6 +134,23 @@ class SlideLyricsTest extends TestCase
         $this->assertSame($words, explode(' ', implode(' ', array_merge(...$layout['pages']))));
     }
 
+    // Paroles accentuées : la largeur se compte en caractères, pas en octets (revue de la PR) ; chaque ligne coupée est
+    // remplie jusqu'à la largeur d'une ligne à 32 pt (61 caractères)
+    public function test_an_accented_paragraph_is_wrapped_by_characters(): void
+    {
+        $text = implode(' ', array_fill(0, 200, 'été'));
+
+        $layout = SlideLyrics::paginate($text);
+        $lines = array_merge(...$layout['pages']);
+
+        $this->assertSame(32, $layout['size']);
+        foreach (array_slice($lines, 0, -1) as $line) {
+            $this->assertGreaterThanOrEqual(57, mb_strlen($line));
+            $this->assertLessThanOrEqual(61, mb_strlen($line));
+        }
+        $this->assertSame(200, count(explode(' ', implode(' ', $lines))));
+    }
+
     // Section sans paroles : une diapositive, avec son seul surtitre
     public function test_an_empty_section_still_gives_a_slide(): void
     {

@@ -10,6 +10,7 @@ use PhpOffice\PhpPresentation\Shape\RichText;
 use PhpOffice\PhpPresentation\Shape\RichText\Paragraph;
 use PhpOffice\PhpPresentation\Slide;
 use PhpOffice\PhpPresentation\Slide\Background\Color as BackgroundColor;
+use PhpOffice\PhpPresentation\Slide\SlideMaster;
 use PhpOffice\PhpPresentation\Style\Alignment;
 use PhpOffice\PhpPresentation\Style\Color;
 use PhpOffice\PhpPresentation\Style\Font;
@@ -19,6 +20,9 @@ use PhpOffice\PhpPresentation\Style\Font;
  * (05-Messes-et-PPTX/web/04-Previsualisation-PPTX) : format 16:9 de PowerPoint (1280 × 720 px à 96 ppp), fond bleu nuit,
  * surtitre doré en capitales (« ENTRÉE · REFRAIN »), paroles en Cormorant Garamond blanc, logo de la CFF en haut à droite.
  * Positions et tailles en pixels de la diapositive, comme les attend PhpPresentation.
+ *
+ * Le fond et le logo sont posés sur le masque des diapositives, dont chacune hérite : le logo n'est embarqué qu'une fois
+ * dans le fichier (posé sur chaque diapositive, il l'était autant de fois qu'il y a de diapositives, revue de la PR).
  *
  * Les polices ne sont pas incluses dans le fichier (PhpPresentation ne sait pas les embarquer) : Cormorant Garamond et
  * Source Sans 3, gratuites, doivent être installées sur l'ordinateur qui projette, sinon PowerPoint les remplace par une
@@ -75,6 +79,7 @@ final class MassSlideDeck
             ->setTitle($program->mass->liturgical_name ?? 'Messe')
             ->setCreator('Kantica')
             ->setLastModifiedBy('Kantica');
+        self::decorate($presentation->getAllMasterSlides()[0]);
 
         foreach ($program->slides as $index => $slide) {
             self::fill($index === 0 ? $presentation->getActiveSlide() : $presentation->createSlide(), $slide);
@@ -83,12 +88,33 @@ final class MassSlideDeck
         return $presentation;
     }
 
-    private static function fill(Slide $slide, MassProgramSlideDTO $content): void
+    // Fond bleu nuit et logo, sur le masque : chaque diapositive en hérite. Sans le fichier du logo (déploiement incomplet),
+    // le fond seul plutôt qu'une erreur 500
+    private static function decorate(SlideMaster $master): void
     {
         $background = new BackgroundColor();
         $background->setColor(new Color(self::BACKGROUND));
-        $slide->setBackground($background);
+        $master->setBackground($background);
 
+        $path = resource_path('images/logo-cff.png');
+
+        if (!is_file($path)) {
+            return;
+        }
+
+        $logo = new File();
+        $logo->setName('Logo de la CFF')
+            ->setDescription('Chorale Francophone de Faravohitra')
+            ->setPath($path)
+            ->setResizeProportional(true)
+            ->setWidth(self::LOGO_WIDTH)
+            ->setOffsetX((int) (self::SLIDE_SIZE['cx'] / 9525) - self::LOGO_RIGHT - self::LOGO_WIDTH)
+            ->setOffsetY(self::LOGO_TOP);
+        $master->addShape($logo);
+    }
+
+    private static function fill(Slide $slide, MassProgramSlideDTO $content): void
+    {
         $label = self::textBox($slide, self::LABEL_TOP, 50);
         self::run(
             $label->getActiveParagraph(),
@@ -108,16 +134,6 @@ final class MassSlideDeck
             // Une ligne vide garde la hauteur d'une ligne de paroles
             self::run($paragraph, $line === '' ? ' ' : $line, self::LYRICS_FONT, $content->fontSize, self::LYRICS_COLOR, self::PITCH_ROMAN);
         }
-
-        $logo = new File();
-        $logo->setName('Logo de la CFF')
-            ->setDescription('Chorale Francophone de Faravohitra')
-            ->setPath(resource_path('images/logo-cff.png'))
-            ->setResizeProportional(true)
-            ->setWidth(self::LOGO_WIDTH)
-            ->setOffsetX((int) (self::SLIDE_SIZE['cx'] / 9525) - self::LOGO_RIGHT - self::LOGO_WIDTH)
-            ->setOffsetY(self::LOGO_TOP);
-        $slide->addShape($logo);
     }
 
     private static function textBox(Slide $slide, int $top, int $height): RichText

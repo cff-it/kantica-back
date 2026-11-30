@@ -8,6 +8,7 @@ use App\Support\MassSlideDeck;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use PhpOffice\PhpPresentation\IOFactory;
+use RuntimeException;
 
 /**
  * PPTX d'une messe (KAN-19, US-19) : une diapositive par section cochée, dans l'ordre du programme (BuildMassProgramAction,
@@ -15,7 +16,8 @@ use PhpOffice\PhpPresentation\IOFactory;
  * (MassPolicy::view, sur la route). Le fichier est produit en mémoire (fichier temporaire supprimé aussitôt lu) et se
  * nomme d'après la date et le nom liturgique : `2026-11-29-1er-dimanche-de-l-avent.pptx`.
  *
- * Une messe sans aucune diapositive (aucun cantique, ou aucune section cochée) donne un 422 plutôt qu'un fichier vide.
+ * Une messe sans aucune diapositive (aucun cantique, ou aucune section cochée) donne un 422 plutôt qu'un fichier vide. Un
+ * fichier temporaire impossible à créer ou à relire est une erreur (500), jamais un PPTX vide (revue de la PR).
  */
 readonly class GenerateMassPptxAction
 {
@@ -35,11 +37,19 @@ readonly class GenerateMassPptxAction
 
         $path = tempnam(sys_get_temp_dir(), 'kantica-pptx-');
 
+        if ($path === false) {
+            throw new RuntimeException('Impossible de créer le fichier temporaire du PPTX.');
+        }
+
         try {
             IOFactory::createWriter(MassSlideDeck::build($program), 'PowerPoint2007')->save($path);
-            $content = (string) file_get_contents($path);
+            $content = file_get_contents($path);
         } finally {
             @unlink($path);
+        }
+
+        if ($content === false || $content === '') {
+            throw new RuntimeException('Impossible de relire le PPTX généré.');
         }
 
         return new GeneratedFileDTO($this->filename($program), self::MIME_TYPE, $content);

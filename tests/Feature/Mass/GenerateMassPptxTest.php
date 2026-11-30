@@ -77,14 +77,28 @@ class GenerateMassPptxTest extends TestCase
 
         $this->assertStringContainsString('<p:sldSz cx="12192000" cy="6858000"', $files['ppt/presentation.xml']);
         $slide = $files['ppt/slides/slide1.xml'];
-        $this->assertStringContainsString('<a:srgbClr val="172B52"', $slide);
         $this->assertStringContainsString('<a:srgbClr val="E7C766"', $slide);
         $this->assertStringContainsString('typeface="Cormorant Garamond"', $slide);
         $this->assertStringContainsString('typeface="Source Sans 3"', $slide);
         $this->assertStringContainsString('sz="5000"', $slide);
         $this->assertStringContainsString('lang="fr-FR"', $slide);
-        $this->assertStringContainsString('<p:pic>', $slide);
-        $this->assertNotEmpty(array_filter(array_keys($files), fn (string $name) => str_starts_with($name, 'ppt/media/')));
+        // Fond bleu nuit et logo sur le masque, dont chaque diapositive hérite
+        $master = $files['ppt/slideMasters/slideMaster1.xml'];
+        $this->assertStringContainsString('<a:srgbClr val="172B52"', $master);
+        $this->assertStringContainsString('<p:pic>', $master);
+        $this->assertStringNotContainsString('<p:pic>', $slide);
+    }
+
+    // Le logo n'est embarqué qu'une fois, quel que soit le nombre de diapositives (revue de la PR)
+    public function test_the_logo_is_embedded_once(): void
+    {
+        $this->composeMockupMass();
+        Sanctum::actingAs($this->member);
+
+        $files = $this->files($this->get("/api/masses/{$this->mass->id}/pptx")->assertOk());
+
+        $this->assertCount(6, array_filter(array_keys($files), fn (string $name) => preg_match('#^ppt/slides/slide\d+\.xml$#', $name) === 1));
+        $this->assertCount(1, array_filter(array_keys($files), fn (string $name) => str_starts_with($name, 'ppt/media/')));
     }
 
     // Une section trop longue continue sur la diapositive suivante, plus petite, avec le même surtitre

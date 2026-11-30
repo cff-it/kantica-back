@@ -196,9 +196,9 @@ final class SlideLyrics
 
     /**
      * Une ligne plus longue qu'une diapositive entière (paragraphe saisi sans retour à la ligne) est coupée entre deux
-     * mots, pour que chaque part tienne sur une ligne. `wordwrap` compte en octets : une lettre accentuée en vaut deux,
-     * les parts sont donc un peu plus courtes que la largeur, jamais plus longues. Un mot n'est jamais coupé (il le serait
-     * au milieu d'une lettre accentuée).
+     * mots, pour que chaque part tienne sur une ligne. La largeur se compte en caractères (`mb_strlen`), comme
+     * `visualCount` : `wordwrap`, qui compte en octets, coupait trop tôt les paroles accentuées (revue de la PR). Un mot
+     * plus long que la ligne reste entier, sur sa propre ligne.
      *
      * @param  list<string>  $stanza
      * @return list<string>
@@ -215,9 +215,20 @@ final class SlideLyrics
                 continue;
             }
 
-            foreach (explode("\n", wordwrap($line, $width, "\n", false)) as $part) {
-                $lines[] = $part;
+            $current = '';
+
+            foreach (preg_split('/\s+/u', $line) ?: [] as $word) {
+                $candidate = $current === '' ? $word : $current.' '.$word;
+
+                if ($current !== '' && mb_strlen($candidate) > $width) {
+                    $lines[] = $current;
+                    $candidate = $word;
+                }
+
+                $current = $candidate;
             }
+
+            $lines[] = $current;
         }
 
         return $lines;

@@ -532,10 +532,11 @@ public function toDTO(): CheckInDTO
   section continue sur d'autres diapositives avec le même surtitre, coupée de préférence entre deux strophes (ligne vide).
   Toutes les diapositives d'une section gardent la même taille. Une ligne trop longue compte pour plusieurs (estimation :
   largeur moyenne d'un caractère de Cormorant Garamond, 0,42 de la taille) ; un paragraphe saisi sans retour à la ligne est
-  coupé entre deux mots. Lignes nettoyées : espaces autour retirés, lignes vides consécutives réduites à une. Une section sans
+  coupé entre deux mots, la largeur comptée en caractères (et non en octets, qui coupaient trop tôt les paroles accentuées,
+  revue de la PR). Lignes nettoyées : espaces autour retirés, lignes vides consécutives réduites à une. Une section sans
   paroles donne une diapositive avec son seul surtitre.
 - `GET /api/masses/{mass}/pptx` (`GenerateMassPptxAction`) : le fichier, produit en mémoire (fichier temporaire
-  `kantica-pptx-*` supprimé aussitôt lu), `Content-Type` PPTX, nommé `2026-11-29-1er-dimanche-de-l-avent.pptx` (date, puis nom
+  `kantica-pptx-*` supprimé aussitôt lu ; impossible à créer ou à relire : erreur 500, jamais un PPTX vide), `Content-Type` PPTX, nommé `2026-11-29-1er-dimanche-de-l-avent.pptx` (date, puis nom
   liturgique en minuscules sans accents, l'apostrophe séparant deux mots ; la date seule sans nom). Une messe sans aucune
   diapositive donne un 422 (clé `mass`, « Aucun cantique à projeter : … ») plutôt qu'un fichier vide. Remplace l'ancienne
   ébauche `GeneratePptxAction`, qui renvoyait un chemin vers un fichier jamais écrit.
@@ -543,17 +544,19 @@ public function toDTO(): CheckInDTO
   `phpoffice/phppresentation` (1.2, LGPL, comme dompdf ; elle tire `phpoffice/phpspreadsheet`), format « Grand écran » de
   PowerPoint (16:9, 33,867 × 19,05 cm), fond `#172B52`, surtitre en Source Sans 3 gras 20 pt `#E7C766`, paroles en Cormorant
   Garamond blanc, interligne 1,335, logo de la CFF (`resources/images/logo-cff.png`, celui des mails) en haut à droite, langue
-  `fr-FR`. Les polices ne sont **pas incluses** dans le fichier (PhpPresentation ne sait pas les embarquer) : sans Cormorant
+  `fr-FR`. Fond et logo sont posés sur le masque des diapositives, dont chacune hérite : le logo n'est embarqué qu'une fois
+  (posé sur chaque diapositive, il l'était autant de fois que de diapositives : 324 Ko au lieu de 58 Ko pour 8 diapositives,
+  revue de la PR) ; sans le fichier du logo, le fond seul plutôt qu'une erreur 500. Les polices ne sont **pas incluses** dans le fichier (PhpPresentation ne sait pas les embarquer) : sans Cormorant
   Garamond et Source Sans 3 (gratuites) sur l'ordinateur qui projette, PowerPoint les remplace par une police à empattements et
   une sans empattements (`pitchFamily`).
 - Requêtes Bruno `masses/program` et `masses/pptx` (entre `section-order` et `remove-song`, qui passent en 8, `update` en 9,
   `delete` en 10).
-- **Vérifié** : `SlideLyricsTest` (16 tests : nettoyage, paliers de 1 à 8 lignes, ligne longue, ligne vide, découpage en parts
-  égales, strophes séparées ou regroupées, taille commune, paragraphe sans retour à la ligne, section vide),
+- **Vérifié** : `SlideLyricsTest` (17 tests : nettoyage, paliers de 1 à 8 lignes, ligne longue, ligne vide, découpage en parts
+  égales, strophes séparées ou regroupées, taille commune, paragraphe sans retour à la ligne, paragraphe accentué, section vide),
   `MassProgramTest` (14 : programme de la maquette avec refrain répété et couplet décoché, partie sans section cochée,
   surtitres, section longue, messe vide, aucune écriture, requêtes constantes, trois rôles, 404, 403, compte en attente,
-  invité), `GenerateMassPptxTest` (13 : téléchargement, diapositives identiques au programme, gabarit, section longue, messe
-  sans diapositive, nom du fichier, fichier temporaire supprimé, droits) ; suite complète sous SQLite et PostgreSQL,
+  invité), `GenerateMassPptxTest` (14 : téléchargement, diapositives identiques au programme, gabarit et masque, logo embarqué
+  une fois, section longue, messe sans diapositive, nom du fichier, fichier temporaire supprimé, droits) ; suite complète sous SQLite et PostgreSQL,
   `pint --test`. Sur la base de dev : PPTX d'une messe de démonstration ouvert par l'aperçu de macOS (Quick Look) pour
   chaque type de diapositive (refrain de 4 lignes, couplet de 7 lignes, texte long), polices remplacées faute d'être installées
   sur le poste. **Non vérifié** : l'ouverture dans PowerPoint, Keynote ou Google Slides avec les vraies polices, la préprod
