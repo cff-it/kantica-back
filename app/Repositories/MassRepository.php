@@ -61,6 +61,17 @@ class MassRepository
         ])->findOrFail($id);
     }
 
+    // Programme d'une messe (KAN-5, KAN-19) : comme la composition, sans les thèmes des cantiques. Nombre de requêtes
+    // constant, quel que soit le nombre de parties
+    public function findForProgram(int $id): Mass
+    {
+        return Mass::with([
+            'parts.type',
+            'parts.massSong.song.sections',
+            'parts.massSong.sections',
+        ])->findOrFail($id);
+    }
+
     // Partie d'une messe, verrouillée jusqu'à la fin de la transaction : deux compositions de la même partie passent l'une
     // après l'autre. Une partie d'une autre messe donne un 404
     public function findPartOfMassForUpdate(int $massId, int $partId): MassPart

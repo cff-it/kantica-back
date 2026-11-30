@@ -13,6 +13,7 @@
         "laravel/sanctum": "^4.3",
         "laravel/tinker": "^3.0",
         "openspout/openspout": "^5.13",
+        "phpoffice/phppresentation": "^1.2",
         "spatie/laravel-permission": "^7.3"
     },
     "require-dev": {

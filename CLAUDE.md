@@ -186,7 +186,7 @@ public function toDTO(): CheckInDTO
 | Module | Actions principales |
 |---|---|
 | **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-23 : `?theme=`), `ListLiturgicalThemesAction`, `CreateLiturgicalThemeAction`, `UpdateLiturgicalThemeAction` (`/api/liturgical-themes`, KAN-23), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
-| **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `GeneratePptx` |
+| **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée) |
 | **Paiements** | `CreateEventPayment`, `RecordUserPayment` |
@@ -441,7 +441,7 @@ public function toDTO(): CheckInDTO
   ne se supprime que par l'admin. La route de suppression ne contrôle que le rôle (`viewAny`) ; `DeleteMassRequest` lit la
   messe (404) puis appelle `MassPolicy::delete` avec elle. `UpdateMassRequest` lit aussi la messe avant la validation (404
   même avec des champs invalides).
-- Les autres routes `/api/masses` (`GET /{mass}`, `GET /{mass}/pptx`, et la composition de KAN-7) contrôlent aussi le rôle
+- Les autres routes `/api/masses` (`GET /{mass}`, `GET /{mass}/program`, `GET /{mass}/pptx`, et la composition de KAN-7) contrôlent aussi le rôle
   (`view` ou `update`, trois rôles). `{mass}` et `{part}` sont limités à 18 chiffres, comme `{song}`.
 - Suppression : `DeleteMassAction` supprime la messe par le modèle ; parties, cantiques, ordres de sections et rôles partent
   par les cascades de la base. Modification et suppression n'ont pas d'écran (aucune maquette).
@@ -500,6 +500,7 @@ public function toDTO(): CheckInDTO
 - Conséquence de la règle de KAN-38 : une section utilisée dans l'ordre d'une messe ne peut plus être supprimée du cantique (422).
   Elle devient effective avec la composition ; choix toujours à confirmer avec la présidente.
 - Requêtes Bruno `masses/show`, `assign-song`, `section-order` et `remove-song`.
+- Le programme (KAN-5) et le PPTX (KAN-19) lisent la composition : voir « Programme et PPTX d'une messe (KAN-5, KAN-19) ».
 - **Vérifié** : `ShowMassTest` (8 tests, dont la composition complète et le nombre de requêtes constant), `AssignSongToMassPartTest`
   (16, dont `PHP_INT_MAX` : association, remplacement, même cantique gardant son ordre, cantique sans section, validations, partie d'une autre messe,
   droits), `RemoveSongFromMassPartTest` (4), `SetMassPartSectionOrderTest` (20, dont une section ajoutée après la composition et le verrou sous PostgreSQL : refrain répété et couplet décoché, section d'un
@@ -509,6 +510,57 @@ public function toDTO(): CheckInDTO
   Appels réels sur le back de dev (migrations jouées, cantiques de démonstration munis de sections le temps de la vérification,
   puis remis en état) : association depuis l'écran, ordre réglé, refrain entre les couplets, retrait, « Texte complet ». **Non
   vérifié** : la préprod Railway.
+
+### Programme et PPTX d'une messe (KAN-5, KAN-19)
+
+- Les deux tickets sont livrés ensemble (cadrage du 30 novembre 2026) : ils partagent l'écran « Programme » et le même moteur.
+  `BuildMassProgramAction` assemble le programme (`MassProgramDTO`) : les parties dans l'ordre liturgique, numérotées de 1 à 7,
+  puis, pour chaque cantique, ses sections **cochées** dans l'ordre de chant (un refrain répété revient autant de fois). La
+  prévisualisation et le PPTX partent de ce même programme : l'aperçu correspond toujours au fichier. Lecture seule, ouverte
+  aux trois rôles (`MassPolicy::view` sur la route, 403 avant tout 404), nombre de requêtes constant
+  (`MassRepository::findForProgram`, la composition sans les thèmes).
+- `GET /api/masses/{mass}/program` (`MassProgramResource`) : la messe (`id`, `date`, `liturgical_name`, `prayer_cycle`,
+  `liturgical_season`), `parts[]` (`id`, `number`, `name`, `song` : `{id, title}` ou `null`, `summary` de KAN-17,
+  `slides_count`) et `slides[]` (`part_id`, `label`, `lines`, `font_size`). Une partie sans cantique, ou dont aucune section
+  n'est cochée, a `slides_count` à 0 : « partie ignorée » par le PPTX, sans erreur.
+- Surtitre d'une diapositive : « Partie · Section » (« Entrée · Refrain », « Entrée · Couplet 2 » avec le numéro de la pastille
+  de la fiche, `VerseNumbering` ; « Entrée · Pont ») ; pour un cantique d'une seule section (« Texte complet »), le nom de la
+  partie seul (« Kyrie »). Mis en capitales sur la diapositive. Pas de diapositive de titre : sur la maquette, la 1re
+  diapositive est « ENTRÉE · REFRAIN » (décision du cadrage).
+- Découpage des paroles (`App\Support\SlideLyrics`, décision du cadrage « réduire puis couper ») : 50 pt (taille de la
+  maquette) jusqu'à 4 lignes, puis 44, 40, 36 et 32 pt jusqu'à 8 lignes (la plus grande taille qui tient) ; au-delà, la
+  section continue sur d'autres diapositives avec le même surtitre, coupée de préférence entre deux strophes (ligne vide).
+  Toutes les diapositives d'une section gardent la même taille. Une ligne trop longue compte pour plusieurs (estimation :
+  largeur moyenne d'un caractère de Cormorant Garamond, 0,42 de la taille) ; un paragraphe saisi sans retour à la ligne est
+  coupé entre deux mots, la largeur comptée en caractères (et non en octets, qui coupaient trop tôt les paroles accentuées,
+  revue de la PR). Lignes nettoyées : espaces autour retirés, lignes vides consécutives réduites à une. Une section sans
+  paroles donne une diapositive avec son seul surtitre.
+- `GET /api/masses/{mass}/pptx` (`GenerateMassPptxAction`) : le fichier, produit en mémoire (fichier temporaire
+  `kantica-pptx-*` supprimé aussitôt lu ; impossible à créer ou à relire : erreur 500, jamais un PPTX vide), `Content-Type` PPTX, nommé `2026-11-29-1er-dimanche-de-l-avent.pptx` (date, puis nom
+  liturgique en minuscules sans accents, l'apostrophe séparant deux mots ; la date seule sans nom). Une messe sans aucune
+  diapositive donne un 422 (clé `mass`, « Aucun cantique à projeter : … ») plutôt qu'un fichier vide. Remplace l'ancienne
+  ébauche `GeneratePptxAction`, qui renvoyait un chemin vers un fichier jamais écrit.
+- Gabarit (`App\Support\MassSlideDeck`, relevé sur l'aperçu de la maquette 04-Previsualisation-PPTX) : bibliothèque
+  `phpoffice/phppresentation` (1.2, LGPL, comme dompdf ; elle tire `phpoffice/phpspreadsheet`), format « Grand écran » de
+  PowerPoint (16:9, 33,867 × 19,05 cm), fond `#172B52`, surtitre en Source Sans 3 gras 20 pt `#E7C766`, paroles en Cormorant
+  Garamond blanc, interligne 1,335, logo de la CFF (`resources/images/logo-cff.png`, celui des mails) en haut à droite, langue
+  `fr-FR`. Fond et logo sont posés sur le masque des diapositives, dont chacune hérite : le logo n'est embarqué qu'une fois
+  (posé sur chaque diapositive, il l'était autant de fois que de diapositives : 324 Ko au lieu de 58 Ko pour 8 diapositives,
+  revue de la PR) ; sans le fichier du logo, le fond seul plutôt qu'une erreur 500. Les polices ne sont **pas incluses** dans le fichier (PhpPresentation ne sait pas les embarquer) : sans Cormorant
+  Garamond et Source Sans 3 (gratuites) sur l'ordinateur qui projette, PowerPoint les remplace par une police à empattements et
+  une sans empattements (`pitchFamily`).
+- Requêtes Bruno `masses/program` et `masses/pptx` (entre `section-order` et `remove-song`, qui passent en 8, `update` en 9,
+  `delete` en 10).
+- **Vérifié** : `SlideLyricsTest` (17 tests : nettoyage, paliers de 1 à 8 lignes, ligne longue, ligne vide, découpage en parts
+  égales, strophes séparées ou regroupées, taille commune, paragraphe sans retour à la ligne, paragraphe accentué, section vide),
+  `MassProgramTest` (14 : programme de la maquette avec refrain répété et couplet décoché, partie sans section cochée,
+  surtitres, section longue, messe vide, aucune écriture, requêtes constantes, trois rôles, 404, 403, compte en attente,
+  invité), `GenerateMassPptxTest` (14 : téléchargement, diapositives identiques au programme, gabarit et masque, logo embarqué
+  une fois, section longue, messe sans diapositive, nom du fichier, fichier temporaire supprimé, droits) ; suite complète sous SQLite et PostgreSQL,
+  `pint --test`. Sur la base de dev : PPTX d'une messe de démonstration ouvert par l'aperçu de macOS (Quick Look) pour
+  chaque type de diapositive (refrain de 4 lignes, couplet de 7 lignes, texte long), polices remplacées faute d'être installées
+  sur le poste. **Non vérifié** : l'ouverture dans PowerPoint, Keynote ou Google Slides avec les vraies polices, la préprod
+  Railway.
 
 ### Présences (KAN-12)
 
