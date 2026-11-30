@@ -757,8 +757,9 @@ public function toDTO(): CheckInDTO
   (`mass_role_assignments` : membre, messe, rôle). Aucune nouvelle table. La migration `2026_12_01_000000` pose un **nom
   de rôle unique** (`mass_roles.name` ; elle s'arrête et liste les noms en double s'il en existe, comme pour les types de
   partie et les thèmes), crée le rôle « Animation » s'il n'existe pas (`MassRoleName::Animation`) et pose l'index unique
-  (`mass_id`, `mass_role_id`, `user_id`) après avoir réduit les doublons éventuels ; son `down()` garde le rôle (le
-  supprimer emporterait les affectations). Si la ligne disparaît, `MassRepository::animationRole()` la recrée à la saisie
+  (`mass_id`, `mass_role_id`, `user_id`) ; des affectations en double ne sont pas fusionnées (chacune peut porter une
+  note) : la migration s'arrête et les liste (revue de la PR). Son `down()` garde le rôle (le supprimer emporterait les
+  affectations). Si la ligne disparaît, `MassRepository::animationRole()` la recrée à la saisie
   (`firstOrCreate`, qui relit la ligne si deux saisies simultanées la recréent : le nom unique n'en laisse passer qu'une,
   revue de la PR). Un test qui crée le rôle « Animation » doit le relire (`firstOrCreate`) : il existe déjà
   (`DeleteMassTest` corrigé).
@@ -776,16 +777,17 @@ public function toDTO(): CheckInDTO
   la copie est une autre messe, à une autre date.
 - **Top 3** : `GET /api/rankings/animation` (`GetAnimationRankingAction`, `RankingRepository::animationTotals`) : messes
   animées par chaque membre, datées du 1er janvier 2023 au **jour en cours de la chorale** (`ChoirTime::today`, une messe
-  à venir ne compte pas encore ; `whereDate`, car SQLite range la date avec une heure). Mêmes membres, même départage,
+  à venir ne compte pas encore). La colonne est comparée directement (`>=` le début, `<` le lendemain du jour : un index
+  sur `date` reste utilisable, et SQLite range la date avec une heure). Mêmes membres, même départage,
   même format (`RankingResource`) et même porte que le Top 7 ; `meta.limit` vaut 3.
 - Requêtes Bruno `masses/animators` et `rankings/animation`.
-- **Vérifié** : `MassAnimatorsTest` (18 tests : saisie et réponse, remplacement, liste vide, idempotence, autres rôles et
-  autres messes intacts, compte en attente accepté et compte originel refusé, membre inconnu, listes invalides, messe
+- **Vérifié** : `MassAnimatorsTest` (19 tests : saisie et réponse, remplacement, liste vide, idempotence, autres rôles et
+  autres messes intacts, compte en attente accepté et compte originel refusé, animateur sorti de la liste retiré sans erreur, membre inconnu, listes invalides, messe
   inconnue, rôle recréé, index unique, verrou sous PostgreSQL, lecture par un membre, liste des messes, duplication,
-  droits), `AnimationMassRoleMigrationTest` (4 tests : rôle créé une fois, rôle existant gardé, arrêt sur des noms en
-  double, nom unique), `AnimationRankingTest` (10 tests : ordre et limite de 3, format, seul le rôle « Animation » compte, classement
+  droits), `AnimationMassRoleMigrationTest` (5 tests : rôle créé une fois, rôle existant gardé, arrêt sur des noms en
+  double et sur des affectations en double, nom unique), `AnimationRankingTest` (10 tests : ordre et limite de 3, format, seul le rôle « Animation » compte, classement
   vide, égalité sur la 3e place, période au jour de la chorale, compte originel, saisie depuis la composition, nombre de
-  requêtes constant, droits), suite complète sous SQLite (1223 réussis, 5 ignorés) et sous PostgreSQL (1228 réussis),
+  requêtes constant, droits), suite complète sous SQLite (1225 réussis, 5 ignorés) et sous PostgreSQL (1230 réussis),
   `pint --test`. Base de dev migrée (index du nom posé à la main après la revue : la première version de la migration y
   avait déjà été jouée).
 

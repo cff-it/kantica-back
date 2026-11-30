@@ -126,6 +126,23 @@ class MassAnimatorsTest extends TestCase
         $this->assertSame([$pending->id,], $this->animatorIds());
     }
 
+    // Un animateur qui sort de la liste de saisie (ici, devenu le compte administrateur originel) se retire sans erreur,
+    // mais ne peut plus être choisi
+    public function test_an_animator_who_leaves_the_attendance_list_can_still_be_removed(): void
+    {
+        $tojo = $this->member('Randria', 'Tojo');
+        $feno = $this->member('Andriamanana', 'Feno');
+        $this->putJson($this->url(), ['member_ids' => [$tojo->id, $feno->id,],])->assertOk();
+        config(['kantica.super_admin.mail' => $tojo->mail,]);
+
+        $this->putJson($this->url(), ['member_ids' => [$feno->id, $tojo->id,],])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['member_ids' => 'Membre inconnu : '.$tojo->id.'.',]);
+        $this->putJson($this->url(), ['member_ids' => [$feno->id,],])->assertOk();
+
+        $this->assertSame([$feno->id,], $this->animatorIds());
+    }
+
     public function test_an_unknown_member_is_refused_and_nothing_is_written(): void
     {
         $tojo = $this->member('Randria', 'Tojo');

@@ -40,12 +40,26 @@ return new class extends Migration
             ]);
         }
 
-        // Les doublons éventuels (aucun écran ne remplissait la table jusqu'ici) sont réduits à la première affectation
-        $keptIds = DB::table('mass_role_assignments')
-            ->selectRaw('MIN(id)')
-            ->groupBy('mass_id', 'mass_role_id', 'user_id');
+        // Des affectations en double (aucun écran ne remplissait la table jusqu'ici) ne sont pas fusionnées : chacune peut
+        // porter une note. La migration s'arrête et les liste (revue de la PR), comme pour les rôles
+        $duplicateAssignments = DB::table('mass_role_assignments')
+            ->select('mass_id', 'mass_role_id', 'user_id')
+            ->groupBy('mass_id', 'mass_role_id', 'user_id')
+            ->havingRaw('COUNT(*) > 1')
+            ->orderBy('mass_id')
+            ->orderBy('mass_role_id')
+            ->orderBy('user_id')
+            ->get();
 
-        DB::table('mass_role_assignments')->whereNotIn('id', $keptIds)->delete();
+        if ($duplicateAssignments->isNotEmpty()) {
+            throw new RuntimeException(
+                'Affectations de rôle de messe en double, à corriger avant de migrer : '
+                .$duplicateAssignments
+                    ->map(fn ($row) => "messe {$row->mass_id}, rôle {$row->mass_role_id}, membre {$row->user_id}")
+                    ->implode(' ; ')
+                .'.',
+            );
+        }
 
         Schema::table('mass_role_assignments', function (Blueprint $table) {
             $table->unique(['mass_id', 'mass_role_id', 'user_id',]);

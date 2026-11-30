@@ -54,6 +54,36 @@ class AnimationMassRoleMigrationTest extends TestCase
         $this->assertSame(2, MassRole::query()->where('name', 'Animation')->count());
     }
 
+    // Des affectations en double ne sont pas fusionnées (chacune peut porter une note) : la migration s'arrête et les liste
+    public function test_the_migration_stops_on_duplicate_assignments(): void
+    {
+        $migration = $this->migration();
+        $migration->down();
+        $roleId = MassRole::query()->where('name', MassRoleName::Animation->value)->value('id');
+        $userId = DB::table('users')->insertGetId([
+            'mail'       => 'animateur@example.com',
+            'password'   => 'secret',
+            'status'     => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $massId = DB::table('masses')->insertGetId(['date' => '2026-11-29', 'created_at' => now(), 'updated_at' => now(),]);
+        $assignment = ['mass_id' => $massId, 'mass_role_id' => $roleId, 'user_id' => $userId, 'created_at' => now(), 'updated_at' => now(),];
+        DB::table('mass_role_assignments')->insert([[...$assignment, 'notes' => null,], [...$assignment, 'notes' => 'Avec la guitare',],]);
+
+        try {
+            $migration->up();
+            $this->fail('La migration aurait dû refuser les affectations en double.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame(
+                "Affectations de rôle de messe en double, à corriger avant de migrer : messe {$massId}, rôle {$roleId}, membre {$userId}.",
+                $exception->getMessage(),
+            );
+        }
+
+        $this->assertSame(2, DB::table('mass_role_assignments')->count());
+    }
+
     // Un nom de rôle unique : un second « Animation » est refusé par la base (deux saisies simultanées qui recréent le rôle
     // n'en font qu'un, `firstOrCreate` relit la ligne)
     public function test_the_name_of_a_mass_role_is_unique(): void

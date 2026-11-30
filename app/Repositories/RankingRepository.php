@@ -48,10 +48,10 @@ class RankingRepository
             ->join('masses', 'masses.id', '=', 'mass_role_assignments.mass_id')
             ->join('mass_roles', 'mass_roles.id', '=', 'mass_role_assignments.mass_role_id')
             ->where('mass_roles.name', MassRoleName::Animation->value)
-            // `whereDate` : SQLite range la date avec une heure (« 2026-11-30 00:00:00 »), une comparaison de texte
-            // exclurait le dernier jour
-            ->whereDate('masses.date', '>=', $sinceDate)
-            ->whereDate('masses.date', '<=', $untilDate)
+            // Comparaison directe de la colonne (un index sur `date` reste utilisable, comme pour la liste des messes) :
+            // la borne haute est le lendemain, exclu, car SQLite range la date avec une heure (« 2026-11-30 00:00:00 »)
+            ->where('masses.date', '>=', $sinceDate)
+            ->where('masses.date', '<', Carbon::parse($untilDate)->addDay()->toDateString())
             ->whereIn('mass_role_assignments.user_id', $memberIds)
             ->groupBy('mass_role_assignments.user_id')
             ->toBase()
