@@ -188,7 +188,7 @@ public function toDTO(): CheckInDTO
 | **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-23 : `?theme=`), `ListLiturgicalThemesAction`, `CreateLiturgicalThemeAction`, `UpdateLiturgicalThemeAction` (`/api/liturgical-themes`, KAN-23), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
 | **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `PublishMassAction` et `UnpublishMassAction` (`POST` et `DELETE /api/masses/{mass}/publish`, KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{token}` et `/parts/{part}`, sans connexion, KAN-11), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change) |
-| **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée) |
+| **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté) |
 | **Classements** | `GetAttendanceRankingAction` (`GET /api/rankings/attendance`, KAN-3 : Top 7 de la présence depuis janvier 2023), `BuildRankingAction` (rangs et départage, commun aux classements) |
 | **Paiements** | `CreateEventPayment`, `RecordUserPayment` |
 
@@ -717,6 +717,29 @@ public function toDTO(): CheckInDTO
   du jour J dans le fuseau de la chorale, `attendances_recorded_at`), `EventColumnsMigrationTest` (2),
   `EventReferenceSeederTest` (5) et `ListPageTest` (cinq routes), suite complète sous SQLite (837 réussis, 1 ignoré).
   **Non vérifié** : PostgreSQL (migration, requêtes de l'aperçu), laissé à la CI ; appels réels sur le back de dev.
+
+### Historique de présence (KAN-22)
+
+- Historique du membre connecté (US-12) : `GET /api/me/attendances?page=` (`AttendanceHistoryController`,
+  `GetOwnAttendanceHistoryAction`, `ListOwnAttendanceHistoryRequest`). **Aucun identifiant de membre dans l'adresse** :
+  c'est toujours celui du jeton (« je ne vois que mon propre historique »). Tout compte validé (groupe `account.active`) :
+  403 `ACCOUNT_PENDING_VALIDATION` pour un compte en attente, 401 sans jeton.
+- Événements listés : ceux dont les présences ont été **saisies** (`attendances_recorded_at`), sinon « Absent » ne voudrait
+  rien dire, du plus récent au plus ancien (`date_start` puis `id`), jusqu'à la fin du jour de la chorale. **Début : la
+  première présence du membre** (décision du cadrage, 1er décembre 2026) : les événements d'avant ne comptent pas comme
+  des absences (arrivée dans la chorale, comptes importés après coup) ; un membre sans présence a un historique vide.
+  Chaque ligne (`AttendanceHistoryItemResource`) : `id`, `name`, `type`, `date_start` (UTC), `present` (`withExists`
+  sur `checks`). 20 par page (`ValidatesPage`, route ajoutée à `ListPageTest`).
+- `meta` en plus de la pagination : `summary` (`present` sur `events`, les 10 derniers événements de l'historique, moins
+  s'il en a moins : « 8/10 », le même sur chaque page) et `presences_since` (`since` : `2023-01-01`, `total` : les
+  présences depuis cette date, **le même compte que le Top 7** de KAN-3 : « 149 présences depuis janvier 2023 » de la
+  maquette web). Nombre de requêtes constant (testé).
+- Requête Bruno `me/attendances`.
+- **Vérifié** : `OwnAttendanceHistoryTest` (13 tests : événements saisis depuis la première présence, ordre, champs, fin du
+  jour de la chorale, historique vide, seul l'historique du compte connecté, résumé sur 10 et sur moins, total égal au
+  classement, pagination par 20 et résumé identique sur chaque page, page invalide, requêtes constantes, droits),
+  `ListPageTest`, suite complète sous SQLite (1206 réussis, 4 ignorés) et sous PostgreSQL (1210 réussis), `pint --test`.
+  Appel réel sur la base de dev (compte admin : 29 événements, résumé 5/10, 15 présences depuis 2023).
 
 ### Classements (KAN-3)
 

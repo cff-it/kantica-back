@@ -1,0 +1,47 @@
+meta {
+  name: attendances
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/me/attendances
+  body: none
+  auth: bearer
+}
+
+params:query {
+  ~page: 2
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("historique paginé, résumé et total", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data).to.be.an("array");
+    expect(res.body.meta.per_page).to.equal(20);
+    expect(res.body.meta.summary.present).to.be.a("number");
+    expect(res.body.meta.summary.events).to.be.at.most(10);
+    expect(res.body.meta.presences_since.since).to.equal("2023-01-01");
+  });
+}
+
+docs {
+  Historique de présence du compte connecté (KAN-22, US-12). Tout compte validé (403 `ACCOUNT_PENDING_VALIDATION` pour un
+  compte en attente, 401 sans token) ; aucun identifiant de membre dans l'adresse. Lancer d'abord `auth/login`.
+
+  `data[]` : les événements dont les présences ont été saisies, du plus récent au plus ancien, depuis la **première
+  présence** du membre (les événements d'avant ne comptent pas comme des absences) jusqu'à la fin du jour de la chorale :
+  `id`, `name`, `type`, `date_start` (UTC), `present` (« Présent » ou « Absent »). 20 par page (`page` de 1 à 100 000).
+
+  `meta.summary` : `present` sur `events`, les 10 derniers événements de l'historique (« 8/10 »), le même sur chaque page.
+  `meta.presences_since` : `since` (`2023-01-01`) et `total`, les présences depuis cette date (« 149 présences depuis
+  janvier 2023 »), le même compte que le Top 7 (`rankings/attendance`). Un membre sans présence a un historique vide.
+}

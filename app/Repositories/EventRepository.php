@@ -9,6 +9,7 @@ use App\Models\EventSubscription;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class EventRepository
 {
@@ -110,6 +111,53 @@ class EventRepository
             ->orderByDesc('id')
             ->forPage($page, $perPage)
             ->get();
+    }
+
+    /**
+     * Historique de présence d'un membre (KAN-22) : les événements saisis de `$from` à `$until` (bornes comprises), du
+     * plus récent au plus ancien, chacun avec `present` (une présence du membre existe). Une page.
+     */
+    public function paginateHistory(int $userId, Carbon $from, Carbon $until, int $page, int $perPage): LengthAwarePaginator
+    {
+        return $this->history($userId, $from, $until)->paginate($perPage, ['*'], 'page', $page);
+    }
+
+    // Les `$limit` derniers événements de l'historique (résumé « 8/10 »)
+    public function recentHistory(int $userId, Carbon $from, Carbon $until, int $limit): Collection
+    {
+        return $this->history($userId, $from, $until)->limit($limit)->get();
+    }
+
+    // Date du premier événement où le membre est présent, jusqu'à `$until` : le début de son historique (null sans présence)
+    public function firstPresenceDate(int $userId, Carbon $until): ?Carbon
+    {
+        $first = EventCheck::query()
+            ->join('events', 'events.id', '=', 'event_checks.event_id')
+            ->where('event_checks.user_id', $userId)
+            ->where('events.date_start', '<=', $until)
+            ->min('events.date_start');
+
+        return $first === null ? null : Carbon::parse($first);
+    }
+
+    // Présences d'un membre aux événements datés de `$since` à `$until`, comme le Top 7 (« 149 présences »)
+    public function countPresences(int $userId, Carbon $since, Carbon $until): int
+    {
+        return EventCheck::query()
+            ->join('events', 'events.id', '=', 'event_checks.event_id')
+            ->where('event_checks.user_id', $userId)
+            ->whereBetween('events.date_start', [$since, $until,])
+            ->count();
+    }
+
+    private function history(int $userId, Carbon $from, Carbon $until): EloquentBuilder
+    {
+        return Event::query()
+            ->whereNotNull('attendances_recorded_at')
+            ->whereBetween('date_start', [$from, $until,])
+            ->withExists(['checks as present' => fn (EloquentBuilder $checks) => $checks->where('user_id', $userId),])
+            ->orderByDesc('date_start')
+            ->orderByDesc('id');
     }
 
     private function ofType(?EventType $type): EloquentBuilder

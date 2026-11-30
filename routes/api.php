@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AttendanceHistoryController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\EventController;
@@ -216,6 +217,10 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
             ->where('event', '[0-9]{1,18}')
             ->can('manageAttendances', Event::class);
     });
+
+    // ── Historique de présence (KAN-22) ─────────────────────────────────
+    // Celui du compte connecté seulement : aucun identifiant de membre dans l'adresse. `?page=`
+    Route::get('/me/attendances', [AttendanceHistoryController::class, 'index']);
 
     // ── Classements (KAN-3) ─────────────────────────────────────────────
     // Lecture seule pour les trois rôles (porte `view-rankings`, RankingPolicy) : 403 pour un compte sans rôle
