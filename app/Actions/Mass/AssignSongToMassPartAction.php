@@ -3,10 +3,15 @@
 namespace App\Actions\Mass;
 
 use App\DTOs\Mass\AssignSongToMassPartDTO;
-use App\Models\MassSong;
+use App\Models\Mass;
 use App\Repositories\MassRepository;
 use App\Repositories\SongRepository;
+use Illuminate\Support\Facades\DB;
 
+// Cantique d'une partie de messe (KAN-7) : associé ou remplacé (un seul par partie). Le nouveau cantique reçoit l'ordre de
+// chant par défaut, celui du répertoire ; choisir de nouveau le même cantique ne change rien, pour ne pas perdre un ordre
+// réglé (KAN-17). Ouvert aux trois rôles (MassPolicy::update, contrôlée par la route et la requête). Renvoie la messe
+// composée
 readonly class AssignSongToMassPartAction
 {
     public function __construct(
@@ -14,15 +19,18 @@ readonly class AssignSongToMassPartAction
         private SongRepository $songs,
     ) {}
 
-    public function __invoke(AssignSongToMassPartDTO $dto): MassSong
+    public function __invoke(AssignSongToMassPartDTO $dto): Mass
     {
-        $this->masses->findPartById($dto->massPartId);
-        $this->songs->findById($dto->songId);
+        DB::transaction(function () use ($dto) {
+            $part = $this->masses->findPartOfMassForUpdate($dto->massId, $dto->partId);
 
-        return MassSong::create([
-            'mass_part_id'   => $dto->massPartId,
-            'song_id'        => $dto->songId,
-            'specific_title' => $dto->specificTitle,
-        ]);
+            if ($this->masses->findPartSong($part)?->song_id === $dto->songId) {
+                return;
+            }
+
+            $this->masses->replacePartSong($part, $this->songs->findWithSections($dto->songId));
+        });
+
+        return $this->masses->findWithComposition($dto->massId);
     }
 }

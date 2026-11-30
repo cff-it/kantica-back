@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * @property int $id
@@ -50,5 +51,11 @@ class MassPart extends Model
     public function massSongs(): HasMany
     {
         return $this->hasMany(MassSong::class);
+    }
+
+    // Cantique de la partie (KAN-7) : un seul par partie (index unique sur `mass_songs.mass_part_id`), ou aucun
+    public function massSong(): HasOne
+    {
+        return $this->hasOne(MassSong::class);
     }
 }

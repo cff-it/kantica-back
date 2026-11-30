@@ -2,10 +2,14 @@
 
 namespace App\Repositories;
 
+use App\DTOs\Mass\MassSectionOrderItemDTO;
 use App\Enums\MassPeriod;
 use App\Models\Mass;
 use App\Models\MassPart;
 use App\Models\MassPartType;
+use App\Models\MassSong;
+use App\Models\MassSongSection;
+use App\Models\Song;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 
@@ -45,11 +49,86 @@ class MassRepository
         return Mass::with(['parts.type',])->findOrFail($id);
     }
 
-    // Messe composée : parties, cantiques et rôles
+    // Messe composée (KAN-7, KAN-17) : parties dans l'ordre, cantique de chaque partie avec ses sections et ses thèmes, et
+    // ordre de chant. Nombre de requêtes constant, quel que soit le nombre de parties
     public function findWithComposition(int $id): Mass
     {
-        return Mass::with(['parts.type', 'parts.massSongs.song', 'roleAssignments.user', 'roleAssignments.massRole'])
-            ->findOrFail($id);
+        return Mass::with([
+            'parts.type',
+            'parts.massSong.song.sections',
+            'parts.massSong.song.themes',
+            'parts.massSong.sections',
+        ])->findOrFail($id);
+    }
+
+    // Partie d'une messe, verrouillée jusqu'à la fin de la transaction : deux compositions de la même partie passent l'une
+    // après l'autre. Une partie d'une autre messe donne un 404
+    public function findPartOfMassForUpdate(int $massId, int $partId): MassPart
+    {
+        return MassPart::query()
+            ->where('mass_id', $massId)
+            ->lockForUpdate()
+            ->findOrFail($partId);
+    }
+
+    // Cantique d'une partie, avec les sections du cantique (KAN-17)
+    public function findPartSong(MassPart $part): ?MassSong
+    {
+        return $part->massSong()->with('song.sections')->first();
+    }
+
+    /**
+     * Le cantique de la partie est remplacé (KAN-7) : l'ancien part avec son ordre de chant (cascade de la base), le nouveau
+     * reçoit l'ordre par défaut, celui du répertoire (décision du cadrage : chaque section une fois, toutes cochées).
+     */
+    public function replacePartSong(MassPart $part, Song $song): void
+    {
+        $part->massSongs()->delete();
+
+        $massSong = $part->massSongs()->create(['song_id' => $song->id,]);
+
+        $this->insertSectionOrder($massSong, $song->sections->map(
+            fn ($section) => new MassSectionOrderItemDTO(sectionId: $section->id, selected: true),
+        )->all());
+    }
+
+    // Le cantique de la partie est retiré (KAN-7), avec son ordre de chant (cascade de la base)
+    public function removePartSong(MassPart $part): void
+    {
+        $part->massSongs()->delete();
+    }
+
+    /**
+     * Ordre de chant remplacé en entier (KAN-17) : la position est le rang dans la liste.
+     *
+     * @param  list<MassSectionOrderItemDTO>  $items
+     */
+    public function replaceSectionOrder(MassSong $massSong, array $items): void
+    {
+        $massSong->sections()->delete();
+
+        $this->insertSectionOrder($massSong, $items);
+    }
+
+    /**
+     * @param  list<MassSectionOrderItemDTO>  $items
+     */
+    private function insertSectionOrder(MassSong $massSong, array $items): void
+    {
+        $now = now();
+
+        MassSongSection::query()->insert(array_map(
+            fn (MassSectionOrderItemDTO $item, int $position) => [
+                'mass_song_id'    => $massSong->id,
+                'song_section_id' => $item->sectionId,
+                'position'        => $position,
+                'selected'        => $item->selected,
+                'created_at'      => $now,
+                'updated_at'      => $now,
+            ],
+            $items,
+            array_keys($items),
+        ));
     }
 
     public function create(array $data): Mass

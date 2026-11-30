@@ -1,0 +1,47 @@
+meta {
+  name: show
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/masses/{{massId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("partId", res.body.data.parts[0].id);
+  }
+}
+
+tests {
+  test("messe composée : sept parties dans l'ordre liturgique", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.parts.map((part) => part.type.name)).to.deep.equal([
+      "Entrée", "Kyrie", "Offertoire", "Sanctus", "Agnus Dei", "Communion", "Envoi",
+    ]);
+    res.body.data.parts.forEach((part) => expect(part.order).to.be.an("array"));
+  });
+}
+
+docs {
+  Messe composée (KAN-7, KAN-17) : tout compte validé qui a un rôle (403 sinon). Lancer d'abord `create`, qui range
+  l'identifiant dans `massId`. Enregistre l'identifiant de l'Entrée dans `partId`, pour `assign-song`, `section-order` et
+  `remove-song`.
+
+  - `parts[]`, dans l'ordre liturgique : `id`, `type` (`{id, name}`), `song` (au format de `SongResource`, avec ses
+    `sections` dans l'ordre du répertoire et ses `themes`, ou `null` pour une partie vide), `order` (ordre de chant :
+    `[{section_id, selected}]`, une même section peut revenir plusieurs fois) et `summary` (« R · C1 · R · C2 » : sections
+    cochées ; « Texte complet » pour un cantique d'une seule section ; `null` pour une partie vide)
+  - Une partie est « prête » quand elle a un cantique
+}

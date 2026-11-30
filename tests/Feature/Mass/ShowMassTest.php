@@ -1,0 +1,142 @@
+<?php
+
+namespace Tests\Feature\Mass;
+
+use App\Actions\Mass\AssignSongToMassPartAction;
+use App\DTOs\Mass\AssignSongToMassPartDTO;
+use App\Enums\RoleName;
+use App\Models\Mass;
+use App\Models\User;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Laravel\Sanctum\Sanctum;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+// GET /api/masses/{mass} (KAN-7, KAN-17) : la messe composée, avec ses parties dans l'ordre liturgique, le cantique de
+// chacune et son ordre de chant
+class ShowMassTest extends TestCase
+{
+    use ComposesMasses;
+    use RefreshDatabase;
+
+    private User $member;
+
+    private Mass $mass;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed(RoleSeeder::class);
+        $this->member = $this->userWithRole(RoleName::Member);
+        $this->mass = $this->createMass($this->member);
+    }
+
+    public function test_the_composition_lists_the_parts_with_their_song_and_order(): void
+    {
+        $song = $this->venezDivinMessie();
+        $song->themes()->create(['name' => 'Préparation', 'color' => '#123456',]);
+        $this->assign('Entrée', $song->id);
+        Sanctum::actingAs($this->member);
+
+        $response = $this->getJson("/api/masses/{$this->mass->id}")->assertOk();
+
+        $this->assertSame(
+            ['Entrée', 'Kyrie', 'Offertoire', 'Sanctus', 'Agnus Dei', 'Communion', 'Envoi',],
+            array_column(array_column($response->json('data.parts'), 'type'), 'name'),
+        );
+
+        $entry = $response->json('data.parts.0');
+        $this->assertSame('Venez, divin Messie', $entry['song']['title']);
+        $this->assertSame(['Préparation',], array_column($entry['song']['themes'], 'name'));
+        $this->assertSame(['refrain', 'couplet', 'couplet', 'couplet',], array_column($entry['song']['sections'], 'type'));
+        $this->assertSame([null, 1, 2, 3,], array_column($entry['song']['sections'], 'display_number'));
+        // Ordre du répertoire par défaut, toutes les sections cochées
+        $this->assertSame($song->sections->pluck('id')->all(), array_column($entry['order'], 'section_id'));
+        $this->assertSame([true, true, true, true,], array_column($entry['order'], 'selected'));
+        $this->assertSame('R · C1 · C2 · C3', $entry['summary']);
+
+        // Partie vide
+        $response->assertJsonPath('data.parts.1.song', null)
+            ->assertJsonPath('data.parts.1.order', [])
+            ->assertJsonPath('data.parts.1.summary', null)
+            ->assertJsonPath('data.liturgical_season', 'advent');
+    }
+
+    // Le nombre de requêtes ne dépend pas du nombre de parties composées
+    public function test_the_composition_runs_the_same_queries_whatever_the_number_of_songs(): void
+    {
+        $this->assign('Entrée', $this->venezDivinMessie()->id);
+        Sanctum::actingAs($this->member);
+        $this->getJson("/api/masses/{$this->mass->id}")->assertOk();
+        $few = $this->countQueries(fn () => $this->getJson("/api/masses/{$this->mass->id}")->assertOk());
+
+        foreach (['Kyrie', 'Offertoire', 'Sanctus', 'Agnus Dei', 'Communion', 'Envoi',] as $name) {
+            $this->assign($name, $this->venezDivinMessie()->id);
+        }
+        $many = $this->countQueries(fn () => $this->getJson("/api/masses/{$this->mass->id}")->assertOk());
+
+        $this->assertSame($few, $many);
+    }
+
+    #[DataProvider('roles')]
+    public function test_every_role_reads_the_composition(RoleName $role): void
+    {
+        Sanctum::actingAs($this->userWithRole($role));
+
+        $this->getJson("/api/masses/{$this->mass->id}")->assertOk()->assertJsonCount(7, 'data.parts');
+    }
+
+    /**
+     * @return array<string, array{RoleName}>
+     */
+    public static function roles(): array
+    {
+        return [
+            'membre'     => [RoleName::Member,],
+            'secrétaire' => [RoleName::Secretary,],
+            'admin'      => [RoleName::Admin,],
+        ];
+    }
+
+    public function test_an_unknown_mass_is_not_found(): void
+    {
+        Sanctum::actingAs($this->member);
+
+        $this->getJson('/api/masses/999')->assertNotFound();
+        $this->getJson('/api/masses/abc')->assertNotFound();
+    }
+
+    // Le rôle est contrôlé sur la route, avec la classe : un compte sans rôle reçoit un 403, même pour une messe inconnue
+    public function test_an_account_without_role_cannot_read_the_composition(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+
+        $this->getJson("/api/masses/{$this->mass->id}")->assertForbidden();
+        $this->getJson('/api/masses/999')->assertForbidden();
+    }
+
+    public function test_a_guest_cannot_read_the_composition(): void
+    {
+        $this->getJson("/api/masses/{$this->mass->id}")->assertUnauthorized();
+    }
+
+    private function assign(string $partName, int $songId): void
+    {
+        app(AssignSongToMassPartAction::class)(
+            new AssignSongToMassPartDTO($this->mass->id, $this->part($this->mass, $partName)->id, $songId),
+        );
+    }
+
+    private function countQueries(callable $callback): int
+    {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $callback();
+        DB::disableQueryLog();
+
+        return count(DB::getQueryLog());
+    }
+}
