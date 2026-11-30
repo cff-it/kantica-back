@@ -6,6 +6,7 @@ use App\Actions\Mass\AssignSongToMassPartAction;
 use App\Actions\Mass\BuildMassProgramAction;
 use App\Actions\Mass\CreateMassAction;
 use App\Actions\Mass\DeleteMassAction;
+use App\Actions\Mass\DuplicateMassAction;
 use App\Actions\Mass\GenerateMassPptxAction;
 use App\Actions\Mass\ListMassesAction;
 use App\Actions\Mass\RemoveSongFromMassPartAction;
@@ -15,6 +16,7 @@ use App\Actions\Mass\UpdateMassAction;
 use App\Http\Requests\Mass\AssignSongToMassPartRequest;
 use App\Http\Requests\Mass\CreateMassRequest;
 use App\Http\Requests\Mass\DeleteMassRequest;
+use App\Http\Requests\Mass\DuplicateMassRequest;
 use App\Http\Requests\Mass\ListMassesRequest;
 use App\Http\Requests\Mass\SetMassPartSectionOrderRequest;
 use App\Http\Requests\Mass\UpdateMassRequest;
@@ -45,6 +47,14 @@ class MassController extends Controller
         $mass = $action($request->toDTO(), $request->user());
 
         return MassResource::make($mass)->response()->setStatusCode(201);
+    }
+
+    // Copie d'une messe (KAN-24) : 201, avec ses parties ; le front ouvre ensuite la composition de la copie
+    public function duplicate(DuplicateMassRequest $request, int $mass, DuplicateMassAction $action): JsonResponse
+    {
+        $copy = $action($mass, $request->toDTO(), $request->user());
+
+        return MassResource::make($copy)->response()->setStatusCode(201);
     }
 
     public function update(UpdateMassRequest $request, int $mass, UpdateMassAction $action): MassResource

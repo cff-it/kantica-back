@@ -186,7 +186,7 @@ public function toDTO(): CheckInDTO
 | Module | Actions principales |
 |---|---|
 | **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-23 : `?theme=`), `ListLiturgicalThemesAction`, `CreateLiturgicalThemeAction`, `UpdateLiturgicalThemeAction` (`/api/liturgical-themes`, KAN-23), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
-| **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) |
+| **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée) |
 | **Paiements** | `CreateEventPayment`, `RecordUserPayment` |
@@ -510,6 +510,28 @@ public function toDTO(): CheckInDTO
   Appels réels sur le back de dev (migrations jouées, cantiques de démonstration munis de sections le temps de la vérification,
   puis remis en état) : association depuis l'écran, ordre réglé, refrain entre les couplets, retrait, « Texte complet ». **Non
   vérifié** : la préprod Railway.
+
+### Duplication d'une messe (KAN-24)
+
+- `POST /api/masses/{mass}/duplicate` (`DuplicateMassAction`, `DuplicateMassRequest`, route `->can('create', Mass::class)`) :
+  une nouvelle messe, avec `date`, `liturgical_name` et `prayer_cycle` (mêmes règles et messages que la création, `MassRequest`),
+  reçoit une copie de chaque partie de la source (même type, même ordre, prière et antienne), de son cantique et de son ordre
+  de chant, cases comprises, avec de nouveaux identifiants (`MassRepository::copyPart`). 201, la copie et ses parties (comme une
+  création). Ouvert aux trois rôles, comme la création ; la copie appartient à qui duplique (`created_by` : lui et l'admin
+  peuvent la supprimer). Notes et visibilité ne sont pas recopiées (valeurs par défaut de la base).
+- La source n'est jamais modifiée, et la copie en est indépendante (changer l'une ne touche pas l'autre). `DuplicateMassRequest`
+  lit la source avant la validation : une messe inconnue donne un 404, même avec des champs invalides ; le 403 d'un compte sans
+  rôle passe avant (route).
+- Dans une transaction, la messe source puis ses parties sont verrouillées avant la lecture (`findByIdForUpdate`,
+  `findPartsForCopy`) : une composition de la source (qui verrouille la partie) ou sa suppression passent avant ou après la
+  copie, jamais pendant. Les sections recopiées sont utilisées par la source : la règle de KAN-38 empêche de les supprimer.
+- Valeurs proposées par l'écran (décision du cadrage, côté front) : le dimanche après la messe source (le prochain dimanche si
+  cette date est passée), le nom de la source, le cycle d'après la date. Le back ne calcule rien : il enregistre ce qu'il reçoit.
+- Requête Bruno `masses/duplicate` (après `pptx` ; `remove-song`, `update` et `delete` passent en 9, 10 et 11).
+- **Vérifié** : `DuplicateMassTest` (19 tests : copie de la composition de la maquette, nouveaux identifiants, résumé relu par la
+  composition de la copie, propriétaire, indépendance dans les deux sens, source inchangée, messe vide, sept champs invalides,
+  source inconnue avant la validation, trois rôles, sans rôle, compte en attente, invité, verrous sous PostgreSQL) sous SQLite et
+  PostgreSQL, `pint --test`.
 
 ### Programme et PPTX d'une messe (KAN-5, KAN-19)
 

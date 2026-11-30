@@ -1,0 +1,47 @@
+meta {
+  name: duplicate
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/masses/{{massId}}/duplicate
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "date": "2026-12-06",
+    "liturgical_name": "2e dimanche de l'Avent",
+    "prayer_cycle": "B"
+  }
+}
+
+tests {
+  test("copie créée avec ses sept parties", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.data.id).to.not.equal(bru.getVar("massId"));
+    expect(res.body.data.liturgical_name).to.equal("2e dimanche de l'Avent");
+    expect(res.body.data.parts).to.have.lengthOf(7);
+  });
+}
+
+docs {
+  Duplique une messe (KAN-24) : tout compte validé qui a un rôle (403 sinon). Lancer d'abord `create` (et, pour une copie
+  composée, `assign-song` et `section-order`).
+
+  - Corps : `date` (`AAAA-MM-JJ`, entre 2000 et 2100), `liturgical_name` (255 au plus) et `prayer_cycle` (`A`, `B`, `C`),
+    obligatoires, mêmes règles que la création ; une 422 par champ
+  - La copie reçoit chaque partie de la source, son cantique et son ordre de chant (cases comprises), avec de nouveaux
+    identifiants ; la source n'est pas modifiée ; la copie appartient à qui duplique
+  - Messe source inconnue : 404, même avec des champs invalides. Réponse : 201, la nouvelle messe et ses parties
+}

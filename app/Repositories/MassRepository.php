@@ -11,6 +11,7 @@ use App\Models\MassSong;
 use App\Models\MassSongSection;
 use App\Models\Song;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class MassRepository
@@ -41,6 +42,52 @@ class MassRepository
     public function findById(int $id): Mass
     {
         return Mass::findOrFail($id);
+    }
+
+    // Messe verrouillée jusqu'à la fin de la transaction (duplication, KAN-24) : sa suppression attend la fin de la copie
+    public function findByIdForUpdate(int $id): Mass
+    {
+        return Mass::query()->lockForUpdate()->findOrFail($id);
+    }
+
+    /**
+     * Parties d'une messe à recopier (KAN-24), dans l'ordre, verrouillées jusqu'à la fin de la transaction (une composition
+     * verrouille la partie qu'elle modifie : elle passe avant ou après la copie), avec leur cantique et son ordre de chant.
+     *
+     * @return Collection<int, MassPart>
+     */
+    public function findPartsForCopy(int $massId): Collection
+    {
+        return MassPart::query()
+            ->where('mass_id', $massId)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get()
+            ->load('massSong.sections');
+    }
+
+    // Copie d'une partie dans une autre messe (KAN-24) : même type, même prière, même antienne ; son cantique et son ordre de
+    // chant, cases comprises, avec de nouveaux identifiants
+    public function copyPart(MassPart $source, Mass $target): void
+    {
+        $part = $target->parts()->create([
+            'mass_part_type_id' => $source->mass_part_type_id,
+            'prayer_id'         => $source->prayer_id,
+            'antiphon'          => $source->antiphon,
+        ]);
+
+        if ($source->massSong === null) {
+            return;
+        }
+
+        $massSong = $part->massSongs()->create([
+            'song_id'        => $source->massSong->song_id,
+            'specific_title' => $source->massSong->specific_title,
+        ]);
+
+        $this->insertSectionOrder($massSong, $source->massSong->sections->map(
+            fn (MassSongSection $item) => new MassSectionOrderItemDTO(sectionId: $item->song_section_id, selected: $item->selected),
+        )->all());
     }
 
     // Nouvelle messe (KAN-21) : avec ses parties dans l'ordre et leur type
