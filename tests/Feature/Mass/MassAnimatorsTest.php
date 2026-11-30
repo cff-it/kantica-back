@@ -165,6 +165,9 @@ class MassAnimatorsTest extends TestCase
             ->assertJsonValidationErrors(['member_ids.0', 'member_ids.1',]);
         $this->putJson($this->url(), ['member_ids' => ['abc',],])->assertUnprocessable()->assertJsonValidationErrors(['member_ids.0',]);
         $this->putJson($this->url(), ['member_ids' => [0,],])->assertUnprocessable()->assertJsonValidationErrors(['member_ids.0',]);
+        $this->putJson($this->url(), ['member_ids' => [1_000_000_000_000_000_000,],])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['member_ids.0' => 'Chaque identifiant de membre doit faire 18 chiffres au plus.',]);
         $this->putJson($this->url(), ['member_ids' => range(1, 21),])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['member_ids' => 'Une messe ne peut pas avoir plus de 20 animateurs.',]);
