@@ -42,6 +42,9 @@ class UpdateSongRequest extends SongRequest
             reference: $this->input('reference'),
             notes: $this->input('notes'),
             sections: $this->sections(),
+            // Clé absente : thèmes inchangés, comme les sections (un client qui ne les connaît pas ne les efface pas) ;
+            // `null` ou `[]` : plus aucun thème
+            themeIds: $this->has('theme_ids') ? $this->themeIds() : null,
         );
     }
 }

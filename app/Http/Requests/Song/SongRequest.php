@@ -17,6 +17,10 @@ use Illuminate\Validation\Rule;
  *
  * La référence est unique dans le répertoire (KAN-13 : « la référence fait foi »). Comparaison exacte, après retrait des
  * espaces : « 041 » et « 41 » sont deux références. Un cantique sans référence n'en réserve aucune.
+ *
+ * Les thèmes liturgiques (`theme_ids`, KAN-23) : un cantique peut en avoir plusieurs, choisis parmi les thèmes existants.
+ * `null` ou `[]` : aucun thème. Absent : aucun à l'ajout, et thèmes inchangés à la modification, comme les sections (revue
+ * de la PR : un client qui ne connaît pas les thèmes ne doit pas les effacer).
  */
 abstract class SongRequest extends FormRequest
 {
@@ -27,6 +31,9 @@ abstract class SongRequest extends FormRequest
 
     private const NOTES_MAX_LENGTH = 2000;
 
+    // Un cantique se range sous quelques thèmes (Noël et Marial, par exemple), pas sous tous
+    private const THEMES_MAX_COUNT = 20;
+
     public function rules(): array
     {
         return [
@@ -35,6 +42,9 @@ abstract class SongRequest extends FormRequest
             // `ignore` : à la modification, le cantique garde sa propre référence ; absent de la route à l'ajout (aucune exclusion)
             'reference' => ['nullable', 'string', 'max:50', Rule::unique('songs', 'reference')->ignore($this->route('song')),],
             'notes'     => ['nullable', 'string', 'max:'.self::NOTES_MAX_LENGTH,],
+            // Thèmes liturgiques (KAN-23) : plusieurs possibles ; null ou [] : aucun ; absents d'un PUT : inchangés
+            'theme_ids'   => ['nullable', 'array', 'max:'.self::THEMES_MAX_COUNT,],
+            'theme_ids.*' => ['integer', 'distinct', Rule::exists('song_themes', 'id'),],
 
             // Chaque section est une écriture en base (et une règle `exists` à la modification) : la liste est bornée
             'sections'          => [...$this->sectionsPresenceRules(), 'array', 'min:1', 'max:'.self::SECTIONS_MAX_COUNT,],
@@ -49,6 +59,11 @@ abstract class SongRequest extends FormRequest
     {
         return [
             'notes.max'                => 'Les notes ne peuvent pas dépasser :max caractères.',
+            'theme_ids.array'          => 'Les thèmes liturgiques doivent être envoyés sous forme de liste.',
+            'theme_ids.max'            => 'Un cantique ne peut pas avoir plus de :max thèmes.',
+            'theme_ids.*.integer'      => 'Un thème liturgique est invalide.',
+            'theme_ids.*.distinct'     => 'Un thème liturgique ne peut pas apparaître deux fois.',
+            'theme_ids.*.exists'       => 'Ce thème liturgique n\'existe pas.',
             'reference.unique'         => 'Cette référence est déjà utilisée par un autre cantique.',
             'sections.required'        => 'Un cantique doit avoir au moins une section.',
             'sections.min'             => 'Un cantique doit avoir au moins une section.',
@@ -81,6 +96,14 @@ abstract class SongRequest extends FormRequest
      * @return list<mixed>
      */
     abstract protected function sectionIdRules(): array;
+
+    /**
+     * @return list<int> identifiants des thèmes liturgiques choisis (aucun : liste vide)
+     */
+    protected function themeIds(): array
+    {
+        return array_map(fn (mixed $id) => (int) $id, array_values($this->input('theme_ids') ?? []));
+    }
 
     /**
      * @return list<SongSectionDTO>|null null quand la requête ne contient pas de liste de sections

@@ -35,7 +35,12 @@ readonly class UpdateSongAction
                     ($this->syncSections)($song, $dto->sections);
                 }
 
-                return $song->load('sections');
+                // Sans `theme_ids` dans la requête, les thèmes restent ceux du cantique, comme les sections (KAN-23)
+                if ($dto->themeIds !== null) {
+                    $this->songs->setThemes($song, $dto->themeIds);
+                }
+
+                return $song->load(['sections', 'themes',]);
             });
         } catch (UniqueConstraintViolationException $exception) {
             // Filet : la même référence enregistrée par une autre requête entre le contrôle de UpdateSongRequest et

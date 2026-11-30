@@ -1,7 +1,7 @@
 meta {
   name: show
   type: http
-  seq: 3
+  seq: 6
 }
 
 get {
@@ -48,6 +48,11 @@ tests {
     expect(res.body.data.can.update).to.be.a("boolean");
   });
 
+  test("thèmes liturgiques du cantique", function () {
+    expect(res.body.data.themes).to.be.an("array");
+    res.body.data.themes.forEach((theme) => expect(theme.color).to.match(/^#[0-9a-f]{6}$/));
+  });
+
   test("historique d'usage du cantique", function () {
     const usage = res.body.data.usage;
     // `history` ne garde que les 50 utilisations les plus récentes, `times_sung` les compte toutes
@@ -74,7 +79,7 @@ docs {
   sections ni l'historique d'usage.
 
   `can.update` dit si le compte connecté peut modifier le cantique (admin seulement) : la fiche affiche ou masque son crayon.
-  Le thème liturgique n'est pas renvoyé (KAN-23).
+  `themes` : les thèmes liturgiques (KAN-23, `[{id, name, color}]`, éventuellement vide) ; la fiche les affiche en badges.
 
   `usage` aide à choisir les cantiques d'une messe (éviter les répétitions, équilibrer le répertoire) :
   - `times_sung` : nombre de fois où le cantique a été chanté (un cantique chanté deux fois dans la même messe compte deux fois) ;

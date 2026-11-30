@@ -20,14 +20,19 @@ readonly class ListSongsAction
     /*
      * Comme la liste des membres (ListMembersAction) : recherche, tri et pagination en PHP sur tout le répertoire, pour
      * une recherche insensible aux accents identique sur PostgreSQL et SQLite. Seules les quatre colonnes de la liste sont
-     * lues (`allForList`). Hypothèse de volume : le répertoire d'une chorale, quelques centaines de cantiques (références
-     * jusqu'à 101 sur la maquette). Au-delà de quelques milliers, filtrer et paginer en SQL (extension `unaccent`).
+     * lues, avec les thèmes de chaque cantique (`allForList`). Hypothèse de volume : le répertoire d'une chorale, quelques
+     * centaines de cantiques (références jusqu'à 101 sur la maquette). Au-delà de quelques milliers, filtrer et paginer
+     * en SQL (extension `unaccent`).
      */
     public function __invoke(ListSongsDTO $dto): SongListResultDTO
     {
         $all = $this->songs->allForList();
 
+        // Le filtre par thème (KAN-23) et la recherche se cumulent ; `songsCount` compte toujours tout le répertoire
         $matching = $all
+            ->when($dto->themeId !== null, fn (Collection $songs) => $songs->filter(
+                fn (Song $song) => $song->themes->contains('id', $dto->themeId),
+            ))
             ->when(filled($dto->search), fn (Collection $songs) => $songs->filter(
                 fn (Song $song) => $this->matches($song, $dto->search),
             ))

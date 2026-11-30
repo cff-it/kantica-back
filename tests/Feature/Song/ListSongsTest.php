@@ -65,8 +65,9 @@ class ListSongsTest extends TestCase
         );
     }
 
-    // SongListItemResource : ce que la liste affiche, sans les notes, les dates ni les sections (SongResource)
-    public function test_a_row_carries_only_the_id_the_title_the_author_and_the_reference(): void
+    // SongListItemResource : ce que la liste affiche, sans les notes, les dates ni les sections (SongResource). Les thèmes
+    // liturgiques (KAN-23) sont une liste, vide pour un cantique sans thème : voir SongThemeTest
+    public function test_a_row_carries_only_the_id_the_title_the_author_the_reference_and_the_themes(): void
     {
         $song = Song::create([
             'title'     => 'Adeste fideles',
@@ -83,6 +84,7 @@ class ListSongsTest extends TestCase
                 'title'     => 'Adeste fideles',
                 'author'    => 'John Francis Wade',
                 'reference' => '012',
+                'themes'    => [],
             ]);
     }
 
