@@ -34,8 +34,9 @@ class SongDetailResource extends JsonResource
                 'last_sung'  => $usage->lastSung ? $this->entry($usage->lastSung) : null,
                 'history'    => array_map(fn (SongUseDTO $use) => $this->entry($use), $usage->history),
             ],
+            // La route exige un compte connecté ; sans compte (ressource sérialisée ailleurs), aucun droit
             'can' => [
-                'update' => $request->user()->can('update', $song),
+                'update' => $request->user()?->can('update', $song) ?? false,
             ],
         ];
     }

@@ -2,13 +2,17 @@
 
 namespace Tests\Feature\Song;
 
+use App\DTOs\Song\SongDetailDTO;
+use App\DTOs\Song\SongUsageDTO;
 use App\Enums\RoleName;
 use App\Enums\SectionType;
 use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Resources\SongDetailResource;
 use App\Models\Song;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -167,6 +171,16 @@ class ShowSongTest extends TestCase
         $this->getJson("/api/songs/{$song->id}")
             ->assertOk()
             ->assertJsonPath('data.can.update', $canUpdate);
+    }
+
+    // Ressource sérialisée sans compte connecté (hors d'une route protégée) : aucun droit, et pas d'erreur 500
+    public function test_without_an_account_the_resource_gives_no_update_right(): void
+    {
+        $song = Song::create(['title' => 'Adeste fideles',]);
+        $usage = new SongUsageDTO(timesSung: 0, lastSung: null, history: []);
+        $detail = new SongDetailDTO($song->load('sections'), $usage);
+
+        $this->assertFalse(SongDetailResource::make($detail)->resolve(Request::create('/'))['can']['update']);
     }
 
     /**

@@ -339,16 +339,19 @@ public function toDTO(): CheckInDTO
   suite. `number` n'est jamais réécrit : le formulaire le relit tel quel. Le ticket demandait un numéro « calculé » ;
   le numéro saisi passe d'abord (cadrage validé le 30 novembre 2026). Le futur PPTX (lot 3) pourra reprendre ce calcul.
 - `can.update` (`SongDetailResource` seulement) : `SongPolicy::update` appelée avec le cantique, vraie pour l'admin
-  seulement. La fiche affiche ou masque son crayon ; la vraie barrière reste la Policy de `PUT /songs/{song}`.
+  seulement. La fiche affiche ou masque son crayon ; la vraie barrière reste la Policy de `PUT /songs/{song}`. Sans
+  compte connecté (ressource sérialisée hors d'une route protégée), `false` plutôt qu'une erreur 500 (revue de la PR).
+- La borne de 999 ne vaut que pour la saisie (`number`) : un couplet sans numéro après le couplet 999 affiche 1000.
 - Les sections sont renvoyées telles que saisies : un refrain saisi une fois n'est pas répété après chaque couplet
   (point du ticket tranché au cadrage, la maquette le répète).
 - Hors périmètre : le thème liturgique (KAN-23, rien dans la réponse) ; l'historique d'usage (`usage`, KAN-38) reste
   renvoyé mais la fiche ne l'affiche pas (aucune maquette, point ouvert du ticket).
 - Requête Bruno `songs/show` : tests de `display_number` et de `can.update`, documentation.
-- **Vérifié** : `ShowSongTest` (14 tests, dont sections créées dans le désordre, numéros de pastille saisis et calculés,
-  cantique sans auteur, référence ni section, `can.update` pour les trois rôles, 30 sections lues en une seule requête),
-  `VerseNumberingTest` (6 cas), suite complète sous SQLite (874 réussis, 1 ignoré), `tests/Feature/Song` et
-  `tests/Unit/Support` sous PostgreSQL (222 réussis), `pint --test`. Appels réels sur le back de dev : PUT puis GET
+- **Vérifié** : `ShowSongTest` (15 tests, dont sections créées dans le désordre, numéros de pastille saisis et calculés,
+  cantique sans auteur, référence ni section, `can.update` pour les trois rôles et sans compte, 30 sections lues en une
+  seule requête), `VerseNumberingTest` (8 cas, dont un numéro saisi plus petit que le précédent et la suite au-delà de
+  999), suite complète sous SQLite (877 réussis, 1 ignoré), `tests/Feature/Song` et `tests/Unit/Support` sous
+  PostgreSQL (222 réussis avant la revue, la CI les rejoue), `pint --test`. Appels réels sur le back de dev : PUT puis GET
   (`display_number` 1 et 2, puis 3 et 4 avec un premier couplet numéroté 3), `can.update` vrai pour l'admin et crayon
   absent pour un membre, 403 pour un compte sans rôle. Les quatre migrations en attente de la base de dev (KAN-38, KAN-12,
   KAN-13) y ont été jouées pour l'occasion. **Non vérifié** : la préprod Railway.

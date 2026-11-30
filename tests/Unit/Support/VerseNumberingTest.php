@@ -56,6 +56,15 @@ class VerseNumberingTest extends TestCase
                 ],
                 [1, 5, 6, 1, 2,],
             ],
+            'un numéro saisi plus petit que le précédent est gardé' => [
+                [[SectionType::Verse, 3,], [SectionType::Verse, 1,], [SectionType::Verse,],],
+                [3, 1, 2,],
+            ],
+            // La borne de 999 vaut pour la saisie (`number`) ; le numéro affiché, lui, peut la dépasser
+            'la suite peut dépasser 999' => [
+                [[SectionType::Verse, 999,], [SectionType::Verse,],],
+                [999, 1000,],
+            ],
             'refrain et pont sans pastille, même numérotés' => [
                 [[SectionType::Verse,], [SectionType::Chorus, 2,], [SectionType::Bridge, 7,], [SectionType::Verse,],],
                 [1, null, null, 2,],
