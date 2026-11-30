@@ -9,6 +9,7 @@ use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MemberProfileController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PublicMassController;
+use App\Http\Controllers\RankingController;
 use App\Http\Controllers\SongController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserImportController;
@@ -214,6 +215,13 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
         Route::put('/{event}/attendances', [EventController::class, 'recordAttendances'])
             ->where('event', '[0-9]{1,18}')
             ->can('manageAttendances', Event::class);
+    });
+
+    // ── Classements (KAN-3) ─────────────────────────────────────────────
+    // Lecture seule pour les trois rôles (porte `view-rankings`, RankingPolicy) : 403 pour un compte sans rôle
+    Route::prefix('rankings')->middleware('can:view-rankings')->group(function () {
+        // Top 7 de la présence (US-13), depuis le 1er janvier 2023
+        Route::get('/attendance', [RankingController::class, 'attendance']);
     });
 
     // ── Paiements ───────────────────────────────────────────────────────

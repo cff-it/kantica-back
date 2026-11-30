@@ -17,6 +17,15 @@ final class ChoirTime
             ->setTimezone(config('app.timezone'));
     }
 
+    // Minuit d'un jour (« 2023-01-01 ») à l'heure de la chorale, exprimé dans le fuseau de l'application : début de la
+    // période des classements (KAN-3), directement comparable aux dates des événements en base
+    public static function startOfDay(string $date): Carbon
+    {
+        return Carbon::parse($date, config('kantica.timezone'))
+            ->startOfDay()
+            ->setTimezone(config('app.timezone'));
+    }
+
     // Date du jour dans le fuseau de la chorale (« 2026-11-30 ») : une messe du jour reste « à venir » jusqu'à minuit, heure
     // d'Antananarivo (KAN-21)
     public static function today(): string

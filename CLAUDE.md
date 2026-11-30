@@ -189,6 +189,7 @@ public function toDTO(): CheckInDTO
 | **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `PublishMassAction` et `UnpublishMassAction` (`POST` et `DELETE /api/masses/{mass}/publish`, KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{token}` et `/parts/{part}`, sans connexion, KAN-11), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée) |
+| **Classements** | `GetAttendanceRankingAction` (`GET /api/rankings/attendance`, KAN-3 : Top 7 de la présence depuis janvier 2023), `BuildRankingAction` (rangs et départage, commun aux classements) |
 | **Paiements** | `CreateEventPayment`, `RecordUserPayment` |
 
 ---
@@ -716,6 +717,37 @@ public function toDTO(): CheckInDTO
   du jour J dans le fuseau de la chorale, `attendances_recorded_at`), `EventColumnsMigrationTest` (2),
   `EventReferenceSeederTest` (5) et `ListPageTest` (cinq routes), suite complète sous SQLite (837 réussis, 1 ignoré).
   **Non vérifié** : PostgreSQL (migration, requêtes de l'aperçu), laissé à la CI ; appels réels sur le back de dev.
+
+### Classements (KAN-3)
+
+- Top 7 de la présence (US-13) : `GET /api/rankings/attendance` (`RankingController`, `GetAttendanceRankingAction`). Les
+  présences de chaque membre (`event_checks`) aux événements datés du **1er janvier 2023 à minuit, heure de la chorale**
+  (`config('kantica.rankings_since')`, lu par `ChoirTime::startOfDay`) jusqu'à la fin du jour en cours
+  (`ChoirTime::endOfToday`), **tous types d'événements** confondus. Calcul à la volée, sans cache : une saisie est prise en
+  compte au prochain appel.
+- Membres classés : ceux de la liste de saisie des présences (actifs et en attente, sans le compte administrateur
+  originel, `MemberRepository::attendeeIdsQuery`), comme « 5 / 9 présents ». Un membre sans présence n'a pas de ligne : le
+  classement peut avoir moins de 7 rangs, ou aucun.
+- **Égalités** (décision du cadrage, 1er décembre 2026) : total décroissant, puis ordre alphabétique du nom puis du
+  prénom, sans casse ni accents (`MemberSortKey`, celui de la liste des membres). Rangs 1 à 7, **sans ex-aequo** : le
+  podium garde ses trois marches. Le tri et la coupe se font en PHP (`BuildRankingAction`), parce que SQLite et PostgreSQL
+  ne trient pas les accents de la même façon : `RankingRepository::attendanceTotals` agrège en SQL (un total par membre),
+  puis seuls les candidats (total au moins égal à celui du 7e) sont lus avec leurs prénoms. Trois requêtes quel que soit le
+  nombre de membres (testé).
+- Réponse (`RankingResource`, format commun aux classements, pour le podium du front) : `data[]` = `rank`, `id`,
+  `first_name` (prénoms rejoints, comme la fiche), `last_name`, `initials` (`App\Support\Initials`, même règle que
+  `getInitials` du front : « VR », accents gardés), `total` ; `meta.since` (`2023-01-01`) et `meta.limit` (7).
+- Accès : porte `view-rankings` (`RankingPolicy::view`, déclarée dans `AppServiceProvider` : aucun modèle ne porte les
+  classements) sur tout le groupe `/api/rankings` : les trois rôles ; 403 pour un compte sans rôle, 403
+  `ACCOUNT_PENDING_VALIDATION` pour un compte en attente, 401 sans jeton.
+- Points du ticket : la date de départ est le 1er janvier 2023 (sous-titre de la maquette) ; les présences antérieures à
+  Kantica ne sont pas importées (aucun import prévu) : seules comptent celles saisies dans l'application.
+- Requête Bruno `rankings/attendance`.
+- **Vérifié** : `AttendanceRankingTest` (17 tests : ordre et limite de 7, champs, initiales accentuées et nom manquant,
+  classement vide ou court, égalités sans casse ni accents, égalité sur la 7e place, bornes de la période à la seconde
+  (1er janvier 2023 et fin du jour à Antananarivo), tous les types, nouvelle saisie prise en compte, membres de la liste de
+  saisie seulement, nombre de requêtes constant, droits des trois rôles, sans rôle, en attente, invité), sous SQLite et
+  sous PostgreSQL (base `kantica_test_lot4`), `pint --test`.
 
 ## Conventions de nommage
 

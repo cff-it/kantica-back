@@ -31,4 +31,16 @@ return [
 
     'timezone' => env('KANTICA_TIMEZONE', 'Indian/Antananarivo'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Début des classements
+    |--------------------------------------------------------------------------
+    |
+    | Les classements (KAN-3, KAN-26) comptent à partir de ce jour, à minuit à l'heure de la chorale (« Présences depuis
+    | janvier 2023 » sur la maquette). Renvoyé aux écrans dans `meta.since`, pour qu'ils n'aient pas à le recopier.
+    |
+    */
+
+    'rankings_since' => '2023-01-01',
+
 ];
