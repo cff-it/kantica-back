@@ -7,8 +7,8 @@ use App\Models\Song;
 use App\Models\User;
 
 // Aucun droit du répertoire ne dépend encore du cantique, d'où `?Song $song = null` : les routes appellent la Policy avec
-// la classe (403 avant tout 404), les FormRequests de KAN-38 et la future fiche (KAN-25) avec le cantique. SongPolicyTest
-// vérifie que les deux appels donnent la même réponse
+// la classe (403 avant tout 404), les FormRequests de KAN-38 et la fiche (KAN-25, `can.update` de SongDetailResource)
+// avec le cantique. SongPolicyTest vérifie que les deux appels donnent la même réponse
 class SongPolicy
 {
     // Répertoire (US-04) : tous les rôles, de Membre à Admin. Le compte doit aussi être validé (middleware de la route)
