@@ -98,6 +98,22 @@ class PublishMassTest extends TestCase
         $this->getJson("/api/public/masses/{$second}")->assertOk();
     }
 
+    // Décision du cadrage : tout membre partage, et arrête le partage, même pour une messe qu'il n'a pas créée (comme il la
+    // compose) ; seule la suppression de la messe est réservée à son créateur et à l'admin
+    public function test_any_member_may_stop_sharing_a_mass_created_by_someone_else(): void
+    {
+        $other = $this->userWithRole(RoleName::Member);
+        $this->assertNotSame($other->id, $this->mass->created_by);
+        Sanctum::actingAs($this->member);
+        $token = $this->postJson("/api/masses/{$this->mass->id}/publish")->json('data.share_token');
+
+        Sanctum::actingAs($other);
+        $this->deleteJson("/api/masses/{$this->mass->id}/publish")->assertOk();
+
+        $this->getJson("/api/public/masses/{$token}")->assertNotFound();
+        $this->assertFalse($this->mass->fresh()->is_public);
+    }
+
     // Deux messes ne partagent jamais le même lien
     public function test_each_mass_gets_its_own_link(): void
     {

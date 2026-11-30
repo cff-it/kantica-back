@@ -555,9 +555,10 @@ public function toDTO(): CheckInDTO
 - Lecture publique, **sans connexion**, `throttle:60,1` (60 appels par minute et par adresse, 429 au-delà), `{token}` limité à 32
   caractères alphanumériques (autre forme : 404) :
   - `GET /api/public/masses/{token}` (`ShowPublicMassAction`, `PublicMassResource`) : date, nom liturgique, cycle, temps, puis
-    les parties que le PPTX projette (`BuildMassProgramAction` : une partie sans cantique ou sans section cochée n'y est pas,
+    les parties que le PPTX projette (`MassProgramBuilder` : une partie sans cantique ou sans section cochée n'y est pas,
     comme la Communion vide de la maquette), chacune `{id, name, title}`. Rien d'autre : ni identifiant de la messe, ni créateur,
-    ni donnée des membres ;
+    ni donnée des membres. La messe n'est lue qu'une fois, par son jeton, avec sa composition (revue de la PR : une seconde
+    lecture par identifiant doublait le coût et pouvait renvoyer une messe dépubliée entre-temps) ;
   - `GET /api/public/masses/{token}/parts/{part}` (`ShowPublicMassLyricsAction`, `PublicMassLyricsResource`) : `part`, `song`
     (`title`, `author`) et `sections` (`type`, `number` : numéro de la pastille de la fiche, `text`) dans l'ordre de chant de la
     messe, refrain répété compris ;
@@ -565,11 +566,13 @@ public function toDTO(): CheckInDTO
     messe existe (`findPublicByToken`).
 - Requêtes Bruno `masses/publish` (range `shareToken`), `masses/unpublish`, `public/mass` et `public/mass-lyrics` (dossier `public`,
   sans authentification) ; `remove-song`, `update` et `delete` passent en 11, 12 et 13.
-- **Vérifié** : `PublishMassTest` (17 tests : messe privée à la création, jeton de 32 caractères, même lien au second partage,
-  partage arrêté puis nouveau lien, un lien par messe, jeton jamais repris d'une saisie, copie privée, programme portant le jeton,
+- Arrêter le partage est ouvert à tout membre, même pour la messe d'un autre (décision du cadrage « tout membre », comme la
+  composition) ; seule la suppression de la messe reste au créateur et à l'admin. Un test le fixe (revue de la PR).
+- **Vérifié** : `PublishMassTest` (18 tests : messe privée à la création, jeton de 32 caractères, même lien au second partage,
+  partage arrêté puis nouveau lien, arrêt par un autre membre, un lien par messe, jeton jamais repris d'une saisie, copie privée, programme portant le jeton,
   trois rôles, 404, 403 avant 404, compte en attente, invité, verrou sous PostgreSQL, migration et unicité), `PublicMassTest`
   (7 : programme sans connexion et parties montrées, paroles dans l'ordre de la messe, parties cachées ou étrangères, messe privée
-  et jetons inconnus ou mal formés, partage arrêté, compte connecté, limite de 60 appels), `CreateMassTest` et `UpdateMassTest`
+  et jetons inconnus ou mal formés, partage arrêté, compte connecté, limite de 60 appels, une seule lecture de la messe), `CreateMassTest` et `UpdateMassTest`
   (visibilité par défaut fausse, jamais saisie) ; suite complète sous SQLite et PostgreSQL, `pint --test`. Sur la base de dev
   (migration jouée) : partage depuis l'écran du front, programme public et paroles sans connexion, jeton inconnu.
   **Non vérifié** : la préprod Railway.
@@ -577,7 +580,8 @@ public function toDTO(): CheckInDTO
 ### Programme et PPTX d'une messe (KAN-5, KAN-19)
 
 - Les deux tickets sont livrés ensemble (cadrage du 30 novembre 2026) : ils partagent l'écran « Programme » et le même moteur.
-  `BuildMassProgramAction` assemble le programme (`MassProgramDTO`) : les parties dans l'ordre liturgique, numérotées de 1 à 7,
+  `BuildMassProgramAction` assemble le programme (`MassProgramDTO`, par `App\Support\MassProgramBuilder`, que le programme
+  public de KAN-11 reprend sur la messe lue par son jeton) : les parties dans l'ordre liturgique, numérotées de 1 à 7,
   puis, pour chaque cantique, ses sections **cochées** dans l'ordre de chant (un refrain répété revient autant de fois). La
   prévisualisation et le PPTX partent de ce même programme : l'aperçu correspond toujours au fichier. Lecture seule, ouverte
   aux trois rôles (`MassPolicy::view` sur la route, 403 avant tout 404), nombre de requêtes constant

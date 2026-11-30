@@ -9,6 +9,7 @@ use App\Models\Song;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -70,6 +71,23 @@ class PublicMassTest extends TestCase
                 ['id' => $this->part($this->mass, 'Kyrie')->id, 'name' => 'Kyrie', 'title' => 'Kyrie XVII',],
             ],
         ],]);
+    }
+
+    // La messe n'est lue qu'une fois, par son jeton, avec sa composition (revue de la PR) : pas de seconde lecture qui
+    // doublerait le coût d'une route publique et pourrait renvoyer une messe dépubliée entre-temps
+    public function test_the_public_program_reads_the_mass_once(): void
+    {
+        DB::enableQueryLog();
+
+        $this->getJson("/api/public/masses/{$this->token}")->assertOk();
+
+        $massReads = array_filter(
+            DB::getQueryLog(),
+            fn (array $query) => preg_match('/from "masses"/i', $query['query']) === 1,
+        );
+        DB::disableQueryLog();
+        $this->assertCount(1, $massReads);
+        $this->assertStringContainsString('"is_public"', array_values($massReads)[0]['query']);
     }
 
     // Paroles dans l'ordre de chant de la messe : refrain répété, couplet décoché absent, numéros des pastilles
