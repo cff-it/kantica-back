@@ -185,7 +185,7 @@ public function toDTO(): CheckInDTO
 
 | Module | Actions principales |
 |---|---|
-| **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
+| **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
 | **Liturgie messes** | `CreateMass`, `AssignSongToMassPart`, `GeneratePptx` |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée) |
@@ -282,7 +282,8 @@ public function toDTO(): CheckInDTO
 - Les sections (`SectionType` : `couplet`, `refrain`, `pont`) se saisissent avec le cantique : `sections: [{id?, type, number?, text}]`
   sur `POST /api/songs` et `PUT /api/songs/{song}`. `SyncSongSectionsAction` aligne les sections sur la liste (crée sans `id`,
   met à jour avec `id`, supprime les absentes), dans la transaction de `CreateSongAction` et `UpdateSongAction`. La position est
-  le rang dans la liste ; le numéro (Couplet 1, 2, 3) est saisi, facultatif, jamais calculé. À la modification, `sections` absent
+  le rang dans la liste ; le numéro (Couplet 1, 2, 3) est saisi, facultatif, jamais calculé à l'enregistrement (la fiche
+  affiche `display_number`, calculé à la lecture : voir KAN-25). À la modification, `sections` absent
   ou `null` laisse les sections inchangées, `[]` les supprime toutes.
 - Une section utilisée dans l'ordre d'une messe (`mass_song_sections`) ne peut pas être supprimée (422, rien n'est enregistré) :
   la cascade SQL la retirerait en silence de messes déjà préparées ou chantées. Choix à confirmer avec la présidente avant US-18.
@@ -325,6 +326,32 @@ public function toDTO(): CheckInDTO
   l'index lu par `isReferenceViolation()`), `SongSectionsTest` (70) et `SaveSongAuthorizationTest` (10) mis à jour, suite
   `tests/Feature/Song` (182) et suite complète (861 réussis, 1 ignoré) sous SQLite, `pint --test` ; PostgreSQL (index unique, migration) par le job « Tests » de la CI.
   **Non vérifié** : appels réels sur le back de dev.
+
+### Fiche d'un cantique (KAN-25)
+
+- Fiche (US-05) : `GET /api/songs/{song}` (`ShowSongAction`, `SongDetailResource`), en place depuis KAN-38 et KAN-18 :
+  le cantique et ses sections triées par position, chargées en une requête (`SongRepository::findWithSections`), lecture
+  ouverte aux trois rôles (`viewAny`, compte validé), 403 avant tout 404. KAN-25 y ajoute deux champs.
+- `sections[].display_number` : numéro de la pastille d'un couplet sur la fiche, calculé à la lecture par
+  `App\Support\VerseNumbering` (aussi renvoyé par l'ajout et la modification, `SongResource`). Le numéro saisi (`number`,
+  KAN-38) l'emporte ; sans lui, le couplet suit le précédent (1 pour le premier) : `[refrain, couplet, couplet]` donne
+  `[null, 1, 2]`, `[couplet 3, couplet]` donne `[3, 4]`. Refrain et pont : `null`, même numérotés, sans interrompre la
+  suite. `number` n'est jamais réécrit : le formulaire le relit tel quel. Le ticket demandait un numéro « calculé » ;
+  le numéro saisi passe d'abord (cadrage validé le 30 novembre 2026). Le futur PPTX (lot 3) pourra reprendre ce calcul.
+- `can.update` (`SongDetailResource` seulement) : `SongPolicy::update` appelée avec le cantique, vraie pour l'admin
+  seulement. La fiche affiche ou masque son crayon ; la vraie barrière reste la Policy de `PUT /songs/{song}`.
+- Les sections sont renvoyées telles que saisies : un refrain saisi une fois n'est pas répété après chaque couplet
+  (point du ticket tranché au cadrage, la maquette le répète).
+- Hors périmètre : le thème liturgique (KAN-23, rien dans la réponse) ; l'historique d'usage (`usage`, KAN-38) reste
+  renvoyé mais la fiche ne l'affiche pas (aucune maquette, point ouvert du ticket).
+- Requête Bruno `songs/show` : tests de `display_number` et de `can.update`, documentation.
+- **Vérifié** : `ShowSongTest` (14 tests, dont sections créées dans le désordre, numéros de pastille saisis et calculés,
+  cantique sans auteur, référence ni section, `can.update` pour les trois rôles, 30 sections lues en une seule requête),
+  `VerseNumberingTest` (6 cas), suite complète sous SQLite (874 réussis, 1 ignoré), `tests/Feature/Song` et
+  `tests/Unit/Support` sous PostgreSQL (222 réussis), `pint --test`. Appels réels sur le back de dev : PUT puis GET
+  (`display_number` 1 et 2, puis 3 et 4 avec un premier couplet numéroté 3), `can.update` vrai pour l'admin et crayon
+  absent pour un membre, 403 pour un compte sans rôle. Les quatre migrations en attente de la base de dev (KAN-38, KAN-12,
+  KAN-13) y ont été jouées pour l'occasion. **Non vérifié** : la préprod Railway.
 
 ### Présences (KAN-12)
 

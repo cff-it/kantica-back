@@ -15,20 +15,27 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * de la plus récente à la plus ancienne ; `usage.last_sung` en est le premier élément (null si jamais chanté).
  * `occasion` est le nom liturgique de la messe (null s'il n'est pas renseigné), `part` la partie de la messe.
  *
+ * `can.update` : le compte connecté peut modifier le cantique (SongPolicy::update, admin seulement). La fiche (KAN-25)
+ * s'en sert pour afficher ou masquer le crayon de modification ; la vraie barrière reste la Policy de `PUT /songs/{song}`.
+ *
  * @property SongDetailDTO $resource
  */
 class SongDetailResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $song = $this->resource->song;
         $usage = $this->resource->usage;
 
         return [
-            ...SongResource::make($this->resource->song)->resolve($request),
+            ...SongResource::make($song)->resolve($request),
             'usage' => [
                 'times_sung' => $usage->timesSung,
                 'last_sung'  => $usage->lastSung ? $this->entry($usage->lastSung) : null,
                 'history'    => array_map(fn (SongUseDTO $use) => $this->entry($use), $usage->history),
+            ],
+            'can' => [
+                'update' => $request->user()->can('update', $song),
             ],
         ];
     }
