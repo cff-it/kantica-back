@@ -463,7 +463,8 @@ public function toDTO(): CheckInDTO
 - Les deux tickets sont livrés ensemble, à la demande de l'utilisateur (cadrage du 30 novembre 2026) : ils partagent l'écran de
   composition. Routes, toutes ouvertes aux trois rôles (`MassPolicy::update` ou `view`, sur la route avec la classe : 403 avant
   tout 404), et chaque réponse est la messe composée (`MassResource` avec ses parties) :
-  - `GET /api/masses/{mass}` : la messe composée (`MassRepository::findWithComposition`, nombre de requêtes constant) ;
+  - `GET /api/masses/{mass}` : la messe composée (`ShowMassAction`, `MassRepository::findWithComposition`, nombre de requêtes
+    constant) ;
   - `PUT /api/masses/{mass}/parts/{part}/song` (`{ song_id }`, `AssignSongToMassPartAction`) : associe ou remplace le cantique ;
   - `DELETE /api/masses/{mass}/parts/{part}/song` (`RemoveSongFromMassPartAction`) : retire le cantique (sans cantique, rien ne
     change) ;
@@ -484,7 +485,11 @@ public function toDTO(): CheckInDTO
   non (422 sinon, clé `items`) ; une partie sans cantique donne 422 ; 200 éléments au plus. `song_id` et `items.*.section_id`
   sont bornés à 18 chiffres, comme les identifiants des routes : au-delà, `exists` comparait la valeur à une colonne `bigint`,
   d'où une erreur 500 sous PostgreSQL (revue de la PR). Le cantique du répertoire n'est jamais
-  modifié. La partie est verrouillée (`lockForUpdate`) pendant chaque écriture de la composition.
+  modifié. Chaque écriture de la composition verrouille la partie (`findPartOfMassForUpdate`), puis le cantique lu
+  (`SongRepository::findWithSectionsForUpdate`, le même verrou que sa modification) : une modification simultanée du cantique
+  passe avant ou après, jamais entre la lecture des sections et l'écriture de l'ordre (revue de la PR : une section supprimée
+  entre-temps aurait donné une erreur 500 sur la clé étrangère). Une section ajoutée au répertoire après la composition n'est
+  pas dans l'ordre enregistré : la liste suivante doit la contenir (le front l'ajoute, décochée).
 - **Résumé** (`MassPartResource::summary`, `App\Support\SectionOrderSummary`) : les sections cochées, dans l'ordre, « R » pour un
   refrain, « C2 » pour un couplet (numéro de la pastille de la fiche, `VerseNumbering`), « P » pour un pont, séparés par « · » ;
   « Texte complet » pour un cantique d'une seule section (Kyrie, Sanctus grégoriens de la maquette) ; vide si rien n'est coché ;
@@ -497,9 +502,10 @@ public function toDTO(): CheckInDTO
 - Requêtes Bruno `masses/show`, `assign-song`, `section-order` et `remove-song`.
 - **Vérifié** : `ShowMassTest` (8 tests, dont la composition complète et le nombre de requêtes constant), `AssignSongToMassPartTest`
   (16, dont `PHP_INT_MAX` : association, remplacement, même cantique gardant son ordre, cantique sans section, validations, partie d'une autre messe,
-  droits), `RemoveSongFromMassPartTest` (4), `SetMassPartSectionOrderTest` (18 : refrain répété et couplet décoché, section d'un
+  droits), `RemoveSongFromMassPartTest` (4), `SetMassPartSectionOrderTest` (20, dont une section ajoutée après la composition et le verrou sous PostgreSQL : refrain répété et couplet décoché, section d'un
   autre cantique, section manquante, partie sans cantique, validations, droits), `MassCompositionMigrationTest` (3),
-  `SectionOrderSummaryTest` (9) ; suite complète sous SQLite (1083 réussis, 1 ignoré) et sous PostgreSQL (1084), `pint --test`.
+  `SectionOrderSummaryTest` (9) ; suite complète sous SQLite (1087 réussis, 2 ignorés : les verrous propres à PostgreSQL) et sous
+  PostgreSQL (1089), `pint --test`.
   Appels réels sur le back de dev (migrations jouées, cantiques de démonstration munis de sections le temps de la vérification,
   puis remis en état) : association depuis l'écran, ordre réglé, refrain entre les couplets, retrait, « Texte complet ». **Non
   vérifié** : la préprod Railway.

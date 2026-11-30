@@ -28,7 +28,7 @@ readonly class AssignSongToMassPartAction
                 return;
             }
 
-            $this->masses->replacePartSong($part, $this->songs->findWithSections($dto->songId));
+            $this->masses->replacePartSong($part, $this->songs->findWithSectionsForUpdate($dto->songId));
         });
 
         return $this->masses->findWithComposition($dto->massId);

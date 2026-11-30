@@ -9,6 +9,7 @@ use App\Actions\Mass\GeneratePptxAction;
 use App\Actions\Mass\ListMassesAction;
 use App\Actions\Mass\RemoveSongFromMassPartAction;
 use App\Actions\Mass\SetMassPartSectionOrderAction;
+use App\Actions\Mass\ShowMassAction;
 use App\Actions\Mass\UpdateMassAction;
 use App\Http\Requests\Mass\AssignSongToMassPartRequest;
 use App\Http\Requests\Mass\CreateMassRequest;
@@ -17,7 +18,6 @@ use App\Http\Requests\Mass\ListMassesRequest;
 use App\Http\Requests\Mass\SetMassPartSectionOrderRequest;
 use App\Http\Requests\Mass\UpdateMassRequest;
 use App\Http\Resources\MassResource;
-use App\Repositories\MassRepository;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -31,9 +31,9 @@ class MassController extends Controller
     }
 
     // Messe composée (KAN-7, KAN-17) : parties dans l'ordre, cantique et ordre de chant de chacune
-    public function show(int $mass, MassRepository $masses): MassResource
+    public function show(int $mass, ShowMassAction $action): MassResource
     {
-        return MassResource::make($masses->findWithComposition($mass));
+        return MassResource::make($action($mass));
     }
 
     // Nouvelle messe (KAN-21) : 201, avec ses parties vides ; le front ouvre ensuite sa composition

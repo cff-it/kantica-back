@@ -71,10 +71,10 @@ class MassRepository
             ->findOrFail($partId);
     }
 
-    // Cantique d'une partie, avec les sections du cantique (KAN-17)
+    // Cantique d'une partie (la ligne de `mass_songs` seule), ou null pour une partie vide
     public function findPartSong(MassPart $part): ?MassSong
     {
-        return $part->massSong()->with('song.sections')->first();
+        return $part->massSong()->first();
     }
 
     /**

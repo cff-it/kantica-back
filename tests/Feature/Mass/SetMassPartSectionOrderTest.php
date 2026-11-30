@@ -11,6 +11,7 @@ use App\Models\Song;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -97,6 +98,48 @@ class SetMassPartSectionOrderTest extends TestCase
         $this->putJson($this->url(), ['items' => [],])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['items' => 'Chaque section du cantique doit figurer dans l\'ordre, cochée ou non.',]);
+    }
+
+    // Une section ajoutée au cantique après la composition n'est pas dans l'ordre enregistré : la liste qui l'oublie est
+    // refusée, celle qui la contient (décochée, comme le front l'ajoute) est acceptée
+    public function test_a_section_added_to_the_song_after_the_composition_must_be_sent(): void
+    {
+        $added = $this->song->sections()->create([
+            'type'     => SectionType::Verse,
+            'lyrics'   => 'Quatrième couplet',
+            'position' => 4,
+        ]);
+
+        $this->putJson($this->url(), ['items' => $this->repertoireOrder(),])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['items' => 'Chaque section du cantique doit figurer dans l\'ordre, cochée ou non.',]);
+
+        $this->putJson($this->url(), ['items' => [
+            ...$this->repertoireOrder(),
+            ['section_id' => $added->id, 'selected' => false,],
+        ],])
+            ->assertOk()
+            ->assertJsonPath('data.parts.0.summary', 'R · C1 · C2 · C3');
+    }
+
+    // Sous PostgreSQL, le cantique est verrouillé avec la partie : une modification simultanée du cantique passe avant ou
+    // après l'écriture de l'ordre (revue de la PR)
+    public function test_the_song_and_the_part_are_locked_on_postgresql(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Le verrou FOR UPDATE n\'existe pas sous SQLite : à vérifier sous PostgreSQL (CI).');
+        }
+
+        $queries = [];
+        DB::listen(function ($query) use (&$queries) {
+            $queries[] = strtolower($query->sql);
+        });
+
+        $this->putJson($this->url(), ['items' => $this->repertoireOrder(),])->assertOk();
+
+        $locks = array_filter($queries, fn (string $sql) => str_contains($sql, 'for update'));
+        $this->assertNotEmpty(array_filter($locks, fn (string $sql) => str_contains($sql, '"mass_parts"')));
+        $this->assertNotEmpty(array_filter($locks, fn (string $sql) => str_contains($sql, '"songs"')));
     }
 
     public function test_a_part_without_song_has_no_order(): void
