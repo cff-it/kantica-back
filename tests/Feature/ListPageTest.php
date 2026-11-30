@@ -12,8 +12,8 @@ use Tests\TestCase;
 
 // Paramètre `page` des listes paginées (trait ValidatesPage) : mêmes bornes et mêmes messages partout. Relevé par la
 // revue des correctifs de pagination : la borne était recopiée dans chaque FormRequest, et `page=abc` n'avait pas le même
-// message selon la route. Cinq routes : les quatre listes et l'écran de choix de l'événement des présences (KAN-12), dont
-// seul le groupe « Déjà saisis » (`data.recorded`) est paginé
+// message selon la route. Six routes : les quatre listes, l'écran de choix de l'événement des présences (KAN-12), dont
+// seul le groupe « Déjà saisis » (`data.recorded`) est paginé, et la liste des messes (KAN-21)
 class ListPageTest extends TestCase
 {
     use RefreshDatabase;
@@ -24,7 +24,7 @@ class ListPageTest extends TestCase
 
         $this->seed(RoleSeeder::class);
 
-        // L'admin a accès aux quatre listes
+        // L'admin a accès à toutes les listes
         $admin = User::factory()->create();
         $admin->assignRole(RoleName::Admin->value);
         Sanctum::actingAs($admin);
@@ -60,6 +60,7 @@ class ListPageTest extends TestCase
             'historique des imports'       => ['/api/users/import',],
             'répertoire'                   => ['/api/songs',],
             'choix de l\'événement (saisis)' => ['/api/events/attendance-overview', 'data.recorded',],
+            'messes'                       => ['/api/masses',],
         ];
     }
 }

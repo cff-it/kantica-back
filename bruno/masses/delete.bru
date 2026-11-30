@@ -1,0 +1,34 @@
+meta {
+  name: delete
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{baseUrl}}/masses/{{massId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("messe supprimée", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Supprime une messe (KAN-21) : son créateur ou l'admin (403 sinon ; une messe sans créateur ne se supprime que par
+  l'admin). Lancer d'abord `create`, qui range l'identifiant dans `massId`.
+
+  - Les parties, leurs cantiques, les ordres de sections et les rôles de la messe partent avec elle ; le répertoire n'est
+    pas touché
+  - Messe inconnue : 404 ; compte sans rôle : 403, même pour une messe inconnue
+}

@@ -25,6 +25,13 @@ class MassPart extends Model
 
     protected $fillable = ['mass_id', 'mass_part_type_id', 'prayer_id', 'antiphon'];
 
+    // L'UUID est dans la colonne `uuid` ; `id` reste l'entier auto-incrémenté. Sans cette méthode, HasUuids écrivait l'UUID
+    // dans `id` (bigint) et la création des parties d'une messe échouait (KAN-21, même correctif que Song et SongTheme)
+    public function uniqueIds(): array
+    {
+        return ['uuid'];
+    }
+
     public function mass(): BelongsTo
     {
         return $this->belongsTo(Mass::class);

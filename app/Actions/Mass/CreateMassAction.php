@@ -2,22 +2,32 @@
 
 namespace App\Actions\Mass;
 
-use App\DTOs\Mass\CreateMassDTO;
+use App\DTOs\Mass\MassDTO;
 use App\Models\Mass;
+use App\Models\User;
 use App\Repositories\MassRepository;
+use Illuminate\Support\Facades\DB;
 
+// Nouvelle messe (KAN-21, US-16) : créée avec ses parties vides, dans l'ordre liturgique (Entrée … Envoi), prêtes pour la
+// composition (KAN-7). Son créateur est gardé : lui et l'admin peuvent la supprimer (MassPolicy::delete)
 readonly class CreateMassAction
 {
     public function __construct(private MassRepository $masses) {}
 
-    public function __invoke(CreateMassDTO $dto): Mass
+    public function __invoke(MassDTO $dto, User $creator): Mass
     {
-        return $this->masses->create([
-            'date'            => $dto->date,
-            'liturgical_name' => $dto->liturgicalName,
-            'prayer_cycle'    => $dto->prayerCycle,
-            'notes'           => $dto->notes,
-            'is_public'       => $dto->isPublic,
-        ]);
+        return DB::transaction(function () use ($dto, $creator) {
+            $mass = $this->masses->create([
+                'date'            => $dto->date,
+                'liturgical_name' => $dto->liturgicalName,
+                'prayer_cycle'    => $dto->cycle,
+                'created_by'      => $creator->id,
+            ]);
+
+            $this->masses->createParts($mass);
+
+            // Relue pour la réponse : valeurs par défaut de la base (`is_public`) et parties dans l'ordre
+            return $this->masses->findWithParts($mass->id);
+        });
     }
 }

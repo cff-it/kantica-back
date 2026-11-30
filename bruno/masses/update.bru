@@ -1,0 +1,44 @@
+meta {
+  name: update
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{baseUrl}}/masses/{{massId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "date": "2026-12-06",
+    "liturgical_name": "2e dimanche de l'Avent",
+    "prayer_cycle": "B"
+  }
+}
+
+tests {
+  test("messe modifiée", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.date).to.equal("2026-12-06");
+    expect(res.body.data.liturgical_name).to.equal("2e dimanche de l'Avent");
+  });
+}
+
+docs {
+  Modifie la date, le nom liturgique et le cycle d'une messe (KAN-21) : les trois rôles, quel que soit le créateur. Lancer
+  d'abord `create`, qui range l'identifiant dans `massId`.
+
+  - Mêmes champs et mêmes règles que `create`, tous obligatoires
+  - Les parties, les notes et la visibilité publique ne changent pas
+  - Messe inconnue : 404, même avec des champs invalides ; compte sans rôle : 403, même pour une messe inconnue
+}
