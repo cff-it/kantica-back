@@ -2,14 +2,20 @@
 
 namespace Tests\Feature\Mass;
 
+use App\Actions\Mass\AssignSongToMassPartAction;
 use App\Actions\Mass\CreateMassAction;
+use App\Actions\Mass\SetMassPartSectionOrderAction;
+use App\DTOs\Mass\AssignSongToMassPartDTO;
 use App\DTOs\Mass\MassDTO;
+use App\DTOs\Mass\MassSectionOrderItemDTO;
+use App\DTOs\Mass\SetMassPartSectionOrderDTO;
 use App\Enums\LiturgicalCycle;
 use App\Enums\RoleName;
 use App\Enums\SectionType;
 use App\Models\Mass;
 use App\Models\MassPart;
 use App\Models\Song;
+use App\Models\SongSection;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 
@@ -55,6 +61,28 @@ trait ComposesMasses
         }
 
         return $song->load('sections');
+    }
+
+    // Cantique associé à une partie (ordre du répertoire, toutes les sections cochées)
+    private function assignSong(Mass $mass, string $partName, Song $song): void
+    {
+        app(AssignSongToMassPartAction::class)(
+            new AssignSongToMassPartDTO($mass->id, $this->part($mass, $partName)->id, $song->id),
+        );
+    }
+
+    /**
+     * Ordre de chant d'une partie (liste complète).
+     *
+     * @param  list<array{0: SongSection, 1: bool}>  $items  [section, cochée] dans l'ordre de chant
+     */
+    private function orderSections(Mass $mass, string $partName, array $items): void
+    {
+        app(SetMassPartSectionOrderAction::class)(new SetMassPartSectionOrderDTO(
+            $mass->id,
+            $this->part($mass, $partName)->id,
+            array_map(fn (array $item) => new MassSectionOrderItemDTO($item[0]->id, $item[1]), $items),
+        ));
     }
 
     // « Venez, divin Messie » de la maquette : un refrain saisi une fois, puis trois couplets

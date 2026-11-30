@@ -3,9 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Mass\AssignSongToMassPartAction;
+use App\Actions\Mass\BuildMassProgramAction;
 use App\Actions\Mass\CreateMassAction;
 use App\Actions\Mass\DeleteMassAction;
-use App\Actions\Mass\GeneratePptxAction;
+use App\Actions\Mass\GenerateMassPptxAction;
 use App\Actions\Mass\ListMassesAction;
 use App\Actions\Mass\RemoveSongFromMassPartAction;
 use App\Actions\Mass\SetMassPartSectionOrderAction;
@@ -17,10 +18,12 @@ use App\Http\Requests\Mass\DeleteMassRequest;
 use App\Http\Requests\Mass\ListMassesRequest;
 use App\Http\Requests\Mass\SetMassPartSectionOrderRequest;
 use App\Http\Requests\Mass\UpdateMassRequest;
+use App\Http\Resources\MassProgramResource;
 use App\Http\Resources\MassResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Illuminate\Http\Response;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 
 class MassController extends Controller
 {
@@ -75,10 +78,20 @@ class MassController extends Controller
         return MassResource::make($action($request->toDTO()));
     }
 
-    public function generatePptx(int $mass, GeneratePptxAction $action): BinaryFileResponse
+    // Programme de la messe (KAN-5) : parties numérotées et diapositives du PPTX, pour l'écran « Programme »
+    public function program(int $mass, BuildMassProgramAction $action): MassProgramResource
     {
-        $path = $action($mass);
+        return MassProgramResource::make($action($mass));
+    }
 
-        return response()->download($path);
+    // PPTX de la messe (KAN-19) : téléchargé sous le nom « 2026-11-29-1er-dimanche-de-l-avent.pptx »
+    public function generatePptx(int $mass, GenerateMassPptxAction $action): Response
+    {
+        $file = $action($mass);
+
+        return response($file->content, 200, [
+            'Content-Type'        => $file->mimeType,
+            'Content-Disposition' => HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, $file->filename),
+        ]);
     }
 }

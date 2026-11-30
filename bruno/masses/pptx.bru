@@ -1,0 +1,35 @@
+meta {
+  name: pptx
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/masses/{{massId}}/pptx
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("le PPTX se télécharge, nommé d'après la date et le nom liturgique", function () {
+    expect(res.status).to.equal(200);
+    expect(res.headers["content-type"]).to.equal("application/vnd.openxmlformats-officedocument.presentationml.presentation");
+    expect(res.headers["content-disposition"]).to.match(/^attachment; filename=\d{4}-\d{2}-\d{2}.*\.pptx$/);
+  });
+}
+
+docs {
+  PPTX d'une messe (KAN-19) : tout compte validé qui a un rôle (403 sinon). Lancer d'abord `create`, `assign-song` et
+  `section-order`.
+
+  - Une diapositive par élément de `slides` du programme (`program`), dans le même ordre : format 16:9, fond bleu nuit,
+    surtitre doré en capitales, paroles en Cormorant Garamond blanc, logo de la CFF en haut à droite
+  - Nom du fichier : `2026-11-29-1er-dimanche-de-l-avent.pptx`
+  - Messe sans diapositive (aucun cantique, ou aucune section cochée) : 422, clé `mass`
+  - Les polices ne sont pas dans le fichier : Cormorant Garamond et Source Sans 3 doivent être installées sur l'ordinateur
+    qui projette
+}

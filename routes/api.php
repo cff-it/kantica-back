@@ -137,6 +137,9 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
             ->can('update', Mass::class);
         Route::put('/{mass}/parts/{part}/sections', [MassController::class, 'setSectionOrder'])
             ->can('update', Mass::class);
+        // Programme (KAN-5) et PPTX (KAN-19) : lecture seule, tout membre validé
+        Route::get('/{mass}/program', [MassController::class, 'program'])
+            ->can('view', Mass::class);
         Route::get('/{mass}/pptx', [MassController::class, 'generatePptx'])
             ->can('view', Mass::class);
     });
