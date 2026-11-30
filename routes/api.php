@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\EventController;
+use App\Http\Controllers\LiturgicalThemeController;
 use App\Http\Controllers\MassController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MemberProfileController;
@@ -12,6 +13,7 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserImportController;
 use App\Models\Event;
 use App\Models\Song;
+use App\Models\SongTheme;
 use App\Models\User;
 use App\Models\UserProfile;
 use Illuminate\Support\Facades\Route;
@@ -76,6 +78,18 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
         ->can('export', User::class);
 
     // ── Répertoire chants ───────────────────────────────────────────────
+    // Thèmes liturgiques (KAN-23) : lecture pour les trois rôles (formulaire, filtres du répertoire), ajout et modification
+    // par l'admin (écran « Thèmes »). Chaque route contrôle le rôle avec la classe : 403 avant tout 404. `{theme}` limité à
+    // 18 chiffres, comme `{song}`
+    Route::prefix('liturgical-themes')->where(['theme' => '[0-9]{1,18}',])->group(function () {
+        Route::get('/', [LiturgicalThemeController::class, 'index'])
+            ->can('viewAny', SongTheme::class);
+        Route::post('/', [LiturgicalThemeController::class, 'store'])
+            ->can('create', SongTheme::class);
+        Route::put('/{theme}', [LiturgicalThemeController::class, 'update'])
+            ->can('update', SongTheme::class);
+    });
+
     // `{song}` : 18 chiffres au plus, sous PHP_INT_MAX, pour toutes les routes du groupe. Un identifiant non numérique ou
     // trop grand donne un 404, au lieu d'une erreur 500 sur le paramètre `int $song` du contrôleur (`whereNumber`
     // laissait passer les nombres trop grands)

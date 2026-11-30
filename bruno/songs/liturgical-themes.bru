@@ -1,0 +1,52 @@
+meta {
+  name: liturgical-themes
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/liturgical-themes
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+script:post-response {
+  if (res.status === 200) {
+    const byName = Object.fromEntries(res.body.data.map((theme) => [theme.name, theme.id]));
+    bru.setVar("themeId", byName["Noël"]);
+    bru.setVar("otherThemeId", byName["Avent"]);
+  }
+}
+
+tests {
+  test("thèmes avec leur couleur, ceux de départ dans l'ordre de l'année liturgique", function () {
+    expect(res.status).to.equal(200);
+    res.body.data.forEach((theme) => expect(theme.color).to.match(/^#[0-9a-f]{6}$/));
+    const names = res.body.data.map((theme) => theme.name);
+    expect(names.filter((name) => ["Avent", "Noël", "Pâques", "Pentecôte", "Marial"].includes(name))).to.deep.equal([
+      "Avent",
+      "Noël",
+      "Pâques",
+      "Pentecôte",
+      "Marial",
+    ]);
+  });
+}
+
+docs {
+  Thèmes liturgiques (KAN-23, US-03) : écran « Thèmes » de l'admin, choix des thèmes d'un cantique et pastilles de filtre du
+  répertoire. Même droit que le répertoire : tout compte validé qui a un rôle (403 sinon). Enregistre `themeId` (Noël) et
+  `otherThemeId` (Avent) pour la suite.
+
+  Les cinq thèmes de départ de la maquette (Avent, Noël, Pâques, Pentecôte, Marial) sont créés par la migration, avec les
+  couleurs de la maquette ; l'admin en ajoute et les modifie ensuite (`liturgical-themes-create`, `liturgical-themes-update`).
+  Ordre : celui de leur création. `color` : couleur choisie par l'admin, « #rrggbb » en minuscules.
+}

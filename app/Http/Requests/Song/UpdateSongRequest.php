@@ -42,6 +42,7 @@ class UpdateSongRequest extends SongRequest
             reference: $this->input('reference'),
             notes: $this->input('notes'),
             sections: $this->sections(),
+            themeIds: $this->themeIds(),
         );
     }
 }

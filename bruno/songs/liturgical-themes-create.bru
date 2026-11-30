@@ -1,0 +1,54 @@
+meta {
+  name: liturgical-themes-create
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/liturgical-themes
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "name": "{{newThemeName}}",
+    "color": "#6B3FA0"
+  }
+}
+
+script:pre-request {
+  // Le nom d'un thème est unique : un nom neuf à chaque appel
+  bru.setVar("newThemeName", "Carême " + Date.now());
+}
+
+script:post-response {
+  if (res.status === 201) {
+    bru.setVar("newThemeId", res.body.data.id);
+  }
+}
+
+tests {
+  test("thème ajouté, couleur rangée en minuscules", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.data.name).to.equal(bru.getVar("newThemeName"));
+    expect(res.body.data.color).to.equal("#6b3fa0");
+  });
+}
+
+docs {
+  Ajoute un thème liturgique (KAN-23) : admin seulement (403 sinon). Lancer d'abord `auth/login` avec un compte `admin`.
+  Enregistre `newThemeId` pour `liturgical-themes-update` et `create`.
+
+  - `name` : obligatoire, 50 caractères au plus, unique sans tenir compte de la casse (« noël » est refusé si « Noël » existe :
+    422 « Ce thème existe déjà. »)
+  - `color` : obligatoire, couleur libre au format `#rrggbb` (422 sinon), rangée en minuscules
+}

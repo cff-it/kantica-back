@@ -1,7 +1,7 @@
 meta {
   name: update
   type: http
-  seq: 2
+  seq: 5
 }
 
 put {
@@ -24,6 +24,7 @@ body:json {
     "author": "Anonyme",
     "reference": "CFF-001",
     "notes": null,
+    "theme_ids": [{{otherThemeId}}],
     "sections": [
       {"id": {{sectionThreeId}}, "type": "couplet", "number": 1, "text": "Nous te louons, nous te bénissons"},
       {"id": {{sectionOneId}}, "type": "couplet", "number": 2, "text": "Gloire à Dieu au plus haut des cieux\nPaix sur la terre aux hommes de bonne volonté"},
@@ -46,6 +47,10 @@ tests {
     // Les numéros sont ceux envoyés : après un réordonnancement, c'est le front qui renumérote, pas le back
     expect(sections.map((s) => s.number)).to.deep.equal([1, 2, null]);
   });
+
+  test("la liste envoyée remplace les thèmes précédents", function () {
+    expect(res.body.data.themes.map((theme) => theme.name)).to.deep.equal(["Avent"]);
+  });
 }
 
 docs {
@@ -65,4 +70,6 @@ docs {
   Une section que l'ordre d'une messe utilise ne peut pas être supprimée : 422 sur `sections`, rien n'est enregistré (pas même le
   titre). Elle peut être modifiée ou déplacée. Blocage à confirmer avec la présidente avant US-18.
   Limites : 100 sections au plus, `text` de 5000 caractères au plus, `notes` de 2000 (422 sinon).
+  `theme_ids` (KAN-23) : la liste remplace les thèmes précédents (ici Avent seul, `otherThemeId`). Le PUT est complet :
+  `theme_ids` absent, `null` ou `[]` retire tous les thèmes.
 }

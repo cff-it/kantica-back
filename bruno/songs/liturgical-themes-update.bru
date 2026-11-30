@@ -1,0 +1,42 @@
+meta {
+  name: liturgical-themes-update
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{baseUrl}}/liturgical-themes/{{newThemeId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "name": "{{newThemeName}} (violet)",
+    "color": "#7B4FB0"
+  }
+}
+
+tests {
+  test("thème renommé et recoloré", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.id).to.equal(bru.getVar("newThemeId"));
+    expect(res.body.data.name).to.equal(bru.getVar("newThemeName") + " (violet)");
+    expect(res.body.data.color).to.equal("#7b4fb0");
+  });
+}
+
+docs {
+  Modifie le nom et la couleur d'un thème liturgique (KAN-23) : admin seulement (403 avant tout 404 pour les autres rôles).
+  Lancer d'abord `liturgical-themes-create` (`newThemeId`). Mêmes règles qu'à l'ajout ; le thème garde son propre nom, même
+  avec une autre casse, mais ne prend pas celui d'un autre. Les cantiques qui l'utilisent le gardent, sous son nouveau nom.
+  Pas de suppression (choix du cadrage).
+}

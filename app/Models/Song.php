@@ -31,9 +31,10 @@ class Song extends Model
         return ['uuid'];
     }
 
+    // Thèmes liturgiques (KAN-23), dans l'ordre de la liste des thèmes (leur création)
     public function themes(): BelongsToMany
     {
-        return $this->belongsToMany(SongTheme::class, 'song_song_theme');
+        return $this->belongsToMany(SongTheme::class, 'song_song_theme')->orderBy('song_themes.id');
     }
 
     public function libretti(): BelongsToMany

@@ -32,7 +32,9 @@ readonly class CreateSongAction
                     ($this->syncSections)($song, $dto->sections);
                 }
 
-                return $song->load('sections');
+                $this->songs->setThemes($song, $dto->themeIds);
+
+                return $song->load(['sections', 'themes',]);
             });
         } catch (UniqueConstraintViolationException $exception) {
             // Filet : la même référence enregistrée par une autre requête entre le contrôle de CreateSongRequest et

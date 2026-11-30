@@ -35,7 +35,10 @@ readonly class UpdateSongAction
                     ($this->syncSections)($song, $dto->sections);
                 }
 
-                return $song->load('sections');
+                // Le PUT est complet : sans thèmes dans la requête, le cantique n'en a plus (KAN-23)
+                $this->songs->setThemes($song, $dto->themeIds);
+
+                return $song->load(['sections', 'themes',]);
             });
         } catch (UniqueConstraintViolationException $exception) {
             // Filet : la même référence enregistrée par une autre requête entre le contrôle de UpdateSongRequest et

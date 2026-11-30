@@ -185,7 +185,7 @@ public function toDTO(): CheckInDTO
 
 | Module | Actions principales |
 |---|---|
-| **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
+| **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-23 : `?theme=`), `ListLiturgicalThemesAction`, `CreateLiturgicalThemeAction`, `UpdateLiturgicalThemeAction` (`/api/liturgical-themes`, KAN-23), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
 | **Liturgie messes** | `CreateMass`, `AssignSongToMassPart`, `GeneratePptx` |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée) |
@@ -262,8 +262,7 @@ public function toDTO(): CheckInDTO
   suppression directe par identifiant éviterait la lecture mais les court-circuiterait. Le rôle « responsable » que
   citait `SongPolicy` n'existe pas : règle effective inchangée.
   `AttachSongToMassRequest` et `SongController::attach` n'ont aucune route (code mort).
-- Thèmes liturgiques (filtre `?theme=`, couleur) : reportés à KAN-23, dont le modèle n'est pas tranché (un ou plusieurs
-  thèmes par cantique, liste fixe ou administrable, couleurs).
+- Thèmes liturgiques (filtre `?theme=`, `themes` de chaque ligne) : voir « Thèmes liturgiques (KAN-23) ».
 - `Song::uniqueIds()` renvoie `['uuid']` : sans lui, `HasUuids` écrivait l'UUID dans `id` (bigint) et toute création de
   cantique échouait sous PostgreSQL. Correction reprise à l'identique de la PR de KAN-38, pour une fusion sans conflit.
 - Cantiques de démonstration : `php artisan db:seed --class=SongReferenceSeeder` (les 13 cantiques de la maquette, sans
@@ -320,7 +319,7 @@ public function toDTO(): CheckInDTO
   section. »). À la modification, `sections` absent ou `null` laisse les sections inchangées, mais `[]` est refusé (avant, il les
   supprimait toutes). Les cantiques enregistrés avant la règle, sans section (jeu de démonstration), restent modifiables sans
   renvoyer de liste. `SongRequest::sectionsPresenceRules()` porte la différence entre l'ajout et la modification.
-- Thème liturgique (champ de la maquette d'édition) : reporté à KAN-23 (décision du 29/11), comme le filtre du répertoire.
+- Thèmes liturgiques (champ de la maquette d'édition) : `theme_ids`, voir « Thèmes liturgiques (KAN-23) ».
 - **Vérifié** : `CreateSongTest` (38 tests : champs, bornes, référence unique à l'ajout et à la modification, course convertie
   en 422, autre violation d'unicité relancée), `SongReferenceMigrationTest` (3 : doublons existants, NULL multiples, nom de
   l'index lu par `isReferenceViolation()`), `SongSectionsTest` (70) et `SaveSongAuthorizationTest` (10) mis à jour, suite
@@ -344,7 +343,7 @@ public function toDTO(): CheckInDTO
 - La borne de 999 ne vaut que pour la saisie (`number`) : un couplet sans numéro après le couplet 999 affiche 1000.
 - Les sections sont renvoyées telles que saisies : un refrain saisi une fois n'est pas répété après chaque couplet
   (point du ticket tranché au cadrage, la maquette le répète).
-- Hors périmètre : le thème liturgique (KAN-23, rien dans la réponse) ; l'historique d'usage (`usage`, KAN-38) reste
+- Les thèmes liturgiques (`themes`) sont renvoyés depuis KAN-23 (voir « Thèmes liturgiques (KAN-23) ») ; l'historique d'usage (`usage`, KAN-38) reste
   renvoyé mais la fiche ne l'affiche pas (aucune maquette, point ouvert du ticket).
 - Requête Bruno `songs/show` : tests de `display_number` et de `can.update`, documentation.
 - **Vérifié** : `ShowSongTest` (15 tests, dont sections créées dans le désordre, numéros de pastille saisis et calculés,
@@ -355,6 +354,46 @@ public function toDTO(): CheckInDTO
   (`display_number` 1 et 2, puis 3 et 4 avec un premier couplet numéroté 3), `can.update` vrai pour l'admin et crayon
   absent pour un membre, 403 pour un compte sans rôle. Les quatre migrations en attente de la base de dev (KAN-38, KAN-12,
   KAN-13) y ont été jouées pour l'occasion. **Non vérifié** : la préprod Railway.
+
+### Thèmes liturgiques (KAN-23)
+
+- Thèmes **administrables** par l'admin (décision de l'utilisateur au cadrage, 30 novembre 2026, qui remplace la liste fixe
+  d'abord prévue) : ajout et modification, **pas de suppression** (un thème peut être rattaché à des cantiques). **Plusieurs
+  thèmes par cantique** (la maquette n'en montre qu'un), rangés dans la table de liaison `song_song_theme` du MCD.
+- Modèle : `song_themes` (MCD) gagne `color` (migration `2026_11_30_000000`), couleur **libre** choisie par l'admin, au format
+  `#rrggbb`, rangée en minuscules ; défaut `#5f6675` (Ardoise) pour une ligne déjà présente hors des thèmes de départ. Le nom
+  est unique : index unique `song_themes.name` et contrôle **sans tenir compte de la casse** dans la requête (« noël » refusé
+  si « Noël » existe ; comparaison en PHP, `LOWER()` de SQLite ignorant les accents). Comme pour la référence (KAN-13), la
+  migration **s'arrête** et liste les noms en double s'il en existe déjà. `SongTheme::uniqueIds()` ajouté : sans lui,
+  `HasUuids` écrivait l'UUID dans `id` et toute création de thème échouait sous PostgreSQL.
+- Thèmes de départ, créés **une seule fois** par la migration (pas par `app:deploy`, qui recréerait un thème renommé) :
+  Avent `#6b3fa0`, Noël et Pâques `#c9a227`, Pentecôte `#9e1b1b`, Marial `#6a8fd0`, couleurs relevées sur la maquette du
+  répertoire. Rejouée sur des thèmes existants, elle leur pose ces couleurs sans créer de doublon.
+- Routes (`LiturgicalThemeController`, `SongThemePolicy`, chaque route contrôle le rôle avec la classe : 403 avant tout 404) :
+  `GET /api/liturgical-themes` (trois rôles, ordre de création : ceux de départ dans l'ordre de l'année liturgique),
+  `POST /api/liturgical-themes` et `PUT /api/liturgical-themes/{theme}` (admin, `{name, color}`, 201 ou 200). `{theme}` limité
+  à 18 chiffres. `UpdateLiturgicalThemeRequest` lit le thème avant la validation : un thème inconnu donne un 404 même avec des
+  champs invalides. Une course sur le nom (index unique) donne un 422, pas une erreur 500
+  (`SongThemeRepository::isNameViolation()`, même principe que la référence).
+- Cantique : `theme_ids` sur `POST` et `PUT /api/songs` (liste d'identifiants existants, distincts, 20 au plus). Absent,
+  `null` ou `[]` : aucun thème ; le `PUT` étant complet, il retire alors tous les thèmes. Réponses (liste, fiche, ajout,
+  modification) : `themes: [{id, name, color}]`, dans l'ordre de la liste des thèmes (relation `Song::themes` triée).
+- Filtre du répertoire `GET /api/songs?theme={id}` : les cantiques qui ont ce thème, même parmi d'autres ; il se cumule avec la
+  recherche, `meta.total` le suit, `meta.songs_count` compte tout le répertoire. Thème inconnu : 422. La liste lit les thèmes
+  de tous les cantiques en une seule requête (`allForList`).
+- `SongReferenceSeeder` pose le thème de la maquette sur ses 13 cantiques qui n'en ont aucun (un thème renommé depuis n'est plus
+  trouvé : le cantique reste sans thème).
+- Requêtes Bruno `songs/liturgical-themes`, `liturgical-themes-create`, `liturgical-themes-update`, et `create`, `update`,
+  `show`, `list` mises à jour.
+- **Vérifié** : `LiturgicalThemesTest` (32 tests : thèmes de départ et leurs couleurs, droits des trois rôles, d'un compte sans
+  rôle, invité et compte en attente, ajout, modification, nom unique sans casse, champs invalides dont une couleur avec du CSS,
+  404 avant validation, course convertie en 422, autre violation relancée, migration avec doublons ou thèmes existants),
+  `SongThemeTest` (23 tests : plusieurs thèmes, remplacement, retrait par liste vide, `null` ou absence, thème inconnu, doublon,
+  bornes, droits, liste et fiche, thème renommé, filtre seul et avec la recherche, liens de pagination, une seule requête,
+  jeu de démonstration), suite complète sous SQLite (932 réussis, 1 ignoré), `tests/Feature/Song`, `tests/Feature/Console` et
+  `tests/Unit` sous PostgreSQL (418 réussis), `pint --test`. Appels réels sur le back de dev (migration jouée, puis écrans du
+  front) : liste, ajout (« noël » refusé), modification d'une couleur, thèmes d'un cantique, filtre. **Non vérifié** : la
+  préprod Railway.
 
 ### Présences (KAN-12)
 

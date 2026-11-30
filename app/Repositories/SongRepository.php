@@ -17,10 +17,13 @@ class SongRepository
     }
 
     // Répertoire (US-04) : les seules colonnes affichées par la liste, sans tri SQL (ListSongsAction trie en PHP, sans
-    // casse ni accents)
+    // casse ni accents), et les thèmes liturgiques (KAN-23) de tous les cantiques en une seule requête
     public function allForList(): Collection
     {
-        return Song::query()->select(['id', 'title', 'author', 'reference',])->get();
+        return Song::query()
+            ->select(['id', 'title', 'author', 'reference',])
+            ->with(['themes' => fn ($themes) => $themes->select(['song_themes.id', 'song_themes.name', 'song_themes.color',]),])
+            ->get();
     }
 
     public function findById(int $id): Song
@@ -35,9 +38,20 @@ class SongRepository
         return Song::lockForUpdate()->findOrFail($id);
     }
 
+    // Fiche du cantique (KAN-25) : sections et thèmes liturgiques (KAN-23)
     public function findWithSections(int $id): Song
     {
-        return Song::with('sections')->findOrFail($id);
+        return Song::with(['sections', 'themes',])->findOrFail($id);
+    }
+
+    /**
+     * Thèmes liturgiques du cantique (KAN-23), dans la table de liaison du MCD : la liste remplace les thèmes précédents.
+     *
+     * @param  list<int>  $themeIds
+     */
+    public function setThemes(Song $song, array $themeIds): void
+    {
+        $song->themes()->sync($themeIds);
     }
 
     public function create(array $data): Song

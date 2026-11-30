@@ -146,8 +146,8 @@ class ShowSongTest extends TestCase
         );
     }
 
-    // Auteur, référence et paroles sont facultatifs (cantiques du jeu de démonstration, enregistrés sans section) ; le
-    // thème liturgique n'est pas renvoyé tant que KAN-23 n'est pas fait
+    // Auteur, référence, paroles et thèmes liturgiques (KAN-23) sont facultatifs (cantiques du jeu de démonstration,
+    // enregistrés sans section)
     public function test_a_song_without_author_reference_or_sections_is_shown(): void
     {
         $song = Song::create(['title' => 'Kyrie XVII',]);
@@ -158,7 +158,7 @@ class ShowSongTest extends TestCase
             ->assertJsonPath('data.author', null)
             ->assertJsonPath('data.reference', null)
             ->assertJsonPath('data.sections', [])
-            ->assertJsonMissingPath('data.themes');
+            ->assertJsonPath('data.themes', []);
     }
 
     // Le crayon de la fiche n'est affiché qu'à qui peut modifier le cantique : l'admin seulement (SongPolicy::update)
