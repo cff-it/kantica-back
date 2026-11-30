@@ -713,7 +713,9 @@ class SongSectionsTest extends TestCase
     private function useInMass(Song $song, int ...$sectionIds): void
     {
         $massId = DB::table('masses')->insertGetId(['date' => '2026-12-06',]);
-        $typeId = DB::table('mass_part_types')->insertGetId(['name' => 'Entrée',]);
+        // « Entrée » existe déjà : la migration 2026_11_30_000001 crée les sept types de partie, dont le nom est unique (KAN-21)
+        $typeId = DB::table('mass_part_types')->where('name', 'Entrée')->value('id')
+            ?? DB::table('mass_part_types')->insertGetId(['name' => 'Entrée',]);
         $partId = DB::table('mass_parts')->insertGetId([
             'uuid'              => (string) Str::uuid(),
             'mass_id'           => $massId,
