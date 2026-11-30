@@ -59,6 +59,19 @@ class OwnAttendanceHistoryTest extends TestCase
         $this->assertSame([true, false, true,], $response->json('data.*.present'));
     }
 
+    // Une présence d'un événement dont la saisie n'est pas faite (pointage) ne fixe pas le début de l'historique : sinon les
+    // événements saisis d'avant, où le membre est absent, compteraient comme des absences
+    public function test_a_presence_on_an_event_not_recorded_does_not_start_the_history(): void
+    {
+        $checkedIn = $this->event('2026-10-31 13:00:00', recorded: false);
+        $absent = $this->event('2026-11-07 13:00:00');
+        $first = $this->event('2026-11-14 13:00:00');
+        $this->markPresent($checkedIn, $first);
+
+        $this->assertSame([$first->id,], $this->getJson('/api/me/attendances')->json('data.*.id'));
+        $this->assertNotContains($absent->id, $this->getJson('/api/me/attendances')->json('data.*.id'));
+    }
+
     public function test_each_line_has_the_event_and_the_status(): void
     {
         $event = $this->event('2026-11-01 07:00:00', EventType::Mass, 'Messe dominicale');
