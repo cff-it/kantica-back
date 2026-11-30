@@ -38,7 +38,7 @@ class EventReferenceSeederTest extends TestCase
         $this->assertSame(8, Event::count());
         $this->assertEqualsCanonicalizing(
             ['repetition', 'messe', 'concert',],
-            Event::pluck('type')->map(fn (EventType $type) => $type->value)->unique()->all(),
+            Event::pluck('type')->map(fn (EventType $type) => $type->value)->unique()->values()->all(),
         );
 
         Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
