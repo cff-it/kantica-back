@@ -50,6 +50,16 @@ class MemberRepository
         return $this->attendees()->count();
     }
 
+    /**
+     * Membres donnés, avec leurs prénoms, en une requête (lignes d'un classement, KAN-3).
+     *
+     * @param  list<int>  $ids
+     */
+    public function findWithFirstnames(array $ids): Collection
+    {
+        return User::query()->whereIn('id', $ids)->with('firstnames')->get();
+    }
+
     // Membres actifs et comptes en attente (la maquette de la saisie en montre un : réponse du ticket KAN-12)
     private function attendees(): Builder
     {
