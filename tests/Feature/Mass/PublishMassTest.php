@@ -56,6 +56,19 @@ class PublishMassTest extends TestCase
         $this->assertTrue($this->mass->fresh()->is_public);
     }
 
+    // Le programme de l'écran « Programme » (membres) porte le jeton quand la messe est partagée, `null` sinon
+    public function test_the_program_carries_the_share_token(): void
+    {
+        Sanctum::actingAs($this->member);
+        $this->getJson("/api/masses/{$this->mass->id}/program")->assertOk()->assertJsonPath('data.share_token', null);
+
+        $token = $this->postJson("/api/masses/{$this->mass->id}/publish")->json('data.share_token');
+        $this->getJson("/api/masses/{$this->mass->id}/program")->assertJsonPath('data.share_token', $token);
+
+        $this->deleteJson("/api/masses/{$this->mass->id}/publish")->assertOk();
+        $this->getJson("/api/masses/{$this->mass->id}/program")->assertJsonPath('data.share_token', null);
+    }
+
     // Partager de nouveau garde le même lien
     public function test_publishing_twice_keeps_the_same_link(): void
     {
