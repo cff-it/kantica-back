@@ -128,7 +128,8 @@ class MassRepository
     }
 
     // Rôle de messe « Animation » (KAN-26), créé par sa migration ; recréé s'il a disparu, pour que la saisie ne dépende
-    // pas d'une ligne de référence
+    // pas d'une ligne de référence. Le nom est unique en base : deux recréations simultanées n'en font qu'une
+    // (`firstOrCreate` relit la ligne quand l'insertion heurte l'index)
     public function animationRole(): MassRole
     {
         return MassRole::query()->firstOrCreate(['name' => MassRoleName::Animation->value,]);

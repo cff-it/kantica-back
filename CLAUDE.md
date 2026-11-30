@@ -754,10 +754,14 @@ public function toDTO(): CheckInDTO
 
 - **Modèle** (décision du cadrage, 1er décembre 2026) : une animation est une affectation du **rôle de messe
   « Animation »** du MCD (`mass_roles`, « Animation, 1ère lecture, etc. ») à un membre pour une messe
-  (`mass_role_assignments` : membre, messe, rôle). Aucune nouvelle table. La migration `2026_12_01_000000` crée le rôle
-  « Animation » s'il n'existe pas (`MassRoleName::Animation`) et pose l'index unique (`mass_id`, `mass_role_id`,
-  `user_id`) après avoir réduit les doublons éventuels ; son `down()` garde le rôle (le supprimer emporterait les
-  affectations). Si la ligne disparaît, `MassRepository::animationRole()` la recrée à la saisie.
+  (`mass_role_assignments` : membre, messe, rôle). Aucune nouvelle table. La migration `2026_12_01_000000` pose un **nom
+  de rôle unique** (`mass_roles.name` ; elle s'arrête et liste les noms en double s'il en existe, comme pour les types de
+  partie et les thèmes), crée le rôle « Animation » s'il n'existe pas (`MassRoleName::Animation`) et pose l'index unique
+  (`mass_id`, `mass_role_id`, `user_id`) après avoir réduit les doublons éventuels ; son `down()` garde le rôle (le
+  supprimer emporterait les affectations). Si la ligne disparaît, `MassRepository::animationRole()` la recrée à la saisie
+  (`firstOrCreate`, qui relit la ligne si deux saisies simultanées la recréent : le nom unique n'en laisse passer qu'une,
+  revue de la PR). Un test qui crée le rôle « Animation » doit le relire (`firstOrCreate`) : il existe déjà
+  (`DeleteMassTest` corrigé).
 - **Saisie** : `PUT /api/masses/{mass}/animators` (`SetMassAnimatorsAction`, `SetMassAnimatorsRequest`), `{ member_ids }`,
   la liste **complète** (`[]` retire tout), synchronisée dans une transaction après le verrou de la messe
   (`findByIdForUpdate`) ; idempotente, `insertOrIgnore` sous l'index unique. **Secrétaire et Admin**
@@ -778,10 +782,12 @@ public function toDTO(): CheckInDTO
 - **Vérifié** : `MassAnimatorsTest` (18 tests : saisie et réponse, remplacement, liste vide, idempotence, autres rôles et
   autres messes intacts, compte en attente accepté et compte originel refusé, membre inconnu, listes invalides, messe
   inconnue, rôle recréé, index unique, verrou sous PostgreSQL, lecture par un membre, liste des messes, duplication,
-  droits), `AnimationRankingTest` (10 tests : ordre et limite de 3, format, seul le rôle « Animation » compte, classement
+  droits), `AnimationMassRoleMigrationTest` (4 tests : rôle créé une fois, rôle existant gardé, arrêt sur des noms en
+  double, nom unique), `AnimationRankingTest` (10 tests : ordre et limite de 3, format, seul le rôle « Animation » compte, classement
   vide, égalité sur la 3e place, période au jour de la chorale, compte originel, saisie depuis la composition, nombre de
-  requêtes constant, droits), suite complète sous SQLite (1219 réussis, 5 ignorés) et sous PostgreSQL (1224 réussis),
-  `pint --test`.
+  requêtes constant, droits), suite complète sous SQLite (1223 réussis, 5 ignorés) et sous PostgreSQL (1228 réussis),
+  `pint --test`. Base de dev migrée (index du nom posé à la main après la revue : la première version de la migration y
+  avait déjà été jouée).
 
 ## Conventions de nommage
 

@@ -93,13 +93,13 @@ class MassController extends Controller
         return MassResource::make($action($request->toDTO()));
     }
 
-    // Partage du programme (KAN-11) : la messe devient publique ; la réponse porte le jeton de son lien
     // Animateurs (KAN-26) : la liste complète, choisie par la secrétaire ou l'admin ; la réponse est la messe composée
     public function setAnimators(SetMassAnimatorsRequest $request, int $mass, SetMassAnimatorsAction $action): MassResource
     {
         return MassResource::make($action($request->toDTO()));
     }
 
+    // Partage du programme (KAN-11) : la messe devient publique ; la réponse porte le jeton de son lien
     public function publish(int $mass, PublishMassAction $action): MassShareResource
     {
         return MassShareResource::make($action($mass));
