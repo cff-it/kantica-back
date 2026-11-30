@@ -735,10 +735,12 @@ public function toDTO(): CheckInDTO
 - `meta` en plus de la pagination : `summary` (`present` sur `events`, les 10 derniers événements de l'historique, moins
   s'il en a moins : « 8/10 », le même sur chaque page) et `presences_since` (`since` : `2023-01-01`, `total` : les
   présences depuis cette date, **le même compte que le Top 7** de KAN-3 : « 149 présences depuis janvier 2023 » de la
-  maquette web). Nombre de requêtes constant (testé) ; le résumé ne lit que l'identifiant et `present` des 10 derniers.
+  maquette web). Ce total compte toutes les présences de la période, comme le Top 7 : un pointage sur un événement non
+  saisi y entre même s'il n'est pas dans la liste (choix assumé, testé). Nombre de requêtes constant (testé) ; le résumé
+  ne lit que l'identifiant et `present` des 10 derniers.
 - Requête Bruno `me/attendances`.
-- **Vérifié** : `OwnAttendanceHistoryTest` (14 tests : événements saisis depuis la première présence, pointage sur un
-  événement non saisi ignoré, ordre, champs, fin du
+- **Vérifié** : `OwnAttendanceHistoryTest` (15 tests : événements saisis depuis la première présence, pointage sur un
+  événement non saisi ignoré pour le début mais compté dans le total, ordre, champs, fin du
   jour de la chorale, historique vide, seul l'historique du compte connecté, résumé sur 10 et sur moins, total égal au
   classement, pagination par 20 et résumé identique sur chaque page, page invalide, requêtes constantes, droits),
   `ListPageTest`, suite complète sous SQLite (1206 réussis, 4 ignorés) et sous PostgreSQL (1210 réussis), `pint --test`.
