@@ -33,6 +33,13 @@ class MassPolicy
         return $this->viewAny($user);
     }
 
+    // Animateurs d'une messe (KAN-26, décision du cadrage du 1er décembre 2026) : la secrétaire et l'admin, qui choisissent
+    // dans la liste des membres. Appelée avec la classe : le refus 403 passe avant tout 404
+    public function assignAnimators(User $user): bool
+    {
+        return $user->hasRole([RoleName::Admin->value, RoleName::Secretary->value,]);
+    }
+
     // Suppression : le créateur de la messe ou l'admin (décision du cadrage, 30 novembre 2026). Une messe sans créateur
     // (créée avant KAN-21, ou dont le compte a été supprimé) ne se supprime que par l'admin
     public function delete(User $user, Mass $mass): bool

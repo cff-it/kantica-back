@@ -2,12 +2,14 @@
 
 namespace App\Repositories;
 
+use App\Enums\MassRoleName;
 use App\Models\EventCheck;
+use App\Models\MassRoleAssignment;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * Totaux des classements (KAN-3) : une requête agrégée par classement, un total par membre. Le tri et la coupe (Top 7)
+ * Totaux des classements (KAN-3, KAN-26) : une requête agrégée par classement, un total par membre. Le tri et la coupe (Top 7)
  * se font ensuite en PHP (BuildRankingAction) : l'égalité se départage par l'ordre alphabétique sans casse ni accents, que
  * SQLite et PostgreSQL ne trient pas de la même façon.
  */
@@ -28,6 +30,32 @@ class RankingRepository
             ->groupBy('event_checks.user_id')
             ->toBase()
             ->selectRaw('event_checks.user_id AS user_id, COUNT(*) AS total')
+            ->pluck('total', 'user_id')
+            ->map(fn ($total) => (int) $total)
+            ->all();
+    }
+
+    /**
+     * Messes animées par chaque membre (KAN-26) : affectations du rôle de messe « Animation » aux messes datées de
+     * `$sinceDate` à `$untilDate` (jours de la chorale, « 2023-01-01 », bornes comprises). Seuls les membres de
+     * `$memberIds` comptent ; un membre sans animation n'a pas de ligne.
+     *
+     * @return array<int, int> total par identifiant de membre
+     */
+    public function animationTotals(string $sinceDate, string $untilDate, Builder $memberIds): array
+    {
+        return MassRoleAssignment::query()
+            ->join('masses', 'masses.id', '=', 'mass_role_assignments.mass_id')
+            ->join('mass_roles', 'mass_roles.id', '=', 'mass_role_assignments.mass_role_id')
+            ->where('mass_roles.name', MassRoleName::Animation->value)
+            // `whereDate` : SQLite range la date avec une heure (« 2026-11-30 00:00:00 »), une comparaison de texte
+            // exclurait le dernier jour
+            ->whereDate('masses.date', '>=', $sinceDate)
+            ->whereDate('masses.date', '<=', $untilDate)
+            ->whereIn('mass_role_assignments.user_id', $memberIds)
+            ->groupBy('mass_role_assignments.user_id')
+            ->toBase()
+            ->selectRaw('mass_role_assignments.user_id AS user_id, COUNT(*) AS total')
             ->pluck('total', 'user_id')
             ->map(fn ($total) => (int) $total)
             ->all();

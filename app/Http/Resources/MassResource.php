@@ -2,6 +2,9 @@
 
 namespace App\Http\Resources;
 
+use App\Models\MassRoleAssignment;
+use App\Models\User;
+use App\Support\MemberSortKey;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -29,6 +32,20 @@ class MassResource extends JsonResource
                     'role'  => $a->massRole?->name,
                     'notes' => $a->notes,
                 ]),
+            ),
+            // Animateurs (KAN-26) : composition seulement, triés par nom puis prénom comme la liste des membres
+            'animators'       => $this->whenLoaded(
+                'animationAssignments',
+                fn () => $this->animationAssignments
+                    ->map(fn (MassRoleAssignment $assignment) => $assignment->user)
+                    ->sortBy(fn (User $member) => MemberSortKey::of($member))
+                    ->values()
+                    ->map(fn (User $member) => [
+                        'id'         => $member->id,
+                        'first_name' => $member->firstnames->isEmpty() ? null : $member->firstnames->pluck('first_name')->implode(' '),
+                        'last_name'  => $member->last_name,
+                    ])
+                    ->all(),
             ),
             'created_at'      => $this->created_at->toIso8601String(),
         ];
