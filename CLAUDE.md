@@ -752,7 +752,16 @@ et l'import de membres sur Railway ne sont pas vérifiés.
   **sans changer de version majeure** : Laravel 13.44, Symfony 8.2, Guzzle 7.17, psr7 2.13.
 - Laravel 13.44 accepte aussi Guzzle 8 (avec psr7 3, promises 3, uri-template 2), brick/math 1.0 et hamcrest 3 (Mockery) :
   un `composer update` sans contrainte les prendrait. Ils ont été gardés à leur version majeure par des contraintes
-  temporaires (`--with 'guzzlehttp/guzzle:^7.15.2'`, etc.), absentes de `composer.json` : y passer est une décision à part.
+  temporaires, absentes de `composer.json` : y passer est une décision à part. Commande exacte (les `--with` sont à
+  reprendre tant que cette décision n'est pas prise) :
+
+  ```bash
+  docker exec kantica-back-app composer update laravel/framework symfony/http-foundation symfony/http-kernel \
+    symfony/routing symfony/mailer symfony/mime symfony/polyfill-intl-idn guzzlehttp/guzzle guzzlehttp/psr7 \
+    league/commonmark league/flysystem dedoc/scramble phpunit/phpunit --with-all-dependencies \
+    --with 'guzzlehttp/guzzle:^7.15.2' --with 'guzzlehttp/psr7:^2.12.3' --with 'guzzlehttp/promises:^2.0' \
+    --with 'guzzlehttp/uri-template:^1.0' --with 'brick/math:^0.14' --with 'hamcrest/hamcrest-php:^2.0'
+  ```
 - PHPUnit 12.5.45 tire `sebastian/comparator` 7.1.8, qui compare les clés quand un tableau passé à
   `assertEqualsCanonicalizing` n'est pas une liste : après `unique()` ou `filter()`, ajouter `->values()`
   (`EventReferenceSeederTest` échouait sans).
