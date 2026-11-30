@@ -32,7 +32,7 @@ class UpdateMassTest extends TestCase
             new MassDTO(CarbonImmutable::parse('2026-11-29'), '1er dimanche de l\'Avent', LiturgicalCycle::B),
             $this->userWithRole(RoleName::Member),
         );
-        $this->mass->update(['notes' => 'Chorale au complet', 'is_public' => false,]);
+        $this->mass->update(['notes' => 'Chorale au complet', 'is_public' => true,]);
     }
 
     #[DataProvider('roles')]
@@ -58,7 +58,7 @@ class UpdateMassTest extends TestCase
         // Créateur, notes, visibilité et parties ne changent pas
         $this->assertSame($this->mass->created_by, $mass->created_by);
         $this->assertSame('Chorale au complet', $mass->notes);
-        $this->assertFalse($mass->is_public);
+        $this->assertTrue($mass->is_public);
         $this->assertSame(7, $mass->parts()->count());
     }
 
