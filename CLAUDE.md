@@ -416,7 +416,9 @@ public function toDTO(): CheckInDTO
 - Parties : à la création, une partie vide par type de partie, dans l'ordre de `mass_part_types.position`. La migration
   `2026_11_30_000001` ajoute cette colonne et crée les sept types de la maquette de composition (Entrée, Kyrie, Offertoire,
   Sanctus, Agnus Dei, Communion, Envoi ; KAN-7 n'en relevait que six, Communion figure vide sur la maquette web) ; un type déjà
-  en base hors de cette liste passe après l'Envoi. `Mass::parts()` est triée par identifiant (ordre de création).
+  en base hors de cette liste passe après l'Envoi. Le nom d'un type est unique (index) : comme pour la référence (KAN-13), la
+  migration **s'arrête** et liste les noms en double s'il en existe (revue de la PR). `Mass::parts()` est triée par identifiant
+  (ordre de création) ; si KAN-7 rend la liste des parties personnalisable, il faudra une position propre à chaque partie.
   `MassPart::uniqueIds()` ajouté : sans lui, la création des parties échouait (même défaut que `Song`).
 - Temps liturgique : `liturgical_season` de `MassResource` (`advent`, `christmas`, `lent`, `easter`, `ordinary`), **calculé
   d'après la date** par `App\Support\LiturgicalCalendar` (décision du cadrage, 30 novembre 2026 : ni champ ni colonne). Avent du
@@ -433,7 +435,8 @@ public function toDTO(): CheckInDTO
   la date rangée avec une heure (« 2026-11-29 00:00:00 ») se compare au jour comme il faut.
 - Droits (`MassPolicy`, qui remplace une Policy qu'aucune route n'appelait et qui citait le rôle « responsable ») : lecture,
   création et modification pour les trois rôles, compte validé ; chaque route contrôle le rôle avec la classe (403 avant tout
-  404). Suppression : **le créateur de la messe ou l'admin** (décision du cadrage), grâce à `masses.created_by` (migration
+  404). La modification est ouverte à tout membre, même pour la messe d'un autre : choix validé au cadrage, comme la
+  composition (KAN-7, « tout membre connecté et validé ») ; seule la suppression est restreinte. Suppression : **le créateur de la messe ou l'admin** (décision du cadrage), grâce à `masses.created_by` (migration
   `2026_11_30_000002`, `nullOnDelete`), posé par `CreateMassAction`. Une messe sans créateur (créée avant, ou compte supprimé)
   ne se supprime que par l'admin. La route de suppression ne contrôle que le rôle (`viewAny`) ; `DeleteMassRequest` lit la
   messe (404) puis appelle `MassPolicy::delete` avec elle. `UpdateMassRequest` lit aussi la messe avant la validation (404
@@ -449,7 +452,7 @@ public function toDTO(): CheckInDTO
   (14 : tri des deux onglets, jour du fuseau de la chorale à la seconde, même jour, temps et parties prêtes, pagination,
   requêtes constantes, période inconnue, droits), `UpdateMassTest` (8), `DeleteMassTest` (11 : créateur, autre membre,
   secrétaire, admin, messe sans créateur, compte du créateur supprimé, créateur sans rôle, cascades, 404, 403 avant 404),
-  `MassPartTypesMigrationTest` (2), `LiturgicalCalendarTest` (31 dates, dont les bornes de chaque temps sur plusieurs années),
+  `MassPartTypesMigrationTest` (4, dont l'arrêt sur des noms en double), `LiturgicalCalendarTest` (31 dates, dont les bornes de chaque temps sur plusieurs années),
   `ListPageTest` (six routes) ; suite complète sous SQLite (1026 réussis, 1 ignoré), messes, répertoire et tests unitaires sous
   PostgreSQL (506 réussis), `pint --test`. Appels réels sur le back de dev (migrations jouées) : création depuis l'écran du
   front (201, sept parties), liste des deux onglets, temps et cycle, parties prêtes, 422 d'une date hors bornes ; les messes de

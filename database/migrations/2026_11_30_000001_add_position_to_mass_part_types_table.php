@@ -13,8 +13,25 @@ return new class extends Migration
 
     public function up(): void
     {
+        // Comme pour la référence des cantiques (KAN-13) et les thèmes (KAN-23), on ne fusionne pas des types en double : la
+        // migration s'arrête et les liste, pour les corriger à la main avant de relancer. Sans cela, deux types du même nom
+        // prendraient la même place, et chaque messe recevrait deux parties de ce nom (revue de la PR)
+        $duplicates = DB::table('mass_part_types')
+            ->select('name')
+            ->groupBy('name')
+            ->havingRaw('COUNT(*) > 1')
+            ->orderBy('name')
+            ->pluck('name');
+
+        if ($duplicates->isNotEmpty()) {
+            throw new RuntimeException(
+                'Types de partie de messe en double, à corriger avant de migrer : '.$duplicates->implode(', ').'.',
+            );
+        }
+
         Schema::table('mass_part_types', function (Blueprint $table) {
             $table->unsignedSmallInteger('position')->default(0);
+            $table->unique('name');
         });
 
         // Les types de la maquette : créés s'ils manquent, rangés à leur place s'ils existent déjà
@@ -42,6 +59,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('mass_part_types', function (Blueprint $table) {
+            $table->dropUnique(['name',]);
             $table->dropColumn('position');
         });
     }

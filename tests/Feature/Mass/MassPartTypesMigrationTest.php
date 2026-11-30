@@ -4,8 +4,10 @@ namespace Tests\Feature\Mass;
 
 use App\Models\MassPartType;
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 use Tests\TestCase;
 
 // Types de partie d'une messe (migration 2026_11_30_000001, KAN-21) : les sept parties de la maquette, dans l'ordre liturgique
@@ -39,6 +41,38 @@ class MassPartTypesMigrationTest extends TestCase
         $this->assertSame(2, MassPartType::findOrFail($kyrie)->position);
         $this->assertSame(8, MassPartType::findOrFail($gloria)->position);
         $this->assertSame(1, MassPartType::where('name', 'Kyrie')->count());
+    }
+
+    // Des types en double ne sont pas fusionnés : la migration s'arrête et les liste, rien n'est modifié
+    public function test_the_migration_stops_on_duplicate_names(): void
+    {
+        $migration = $this->migration();
+        $migration->down();
+        DB::table('mass_part_types')->delete();
+        DB::table('mass_part_types')->insert([
+            ['name' => 'Kyrie', 'created_at' => now(), 'updated_at' => now(),],
+            ['name' => 'Kyrie', 'created_at' => now(), 'updated_at' => now(),],
+        ]);
+
+        try {
+            $migration->up();
+            $this->fail('La migration aurait dû refuser les types en double.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame(
+                'Types de partie de messe en double, à corriger avant de migrer : Kyrie.',
+                $exception->getMessage(),
+            );
+        }
+
+        $this->assertDatabaseCount('mass_part_types', 2);
+    }
+
+    // Un nom unique : un second « Kyrie » est refusé par la base
+    public function test_the_name_of_a_part_type_is_unique(): void
+    {
+        $this->expectException(UniqueConstraintViolationException::class);
+
+        DB::table('mass_part_types')->insert(['name' => 'Kyrie', 'position' => 9, 'created_at' => now(), 'updated_at' => now(),]);
     }
 
     private function migration(): Migration
