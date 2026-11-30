@@ -1,0 +1,44 @@
+meta {
+  name: assign-song
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/masses/{{massId}}/parts/{{partId}}/song
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "song_id": {{songId}}
+  }
+}
+
+tests {
+  test("cantique associé avec l'ordre du répertoire", function () {
+    expect(res.status).to.equal(200);
+    const part = res.body.data.parts.find((item) => item.id === bru.getVar("partId"));
+    expect(part.song.id).to.equal(bru.getVar("songId"));
+    expect(part.order.map((item) => item.section_id)).to.deep.equal(part.song.sections.map((section) => section.id));
+  });
+}
+
+docs {
+  Associe un cantique à une partie de messe, ou le remplace (KAN-7) : un seul cantique par partie. Lancer d'abord
+  `songs/create` (range `songId`), `create` puis `show` (range `partId`).
+
+  - `song_id` : obligatoire, cantique existant (422 sinon)
+  - Le nouveau cantique reçoit l'ordre de chant par défaut : ses sections dans l'ordre du répertoire, toutes cochées.
+    Choisir de nouveau le même cantique ne change rien (un ordre réglé est gardé)
+  - Une partie d'une autre messe donne 404 ; trois rôles (403 sans rôle). Réponse : la messe composée, comme `show`
+}

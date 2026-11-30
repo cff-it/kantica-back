@@ -129,7 +129,13 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
             ->can('update', Mass::class);
         Route::delete('/{mass}', [MassController::class, 'destroy'])
             ->can('viewAny', Mass::class);
-        Route::post('/{mass}/parts/{part}/songs', [MassController::class, 'assignSong'])
+        // Composition (KAN-7, KAN-17) : un cantique par partie, puis l'ordre de chant de ses sections ; chaque réponse est
+        // la messe composée. Une partie d'une autre messe donne un 404
+        Route::put('/{mass}/parts/{part}/song', [MassController::class, 'assignSong'])
+            ->can('update', Mass::class);
+        Route::delete('/{mass}/parts/{part}/song', [MassController::class, 'removeSong'])
+            ->can('update', Mass::class);
+        Route::put('/{mass}/parts/{part}/sections', [MassController::class, 'setSectionOrder'])
             ->can('update', Mass::class);
         Route::get('/{mass}/pptx', [MassController::class, 'generatePptx'])
             ->can('view', Mass::class);

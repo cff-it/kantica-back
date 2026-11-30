@@ -1,0 +1,33 @@
+meta {
+  name: remove-song
+  type: http
+  seq: 6
+}
+
+delete {
+  url: {{baseUrl}}/masses/{{massId}}/parts/{{partId}}/song
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("la partie redevient vide", function () {
+    expect(res.status).to.equal(200);
+    const part = res.body.data.parts.find((item) => item.id === bru.getVar("partId"));
+    expect(part.song).to.equal(null);
+    expect(part.order).to.deep.equal([]);
+  });
+}
+
+docs {
+  Retire le cantique d'une partie de messe (KAN-7), avec son ordre de chant. Sans cantique, rien ne change. Lancer d'abord
+  `show` (range `partId`). Partie d'une autre messe : 404 ; trois rôles (403 sans rôle). Réponse : la messe composée.
+}

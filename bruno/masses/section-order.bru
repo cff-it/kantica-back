@@ -1,0 +1,48 @@
+meta {
+  name: section-order
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{baseUrl}}/masses/{{massId}}/parts/{{partId}}/sections
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "items": [
+      { "section_id": {{sectionOneId}}, "selected": true },
+      { "section_id": {{sectionTwoId}}, "selected": true },
+      { "section_id": {{sectionOneId}}, "selected": true }
+    ]
+  }
+}
+
+tests {
+  test("ordre de chant enregistré, première section répétée", function () {
+    expect(res.status).to.equal(200);
+    const part = res.body.data.parts.find((item) => item.id === bru.getVar("partId"));
+    expect(part.order).to.have.length(3);
+    expect(part.order[2].section_id).to.equal(bru.getVar("sectionOneId"));
+  });
+}
+
+docs {
+  Ordre de chant des sections du cantique d'une partie (KAN-17) : la liste complète, qui remplace la précédente. Lancer
+  d'abord `assign-song` (le cantique de `songs/create` a deux sections : `sectionOneId`, `sectionTwoId`).
+
+  - `items` : `[{section_id, selected}]` dans l'ordre de chant, 200 au plus. Une même section peut revenir plusieurs fois
+    (refrain répété) ; `selected: false` garde la section dans la liste sans la chanter
+  - Chaque section doit appartenir au cantique de la partie, et chacune doit figurer au moins une fois (422 sinon)
+  - Partie sans cantique : 422 ; partie d'une autre messe : 404. Le cantique du répertoire n'est jamais modifié
+}

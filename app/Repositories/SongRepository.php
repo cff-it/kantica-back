@@ -38,6 +38,15 @@ class SongRepository
         return Song::lockForUpdate()->findOrFail($id);
     }
 
+    // Composition d'une messe (KAN-7, KAN-17), dans une transaction : le cantique est verrouillé comme par sa modification
+    // (`findByIdForUpdate`), puis ses sections lues. Une modification simultanée du cantique passe donc avant ou après
+    // l'écriture de l'ordre de chant, jamais entre la lecture des sections et cette écriture (revue de la PR : une section
+    // supprimée entre-temps aurait donné une erreur 500 sur la clé étrangère)
+    public function findWithSectionsForUpdate(int $id): Song
+    {
+        return $this->findByIdForUpdate($id)->load('sections');
+    }
+
     // Fiche du cantique (KAN-25) : sections et thèmes liturgiques (KAN-23)
     public function findWithSections(int $id): Song
     {

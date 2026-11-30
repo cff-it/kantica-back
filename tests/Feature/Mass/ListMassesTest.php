@@ -111,9 +111,8 @@ class ListMassesTest extends TestCase
         $parts = $mass->parts()->get();
         $song = Song::create(['title' => 'Venez, divin Messie',]);
         $other = Song::create(['title' => 'Rorate caeli',]);
-        // Deux cantiques sur l'Entrée : la partie ne compte qu'une fois
+        // Un cantique sur l'Entrée et un sur l'Offertoire (un seul par partie depuis KAN-7)
         MassSong::create(['mass_part_id' => $parts[0]->id, 'song_id' => $song->id,]);
-        MassSong::create(['mass_part_id' => $parts[0]->id, 'song_id' => $other->id,]);
         MassSong::create(['mass_part_id' => $parts[2]->id, 'song_id' => $other->id,]);
 
         $this->getJson('/api/masses')

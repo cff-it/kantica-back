@@ -186,7 +186,7 @@ public function toDTO(): CheckInDTO
 | Module | Actions principales |
 |---|---|
 | **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-23 : `?theme=`), `ListLiturgicalThemesAction`, `CreateLiturgicalThemeAction`, `UpdateLiturgicalThemeAction` (`/api/liturgical-themes`, KAN-23), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
-| **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `AssignSongToMassPart`, `GeneratePptx` |
+| **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `GeneratePptx` |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée) |
 | **Paiements** | `CreateEventPayment`, `RecordUserPayment` |
@@ -441,9 +441,8 @@ public function toDTO(): CheckInDTO
   ne se supprime que par l'admin. La route de suppression ne contrôle que le rôle (`viewAny`) ; `DeleteMassRequest` lit la
   messe (404) puis appelle `MassPolicy::delete` avec elle. `UpdateMassRequest` lit aussi la messe avant la validation (404
   même avec des champs invalides).
-- Les autres routes `/api/masses` (`GET /{mass}`, `POST /{mass}/parts/{part}/songs`, `GET /{mass}/pptx`) n'avaient aucun
-  contrôle de rôle : elles reçoivent `view` ou `update` (trois rôles), sans autre changement (KAN-7 et le PPTX les
-  reprendront). `{mass}` et `{part}` sont limités à 18 chiffres, comme `{song}`.
+- Les autres routes `/api/masses` (`GET /{mass}`, `GET /{mass}/pptx`, et la composition de KAN-7) contrôlent aussi le rôle
+  (`view` ou `update`, trois rôles). `{mass}` et `{part}` sont limités à 18 chiffres, comme `{song}`.
 - Suppression : `DeleteMassAction` supprime la messe par le modèle ; parties, cantiques, ordres de sections et rôles partent
   par les cascades de la base. Modification et suppression n'ont pas d'écran (aucune maquette).
 - Requêtes Bruno `masses/list`, `create`, `update` et `delete`.
@@ -458,6 +457,58 @@ public function toDTO(): CheckInDTO
   front (201, sept parties), liste des deux onglets, temps et cycle, parties prêtes, 422 d'une date hors bornes ; les messes de
   démonstration ont ensuite été supprimées par le modèle (parties et cantiques partis avec elles). **Non vérifié** : `PUT` et
   `DELETE` hors des tests (aucun écran), la préprod Railway.
+
+### Composition d'une messe (KAN-7, KAN-17)
+
+- Les deux tickets sont livrés ensemble, à la demande de l'utilisateur (cadrage du 30 novembre 2026) : ils partagent l'écran de
+  composition. Routes, toutes ouvertes aux trois rôles (`MassPolicy::update` ou `view`, sur la route avec la classe : 403 avant
+  tout 404), et chaque réponse est la messe composée (`MassResource` avec ses parties) :
+  - `GET /api/masses/{mass}` : la messe composée (`ShowMassAction`, `MassRepository::findWithComposition`, nombre de requêtes
+    constant) ;
+  - `PUT /api/masses/{mass}/parts/{part}/song` (`{ song_id }`, `AssignSongToMassPartAction`) : associe ou remplace le cantique ;
+  - `DELETE /api/masses/{mass}/parts/{part}/song` (`RemoveSongFromMassPartAction`) : retire le cantique (sans cantique, rien ne
+    change) ;
+  - `PUT /api/masses/{mass}/parts/{part}/sections` (`{ items: [{section_id, selected}] }`, `SetMassPartSectionOrderAction`) :
+    l'ordre de chant, liste complète.
+  Une partie d'une autre messe donne un 404 (`findPartOfMassForUpdate`). L'ancienne route `POST /{mass}/parts/{part}/songs`
+  (plusieurs cantiques par partie, sans ordre) et le code mort `AttachSongToMass*` (aucune route, relevé par KAN-18) sont
+  supprimés.
+- **Un seul cantique par partie** (décision du cadrage) : index unique `mass_songs.mass_part_id` (migration `2026_11_30_000004`,
+  qui s'arrête et liste les parties concernées s'il en existe avec plusieurs cantiques) ; `MassPart::massSong()` (`HasOne`).
+  Changer de cantique supprime l'ancien avec son ordre (cascade) ; choisir de nouveau le même ne change rien, pour ne pas perdre
+  un ordre réglé.
+- **Ordre de chant** (`mass_song_sections`, MCD) : une ligne par élément, `position` (rang dans la liste) et `selected` (coché,
+  chanté ; colonne ajoutée par la migration `2026_11_30_000003`, vraie par défaut). Une même section peut revenir plusieurs fois
+  (refrain répété). Ordre par défaut à l'association : **celui du répertoire**, chaque section une fois, toutes cochées (décision
+  du cadrage ; le front propose « Refrain entre les couplets » pour répéter le refrain). `PUT …/sections` remplace la liste dans
+  une transaction : chaque section doit appartenir au cantique de la partie, et chacune doit figurer au moins une fois, cochée ou
+  non (422 sinon, clé `items`) ; une partie sans cantique donne 422 ; 200 éléments au plus. `song_id` et `items.*.section_id`
+  sont bornés à 18 chiffres, comme les identifiants des routes : au-delà, `exists` comparait la valeur à une colonne `bigint`,
+  d'où une erreur 500 sous PostgreSQL (revue de la PR). Le cantique du répertoire n'est jamais
+  modifié. Chaque écriture de la composition verrouille la partie (`findPartOfMassForUpdate`), puis le cantique lu
+  (`SongRepository::findWithSectionsForUpdate`, le même verrou que sa modification) : une modification simultanée du cantique
+  passe avant ou après, jamais entre la lecture des sections et l'écriture de l'ordre (revue de la PR : une section supprimée
+  entre-temps aurait donné une erreur 500 sur la clé étrangère). Une section ajoutée au répertoire après la composition n'est
+  pas dans l'ordre enregistré : la liste suivante doit la contenir (le front l'ajoute, décochée).
+- **Résumé** (`MassPartResource::summary`, `App\Support\SectionOrderSummary`) : les sections cochées, dans l'ordre, « R » pour un
+  refrain, « C2 » pour un couplet (numéro de la pastille de la fiche, `VerseNumbering`), « P » pour un pont, séparés par « · » ;
+  « Texte complet » pour un cantique d'une seule section (Kyrie, Sanctus grégoriens de la maquette) ; vide si rien n'est coché ;
+  `null` pour une partie vide. Prévu pour être repris par la prévisualisation (US-20) et le PPTX (US-19).
+- `MassPartResource` : `id`, `type` (`{id, name}`), `song` (`SongResource`, avec ses sections dans l'ordre du répertoire et ses
+  thèmes, ou `null`), `order` (`[{section_id, selected}]`, liste vide pour une partie vide) et `summary`. Une partie est « prête »
+  dès qu'elle a un cantique (décision du cadrage, comme `ready_parts_count` de la liste).
+- Conséquence de la règle de KAN-38 : une section utilisée dans l'ordre d'une messe ne peut plus être supprimée du cantique (422).
+  Elle devient effective avec la composition ; choix toujours à confirmer avec la présidente.
+- Requêtes Bruno `masses/show`, `assign-song`, `section-order` et `remove-song`.
+- **Vérifié** : `ShowMassTest` (8 tests, dont la composition complète et le nombre de requêtes constant), `AssignSongToMassPartTest`
+  (16, dont `PHP_INT_MAX` : association, remplacement, même cantique gardant son ordre, cantique sans section, validations, partie d'une autre messe,
+  droits), `RemoveSongFromMassPartTest` (4), `SetMassPartSectionOrderTest` (20, dont une section ajoutée après la composition et le verrou sous PostgreSQL : refrain répété et couplet décoché, section d'un
+  autre cantique, section manquante, partie sans cantique, validations, droits), `MassCompositionMigrationTest` (3),
+  `SectionOrderSummaryTest` (9) ; suite complète sous SQLite (1087 réussis, 2 ignorés : les verrous propres à PostgreSQL) et sous
+  PostgreSQL (1089), `pint --test`.
+  Appels réels sur le back de dev (migrations jouées, cantiques de démonstration munis de sections le temps de la vérification,
+  puis remis en état) : association depuis l'écran, ordre réglé, refrain entre les couplets, retrait, « Texte complet ». **Non
+  vérifié** : la préprod Railway.
 
 ### Présences (KAN-12)
 

@@ -2,18 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\Song\AttachSongToMassAction;
 use App\Actions\Song\CreateSongAction;
 use App\Actions\Song\DeleteSongAction;
 use App\Actions\Song\ListSongsAction;
 use App\Actions\Song\ShowSongAction;
 use App\Actions\Song\UpdateSongAction;
-use App\Http\Requests\Song\AttachSongToMassRequest;
 use App\Http\Requests\Song\CreateSongRequest;
 use App\Http\Requests\Song\DeleteSongRequest;
 use App\Http\Requests\Song\ListSongsRequest;
 use App\Http\Requests\Song\UpdateSongRequest;
-use App\Http\Resources\MassPartResource;
 use App\Http\Resources\SongDetailResource;
 use App\Http\Resources\SongListItemResource;
 use App\Http\Resources\SongResource;
@@ -57,10 +54,5 @@ class SongController extends Controller
         $action($song);
 
         return response()->json(null, 204);
-    }
-
-    public function attach(AttachSongToMassRequest $request, int $song, AttachSongToMassAction $action): MassPartResource
-    {
-        return MassPartResource::make($action($request->toDTO()));
     }
 }
