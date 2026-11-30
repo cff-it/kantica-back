@@ -46,7 +46,10 @@ class UpdateMassTest extends TestCase
             ->assertJsonPath('data.date', '2027-03-28')
             ->assertJsonPath('data.liturgical_name', 'Dimanche de Pâques')
             ->assertJsonPath('data.prayer_cycle', 'A')
-            ->assertJsonPath('data.liturgical_season', 'easter');
+            ->assertJsonPath('data.liturgical_season', 'easter')
+            // La messe seule, sans ses parties ni leurs comptes (relations chargées par la création et par la liste)
+            ->assertJsonMissingPath('data.parts')
+            ->assertJsonMissingPath('data.parts_count');
 
         $mass = $this->mass->fresh();
         $this->assertSame('2027-03-28', $mass->date->toDateString());

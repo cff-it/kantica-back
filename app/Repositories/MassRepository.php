@@ -23,11 +23,12 @@ class MassRepository
             'parts as ready_parts_count' => fn (Builder $parts) => $parts->has('massSongs'),
         ]);
 
-        // `whereDate` compare le jour seul : SQLite range la date avec une heure (« 2026-11-29 00:00:00 »)
+        // Comparaison directe, qui laisse un index sur `date` utilisable (revue de la PR). Sous SQLite, la date est rangée avec
+        // une heure (« 2026-11-29 00:00:00 ») : la comparaison de textes avec « 2026-11-29 » donne le même résultat
         if ($period === MassPeriod::Upcoming) {
-            $query->whereDate('date', '>=', $today)->orderBy('date')->orderBy('id');
+            $query->where('date', '>=', $today)->orderBy('date')->orderBy('id');
         } else {
-            $query->whereDate('date', '<', $today)->orderByDesc('date')->orderByDesc('id');
+            $query->where('date', '<', $today)->orderByDesc('date')->orderByDesc('id');
         }
 
         return $query->paginate($perPage, ['*'], 'page', $page)->withQueryString();

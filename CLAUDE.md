@@ -429,7 +429,8 @@ public function toDTO(): CheckInDTO
   lointaine ; « Passées » de la plus récente à la plus ancienne ; le même jour, ordre de création (inverse une fois passées).
   20 par page ; `period` vaut `upcoming` par défaut, une autre valeur donne 422. Chaque ligne porte `parts_count` et
   `ready_parts_count` (parties qui ont au moins un cantique : colonne « Chants » du web), comptés en sous-requêtes : le nombre
-  de requêtes ne dépend pas du nombre de messes. Comparaison par `whereDate` : SQLite range la date avec une heure.
+  de requêtes ne dépend pas du nombre de messes. Comparaison directe sur `date` (un index resterait utilisable) : sous SQLite,
+  la date rangée avec une heure (« 2026-11-29 00:00:00 ») se compare au jour comme il faut.
 - Droits (`MassPolicy`, qui remplace une Policy qu'aucune route n'appelait et qui citait le rôle « responsable ») : lecture,
   création et modification pour les trois rôles, compte validé ; chaque route contrôle le rôle avec la classe (403 avant tout
   404). Suppression : **le créateur de la messe ou l'admin** (décision du cadrage), grâce à `masses.created_by` (migration
