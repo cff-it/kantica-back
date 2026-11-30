@@ -123,6 +123,9 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
             ->can('viewAny', Mass::class);
         Route::post('/', [MassController::class, 'store'])
             ->can('create', Mass::class);
+        // Duplication (KAN-24) : une nouvelle messe, copie de la composition de `{mass}`
+        Route::post('/{mass}/duplicate', [MassController::class, 'duplicate'])
+            ->can('create', Mass::class);
         Route::get('/{mass}', [MassController::class, 'show'])
             ->can('view', Mass::class);
         Route::put('/{mass}', [MassController::class, 'update'])
