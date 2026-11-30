@@ -54,16 +54,29 @@ class MassRepository
      * Parties d'une messe à recopier (KAN-24), dans l'ordre, verrouillées jusqu'à la fin de la transaction (une composition
      * verrouille la partie qu'elle modifie : elle passe avant ou après la copie), avec leur cantique et son ordre de chant.
      *
+     * Les cantiques de ces parties sont ensuite verrouillés en lecture (revue de la PR) : leur suppression par l'admin (qui
+     * emporte, par cascade, les cantiques de la source) attend la fin de la copie, au lieu de faire échouer l'insertion de la
+     * copie sur une clé étrangère (erreur 500). Cantiques et ordres de chant sont relus après ce verrou : un cantique supprimé
+     * juste avant n'est plus là, sa partie est copiée vide. Les sections de l'ordre, elles, ne peuvent pas être supprimées
+     * tant que la source les utilise (règle de KAN-38).
+     *
      * @return Collection<int, MassPart>
      */
     public function findPartsForCopy(int $massId): Collection
     {
-        return MassPart::query()
+        $parts = MassPart::query()
             ->where('mass_id', $massId)
             ->orderBy('id')
             ->lockForUpdate()
-            ->get()
-            ->load('massSong.sections');
+            ->get();
+
+        Song::query()
+            ->whereIn('id', MassSong::query()->whereIn('mass_part_id', $parts->pluck('id'))->select('song_id'))
+            ->orderBy('id')
+            ->sharedLock()
+            ->get(['id',]);
+
+        return $parts->load('massSong.sections');
     }
 
     // Copie d'une partie dans une autre messe (KAN-24) : même type, même prière, même antienne ; son cantique et son ordre de

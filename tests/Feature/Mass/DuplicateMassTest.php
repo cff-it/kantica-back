@@ -217,8 +217,8 @@ class DuplicateMassTest extends TestCase
         $this->postJson($this->url(), $this->payload())->assertUnauthorized();
     }
 
-    // Sous PostgreSQL, la source et ses parties sont verrouillées pendant la copie : une composition de la source passe avant
-    // ou après, jamais pendant
+    // Sous PostgreSQL, la source, ses parties et leurs cantiques sont verrouillés pendant la copie : une composition de la
+    // source, ou la suppression d'un de ses cantiques, passe avant ou après, jamais pendant
     public function test_the_source_is_locked_on_postgresql(): void
     {
         if (DB::getDriverName() !== 'pgsql') {
@@ -236,6 +236,23 @@ class DuplicateMassTest extends TestCase
         $locks = array_filter($queries, fn (string $sql) => str_contains($sql, 'for update'));
         $this->assertNotEmpty(array_filter($locks, fn (string $sql) => str_contains($sql, '"masses"')));
         $this->assertNotEmpty(array_filter($locks, fn (string $sql) => str_contains($sql, '"mass_parts"')));
+        $this->assertNotEmpty(array_filter(
+            $queries,
+            fn (string $sql) => str_contains($sql, 'from "songs"') && str_contains($sql, 'for share'),
+        ));
+    }
+
+    // Un cantique supprimé de la source avant la copie : sa partie est copiée vide, sans erreur
+    public function test_a_song_deleted_before_the_copy_leaves_its_part_empty(): void
+    {
+        $this->venez->delete();
+        Sanctum::actingAs($this->member);
+
+        $id = $this->postJson($this->url(), $this->payload())->assertCreated()->json('data.id');
+
+        $copy = Mass::findOrFail($id);
+        $this->assertNull($this->part($copy, 'Entrée')->massSong);
+        $this->assertNotNull($this->part($copy, 'Kyrie')->massSong);
     }
 
     private function url(): string

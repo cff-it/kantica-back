@@ -524,11 +524,14 @@ public function toDTO(): CheckInDTO
   rôle passe avant (route).
 - Dans une transaction, la messe source puis ses parties sont verrouillées avant la lecture (`findByIdForUpdate`,
   `findPartsForCopy`) : une composition de la source (qui verrouille la partie) ou sa suppression passent avant ou après la
-  copie, jamais pendant. Les sections recopiées sont utilisées par la source : la règle de KAN-38 empêche de les supprimer.
+  copie, jamais pendant. Les cantiques des parties sont ensuite verrouillés en lecture (`FOR SHARE`), puis cantiques et ordres
+  relus : la suppression d'un cantique par l'admin attend la fin de la copie au lieu de la faire échouer sur une clé étrangère
+  (erreur 500, revue de la PR) ; un cantique supprimé juste avant laisse sa partie vide dans la copie. Les sections recopiées
+  sont utilisées par la source : la règle de KAN-38 empêche de les supprimer.
 - Valeurs proposées par l'écran (décision du cadrage, côté front) : le dimanche après la messe source (le prochain dimanche si
   cette date est passée), le nom de la source, le cycle d'après la date. Le back ne calcule rien : il enregistre ce qu'il reçoit.
 - Requête Bruno `masses/duplicate` (après `pptx` ; `remove-song`, `update` et `delete` passent en 9, 10 et 11).
-- **Vérifié** : `DuplicateMassTest` (19 tests : copie de la composition de la maquette, nouveaux identifiants, résumé relu par la
+- **Vérifié** : `DuplicateMassTest` (20 tests : copie de la composition de la maquette, cantique supprimé avant la copie, nouveaux identifiants, résumé relu par la
   composition de la copie, propriétaire, indépendance dans les deux sens, source inchangée, messe vide, sept champs invalides,
   source inconnue avant la validation, trois rôles, sans rôle, compte en attente, invité, verrous sous PostgreSQL) sous SQLite et
   PostgreSQL, `pint --test`.
