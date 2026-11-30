@@ -127,7 +127,8 @@ class LiturgicalThemesTest extends TestCase
             ->assertJsonValidationErrors(['name' => 'Ce thème existe déjà.',]);
     }
 
-    // « noël » est refusé quand « Noël » existe, accents compris (LOWER() de SQLite les ignorerait)
+    // « noël » est refusé quand « Noël » existe, accents compris (LOWER() de SQLite les ignorerait), comme « Noel » sans
+    // accent ou « Noël » écrit avec un tréma combiné (forme Unicode décomposée, revue de la PR)
     #[DataProvider('takenNames')]
     public function test_a_name_already_taken_is_refused_whatever_its_case(string $name): void
     {
@@ -146,6 +147,8 @@ class LiturgicalThemesTest extends TestCase
             'même nom'           => ['Noël',],
             'minuscules'         => ['noël',],
             'majuscules accents' => ['PÂQUES',],
+            'sans accent'        => ['Noel',],
+            'tréma combiné'      => ["Noe\u{0308}l",],
         ];
     }
 

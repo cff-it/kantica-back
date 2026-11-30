@@ -35,16 +35,23 @@ class SongThemeRepository
         return $theme->fresh();
     }
 
-    // Le nom est-il déjà pris par un autre thème, sans tenir compte de la casse (« noël » et « Noël ») ? La comparaison se
-    // fait en PHP : LOWER() de SQLite ignore les lettres accentuées. Les thèmes d'une chorale tiennent en quelques lignes
+    // Le nom est-il déjà pris par un autre thème, sans tenir compte de la casse ni des accents (« noël », « NOEL » et
+    // « Noël »), ni de la forme Unicode (« ë » composé ou « e » suivi du tréma) ? Comparaison en PHP, comme la recherche du
+    // répertoire (`Str::ascii`) : LOWER() de SQLite ignore les lettres accentuées. Les thèmes d'une chorale tiennent en
+    // quelques lignes
     public function isNameTaken(string $name, ?int $exceptId = null): bool
     {
-        $name = Str::lower($name);
+        $key = $this->comparisonKey($name);
 
         return SongTheme::query()
             ->when($exceptId !== null, fn ($themes) => $themes->whereKeyNot($exceptId))
             ->pluck('name')
-            ->contains(fn (string $taken) => Str::lower($taken) === $name);
+            ->contains(fn (string $taken) => $this->comparisonKey($taken) === $key);
+    }
+
+    private function comparisonKey(string $name): string
+    {
+        return Str::ascii(Str::lower($name));
     }
 
     // La violation d'unicité vient-elle de l'index de `song_themes.name` ? Son nom sous PostgreSQL, la colonne sous SQLite

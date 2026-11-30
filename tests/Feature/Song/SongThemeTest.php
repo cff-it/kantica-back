@@ -69,14 +69,14 @@ class SongThemeTest extends TestCase
         $this->assertEqualsCanonicalizing([$this->themeId('Noël'), $this->themeId('Marial'),], $this->storedThemeIds($song->id));
     }
 
-    // Le PUT est complet, comme pour l'auteur ou la référence : liste vide, `null` ou absente, le cantique n'a plus de thème
+    // Une liste vide ou `null` retire tous les thèmes
     #[DataProvider('noThemes')]
-    public function test_an_update_without_themes_removes_them(array $themes): void
+    public function test_an_empty_or_null_list_removes_the_themes(mixed $themeIds): void
     {
         $song = $this->songWithThemes(['Avent',]);
         $this->actingAsRole(RoleName::Admin);
 
-        $this->putJson("/api/songs/{$song->id}", [...$this->payload(), ...$themes,])
+        $this->putJson("/api/songs/{$song->id}", [...$this->payload(), 'theme_ids' => $themeIds,])
             ->assertOk()
             ->assertJsonPath('data.themes', []);
 
@@ -86,10 +86,24 @@ class SongThemeTest extends TestCase
     public static function noThemes(): array
     {
         return [
-            'liste vide' => [['theme_ids' => [],],],
-            'null'       => [['theme_ids' => null,],],
-            'absente'    => [[],],
+            'liste vide' => [[],],
+            'null'       => [null,],
         ];
+    }
+
+    // Sans `theme_ids`, les thèmes restent ceux du cantique, comme les sections : un client qui ne connaît pas les thèmes (un
+    // front d'avant KAN-23 encore en cache) ne les efface pas en modifiant le titre (revue de la PR)
+    public function test_an_update_without_the_theme_list_keeps_the_themes(): void
+    {
+        $song = $this->songWithThemes(['Avent', 'Marial',]);
+        $this->actingAsRole(RoleName::Admin);
+
+        $this->putJson("/api/songs/{$song->id}", $this->payload('Gloria in excelsis'))
+            ->assertOk()
+            ->assertJsonPath('data.title', 'Gloria in excelsis')
+            ->assertJsonPath('data.themes.*.name', ['Avent', 'Marial',]);
+
+        $this->assertEqualsCanonicalizing([$this->themeId('Avent'), $this->themeId('Marial'),], $this->storedThemeIds($song->id));
     }
 
     // Un thème inconnu est refusé et rien n'est enregistré : ni le cantique, ni la modification

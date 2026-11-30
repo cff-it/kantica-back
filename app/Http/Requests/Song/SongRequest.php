@@ -19,7 +19,8 @@ use Illuminate\Validation\Rule;
  * espaces : « 041 » et « 41 » sont deux références. Un cantique sans référence n'en réserve aucune.
  *
  * Les thèmes liturgiques (`theme_ids`, KAN-23) : un cantique peut en avoir plusieurs, choisis parmi les thèmes existants.
- * Absent, `null` ou `[]`, le cantique n'en a aucun : comme le reste du cantique, le PUT est complet.
+ * `null` ou `[]` : aucun thème. Absent : aucun à l'ajout, et thèmes inchangés à la modification, comme les sections (revue
+ * de la PR : un client qui ne connaît pas les thèmes ne doit pas les effacer).
  */
 abstract class SongRequest extends FormRequest
 {
@@ -41,7 +42,7 @@ abstract class SongRequest extends FormRequest
             // `ignore` : à la modification, le cantique garde sa propre référence ; absent de la route à l'ajout (aucune exclusion)
             'reference' => ['nullable', 'string', 'max:50', Rule::unique('songs', 'reference')->ignore($this->route('song')),],
             'notes'     => ['nullable', 'string', 'max:'.self::NOTES_MAX_LENGTH,],
-            // Thèmes liturgiques (KAN-23) : plusieurs possibles ; absent, null ou [] : aucun thème (le PUT est complet)
+            // Thèmes liturgiques (KAN-23) : plusieurs possibles ; null ou [] : aucun ; absents d'un PUT : inchangés
             'theme_ids'   => ['nullable', 'array', 'max:'.self::THEMES_MAX_COUNT,],
             'theme_ids.*' => ['integer', 'distinct', Rule::exists('song_themes', 'id'),],
 

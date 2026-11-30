@@ -362,8 +362,9 @@ public function toDTO(): CheckInDTO
   thèmes par cantique** (la maquette n'en montre qu'un), rangés dans la table de liaison `song_song_theme` du MCD.
 - Modèle : `song_themes` (MCD) gagne `color` (migration `2026_11_30_000000`), couleur **libre** choisie par l'admin, au format
   `#rrggbb`, rangée en minuscules ; défaut `#5f6675` (Ardoise) pour une ligne déjà présente hors des thèmes de départ. Le nom
-  est unique : index unique `song_themes.name` et contrôle **sans tenir compte de la casse** dans la requête (« noël » refusé
-  si « Noël » existe ; comparaison en PHP, `LOWER()` de SQLite ignorant les accents). Comme pour la référence (KAN-13), la
+  est unique : index unique `song_themes.name` et contrôle **sans tenir compte de la casse ni des accents** dans la requête
+  (« noël », « Noel » ou un tréma combiné sont refusés si « Noël » existe ; comparaison en PHP par `Str::ascii`, comme la
+  recherche du répertoire, `LOWER()` de SQLite ignorant les accents). Comme pour la référence (KAN-13), la
   migration **s'arrête** et liste les noms en double s'il en existe déjà. `SongTheme::uniqueIds()` ajouté : sans lui,
   `HasUuids` écrivait l'UUID dans `id` et toute création de thème échouait sous PostgreSQL.
 - Thèmes de départ, créés **une seule fois** par la migration (pas par `app:deploy`, qui recréerait un thème renommé) :
@@ -375,8 +376,10 @@ public function toDTO(): CheckInDTO
   à 18 chiffres. `UpdateLiturgicalThemeRequest` lit le thème avant la validation : un thème inconnu donne un 404 même avec des
   champs invalides. Une course sur le nom (index unique) donne un 422, pas une erreur 500
   (`SongThemeRepository::isNameViolation()`, même principe que la référence).
-- Cantique : `theme_ids` sur `POST` et `PUT /api/songs` (liste d'identifiants existants, distincts, 20 au plus). Absent,
-  `null` ou `[]` : aucun thème ; le `PUT` étant complet, il retire alors tous les thèmes. Réponses (liste, fiche, ajout,
+- Cantique : `theme_ids` sur `POST` et `PUT /api/songs` (liste d'identifiants existants, distincts, 20 au plus). `null` ou
+  `[]` : aucun thème. **Absent d'un `PUT`, les thèmes restent inchangés**, comme les sections (revue de la PR : un client qui
+  ne connaît pas les thèmes, par exemple un front d'avant KAN-23 encore en cache, les effaçait en modifiant le titre ; c'est
+  arrivé sur la base de dev pendant le développement). Réponses (liste, fiche, ajout,
   modification) : `themes: [{id, name, color}]`, dans l'ordre de la liste des thèmes (relation `Song::themes` triée).
 - Filtre du répertoire `GET /api/songs?theme={id}` : les cantiques qui ont ce thème, même parmi d'autres ; il se cumule avec la
   recherche, `meta.total` le suit, `meta.songs_count` compte tout le répertoire. Thème inconnu : 422. La liste lit les thèmes
@@ -385,10 +388,15 @@ public function toDTO(): CheckInDTO
   trouvé : le cantique reste sans thème).
 - Requêtes Bruno `songs/liturgical-themes`, `liturgical-themes-create`, `liturgical-themes-update`, et `create`, `update`,
   `show`, `list` mises à jour.
-- **Vérifié** : `LiturgicalThemesTest` (32 tests : thèmes de départ et leurs couleurs, droits des trois rôles, d'un compte sans
+- Courses : deux admins qui créent « Noël » et « noël » au même instant passeraient tous deux (l'index exact ne voit pas la
+  casse), et deux modifications simultanées d'un thème se remplacent (la dernière gagne). Laissé tel quel : un seul admin
+  gère les thèmes en pratique, rien n'est perdu et un thème se renomme ; un index sur `LOWER(name)` ne vaudrait que sous
+  PostgreSQL.
+- **Vérifié** : `LiturgicalThemesTest` (34 tests : thèmes de départ et leurs couleurs, droits des trois rôles, d'un compte sans
   rôle, invité et compte en attente, ajout, modification, nom unique sans casse, champs invalides dont une couleur avec du CSS,
   404 avant validation, course convertie en 422, autre violation relancée, migration avec doublons ou thèmes existants),
-  `SongThemeTest` (23 tests : plusieurs thèmes, remplacement, retrait par liste vide, `null` ou absence, thème inconnu, doublon,
+  `SongThemeTest` (23 tests : plusieurs thèmes, remplacement, retrait par liste vide ou `null`, thèmes gardés sans
+  `theme_ids`, thème inconnu, doublon,
   bornes, droits, liste et fiche, thème renommé, filtre seul et avec la recherche, liens de pagination, une seule requête,
   jeu de démonstration), suite complète sous SQLite (932 réussis, 1 ignoré), `tests/Feature/Song`, `tests/Feature/Console` et
   `tests/Unit` sous PostgreSQL (418 réussis), `pint --test`. Appels réels sur le back de dev (migration jouée, puis écrans du

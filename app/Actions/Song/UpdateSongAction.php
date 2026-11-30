@@ -35,8 +35,10 @@ readonly class UpdateSongAction
                     ($this->syncSections)($song, $dto->sections);
                 }
 
-                // Le PUT est complet : sans thèmes dans la requête, le cantique n'en a plus (KAN-23)
-                $this->songs->setThemes($song, $dto->themeIds);
+                // Sans `theme_ids` dans la requête, les thèmes restent ceux du cantique, comme les sections (KAN-23)
+                if ($dto->themeIds !== null) {
+                    $this->songs->setThemes($song, $dto->themeIds);
+                }
 
                 return $song->load(['sections', 'themes',]);
             });
