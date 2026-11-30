@@ -481,7 +481,9 @@ public function toDTO(): CheckInDTO
   (refrain répété). Ordre par défaut à l'association : **celui du répertoire**, chaque section une fois, toutes cochées (décision
   du cadrage ; le front propose « Refrain entre les couplets » pour répéter le refrain). `PUT …/sections` remplace la liste dans
   une transaction : chaque section doit appartenir au cantique de la partie, et chacune doit figurer au moins une fois, cochée ou
-  non (422 sinon, clé `items`) ; une partie sans cantique donne 422 ; 200 éléments au plus. Le cantique du répertoire n'est jamais
+  non (422 sinon, clé `items`) ; une partie sans cantique donne 422 ; 200 éléments au plus. `song_id` et `items.*.section_id`
+  sont bornés à 18 chiffres, comme les identifiants des routes : au-delà, `exists` comparait la valeur à une colonne `bigint`,
+  d'où une erreur 500 sous PostgreSQL (revue de la PR). Le cantique du répertoire n'est jamais
   modifié. La partie est verrouillée (`lockForUpdate`) pendant chaque écriture de la composition.
 - **Résumé** (`MassPartResource::summary`, `App\Support\SectionOrderSummary`) : les sections cochées, dans l'ordre, « R » pour un
   refrain, « C2 » pour un couplet (numéro de la pastille de la fiche, `VerseNumbering`), « P » pour un pont, séparés par « · » ;
@@ -494,8 +496,8 @@ public function toDTO(): CheckInDTO
   Elle devient effective avec la composition ; choix toujours à confirmer avec la présidente.
 - Requêtes Bruno `masses/show`, `assign-song`, `section-order` et `remove-song`.
 - **Vérifié** : `ShowMassTest` (8 tests, dont la composition complète et le nombre de requêtes constant), `AssignSongToMassPartTest`
-  (14 : association, remplacement, même cantique gardant son ordre, cantique sans section, validations, partie d'une autre messe,
-  droits), `RemoveSongFromMassPartTest` (4), `SetMassPartSectionOrderTest` (17 : refrain répété et couplet décoché, section d'un
+  (16, dont `PHP_INT_MAX` : association, remplacement, même cantique gardant son ordre, cantique sans section, validations, partie d'une autre messe,
+  droits), `RemoveSongFromMassPartTest` (4), `SetMassPartSectionOrderTest` (18 : refrain répété et couplet décoché, section d'un
   autre cantique, section manquante, partie sans cantique, validations, droits), `MassCompositionMigrationTest` (3),
   `SectionOrderSummaryTest` (9) ; suite complète sous SQLite (1083 réussis, 1 ignoré) et sous PostgreSQL (1084), `pint --test`.
   Appels réels sur le back de dev (migrations jouées, cantiques de démonstration munis de sections le temps de la vérification,

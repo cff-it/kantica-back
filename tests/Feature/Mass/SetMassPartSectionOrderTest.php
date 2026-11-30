@@ -139,6 +139,7 @@ class SetMassPartSectionOrderTest extends TestCase
             'section absente'      => [['items' => [['selected' => true,],],], 'items.0.section_id', 'Chaque élément doit indiquer sa section.',],
             'case absente'         => [['items' => [['section_id' => 1,],],], 'items.0.selected', 'Chaque élément doit indiquer s\'il est chanté.',],
             'case invalide'        => [['items' => [['section_id' => 1, 'selected' => 'oui',],],], 'items.0.selected', 'L\'indication « chantée » est invalide.',],
+            'section trop grande'  => [['items' => [['section_id' => PHP_INT_MAX, 'selected' => true,],],], 'items.0.section_id', 'La section est invalide.',],
             'liste trop longue'    => [['items' => array_fill(0, 201, ['section_id' => 1, 'selected' => true,]),], 'items', 'L\'ordre ne peut pas dépasser 200 sections.',],
         ];
     }
