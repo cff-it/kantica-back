@@ -1,0 +1,32 @@
+meta {
+  name: mass
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/public/masses/{{shareToken}}
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("programme public, sans connexion", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data).to.have.keys(["date", "liturgical_name", "prayer_cycle", "liturgical_season", "parts"]);
+    res.body.data.parts.forEach((part) => expect(part).to.have.keys(["id", "name", "title"]));
+  });
+}
+
+docs {
+  Programme public d'une messe (KAN-11) : **sans connexion**, par le jeton de son lien (lancer d'abord `masses/publish`, qui
+  range `shareToken`). 60 appels par minute et par adresse (429 au-delà).
+
+  - `date`, `liturgical_name`, `prayer_cycle`, `liturgical_season`, puis `parts[]` (`id`, `name`, `title`) : les parties que
+    le PPTX projette, dans l'ordre (une partie sans cantique, ou sans section cochée, n'y est pas)
+  - Messe privée (partage arrêté), jeton inconnu ou mal formé : 404, sans dire si la messe existe
+}

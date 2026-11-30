@@ -8,7 +8,7 @@ class PublicLyricsDTO
 {
     /**
      * @param  list<array{type: string|null, number: int|null, text: string}>  $sections  `number` : numéro de la pastille
-     *                                                                                        d'un couplet (fiche du cantique)
+     *                                                                                    d'un couplet (fiche du cantique)
      */
     public function __construct(
         public readonly int $partId,
