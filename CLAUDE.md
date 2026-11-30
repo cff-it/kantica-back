@@ -186,7 +186,7 @@ public function toDTO(): CheckInDTO
 | Module | Actions principales |
 |---|---|
 | **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-23 : `?theme=`), `ListLiturgicalThemesAction`, `CreateLiturgicalThemeAction`, `UpdateLiturgicalThemeAction` (`/api/liturgical-themes`, KAN-23), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
-| **Liturgie messes** | `CreateMass`, `AssignSongToMassPart`, `GeneratePptx` |
+| **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `AssignSongToMassPart`, `GeneratePptx` |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée) |
 | **Paiements** | `CreateEventPayment`, `RecordUserPayment` |
@@ -294,7 +294,7 @@ public function toDTO(): CheckInDTO
   récentes. La liste, l'ajout et la modification ne renvoient pas `usage`.
 - `Song` et `SongSection` ciblent la colonne `uuid` (`uniqueIds()`) : `HasUuids` visait sinon la clé `id`, entière. Huit autres
   modèles ont le même défaut (`Libretto`, `Prayer`, `UserPayment`, `SongLibretto`, `LinkType`, `MassPart`, `SongLink`,
-  `SongTheme`), non corrigé ici.
+  `SongTheme`), non corrigé ici (`SongTheme` l'a été par KAN-23, `MassPart` par KAN-21).
 
 ### Ajout d'un cantique (KAN-13)
 
@@ -402,6 +402,62 @@ public function toDTO(): CheckInDTO
   `tests/Unit` sous PostgreSQL (418 réussis), `pint --test`. Appels réels sur le back de dev (migration jouée, puis écrans du
   front) : liste, ajout (« noël » refusé), modification d'une couleur, thèmes d'un cantique, filtre. **Non vérifié** : la
   préprod Railway.
+
+### Messes (KAN-21)
+
+- Liste et création des messes (US-16) : `ListMassesAction` (`GET /api/masses?period=upcoming|past&page=`), `CreateMassAction`
+  (`POST /api/masses`), `UpdateMassAction` (`PUT /api/masses/{mass}`) et `DeleteMassAction` (`DELETE /api/masses/{mass}`).
+  Requêtes `CreateMassRequest` et `UpdateMassRequest` (règles communes dans `MassRequest`), `ListMassesRequest` (trait
+  `ValidatesPage`) et `DeleteMassRequest` ; DTO `MassDTO` (création et modification) et `ListMassesDTO`.
+- Champs : `date` (`AAAA-MM-JJ`, entre 2000 et 2100), `liturgical_name` (255 au plus) et `prayer_cycle` (`LiturgicalCycle` :
+  `A`, `B`, `C`), tous obligatoires. `notes` et `is_public` ne se saisissent plus (aucun écran) : valeur par défaut de la base à
+  la création, inchangés à la modification. Plusieurs messes le même jour sont permises (veillée et messe du jour, décision du
+  cadrage). Le back ne calcule jamais le cycle : le front le propose d'après la date.
+- Parties : à la création, une partie vide par type de partie, dans l'ordre de `mass_part_types.position`. La migration
+  `2026_11_30_000001` ajoute cette colonne et crée les sept types de la maquette de composition (Entrée, Kyrie, Offertoire,
+  Sanctus, Agnus Dei, Communion, Envoi ; KAN-7 n'en relevait que six, Communion figure vide sur la maquette web) ; un type déjà
+  en base hors de cette liste passe après l'Envoi. Le nom d'un type est unique (index) : comme pour la référence (KAN-13), la
+  migration **s'arrête** et liste les noms en double s'il en existe (revue de la PR). `Mass::parts()` est triée par identifiant
+  (ordre de création) ; si KAN-7 rend la liste des parties personnalisable, il faudra une position propre à chaque partie.
+  `MassPart::uniqueIds()` ajouté : sans lui, la création des parties échouait (même défaut que `Song`).
+- Temps liturgique : `liturgical_season` de `MassResource` (`advent`, `christmas`, `lent`, `easter`, `ordinary`), **calculé
+  d'après la date** par `App\Support\LiturgicalCalendar` (décision du cadrage, 30 novembre 2026 : ni champ ni colonne). Avent du
+  premier dimanche de l'Avent (dimanche entre le 27 novembre et le 3 décembre) au 24 décembre ; Noël du 25 décembre au Baptême
+  du Seigneur (Épiphanie le dimanche entre le 2 et le 8 janvier, comme en France et à Madagascar ; Baptême le dimanche suivant,
+  ou le lundi quand l'Épiphanie tombe le 7 ou le 8) ; Carême du mercredi des Cendres au samedi saint ; temps pascal de Pâques
+  (calcul grégorien) à la Pentecôte ; Temps ordinaire sinon. « Fête » (Toussaint, Christ Roi sur les maquettes) n'existe pas :
+  ces messes prennent le temps de leur date.
+- Liste : « À venir » à partir du jour même dans le fuseau de la chorale (`ChoirTime::today()`), de la plus proche à la plus
+  lointaine ; « Passées » de la plus récente à la plus ancienne ; le même jour, ordre de création (inverse une fois passées).
+  20 par page ; `period` vaut `upcoming` par défaut, une autre valeur donne 422. Chaque ligne porte `parts_count` et
+  `ready_parts_count` (parties qui ont au moins un cantique : colonne « Chants » du web), comptés en sous-requêtes : le nombre
+  de requêtes ne dépend pas du nombre de messes. Comparaison directe sur `date` (un index resterait utilisable) : sous SQLite,
+  la date rangée avec une heure (« 2026-11-29 00:00:00 ») se compare au jour comme il faut.
+- Droits (`MassPolicy`, qui remplace une Policy qu'aucune route n'appelait et qui citait le rôle « responsable ») : lecture,
+  création et modification pour les trois rôles, compte validé ; chaque route contrôle le rôle avec la classe (403 avant tout
+  404). La modification est ouverte à tout membre, même pour la messe d'un autre : choix validé au cadrage, comme la
+  composition (KAN-7, « tout membre connecté et validé ») ; seule la suppression est restreinte. Suppression : **le créateur de la messe ou l'admin** (décision du cadrage), grâce à `masses.created_by` (migration
+  `2026_11_30_000002`, `nullOnDelete`), posé par `CreateMassAction`. Une messe sans créateur (créée avant, ou compte supprimé)
+  ne se supprime que par l'admin. La route de suppression ne contrôle que le rôle (`viewAny`) ; `DeleteMassRequest` lit la
+  messe (404) puis appelle `MassPolicy::delete` avec elle. `UpdateMassRequest` lit aussi la messe avant la validation (404
+  même avec des champs invalides).
+- Les autres routes `/api/masses` (`GET /{mass}`, `POST /{mass}/parts/{part}/songs`, `GET /{mass}/pptx`) n'avaient aucun
+  contrôle de rôle : elles reçoivent `view` ou `update` (trois rôles), sans autre changement (KAN-7 et le PPTX les
+  reprendront). `{mass}` et `{part}` sont limités à 18 chiffres, comme `{song}`.
+- Suppression : `DeleteMassAction` supprime la messe par le modèle ; parties, cantiques, ordres de sections et rôles partent
+  par les cascades de la base. Modification et suppression n'ont pas d'écran (aucune maquette).
+- Requêtes Bruno `masses/list`, `create`, `update` et `delete`.
+- **Vérifié** : `CreateMassTest` (25 tests : trois rôles, sept parties vides dans l'ordre, deux messes le même jour, cycle gardé
+  tel que saisi, notes et visibilité ignorées, 14 champs invalides, sans rôle, compte en attente, invité), `ListMassesTest`
+  (14 : tri des deux onglets, jour du fuseau de la chorale à la seconde, même jour, temps et parties prêtes, pagination,
+  requêtes constantes, période inconnue, droits), `UpdateMassTest` (8), `DeleteMassTest` (11 : créateur, autre membre,
+  secrétaire, admin, messe sans créateur, compte du créateur supprimé, créateur sans rôle, cascades, 404, 403 avant 404),
+  `MassPartTypesMigrationTest` (4, dont l'arrêt sur des noms en double), `LiturgicalCalendarTest` (31 dates, dont les bornes de chaque temps sur plusieurs années),
+  `ListPageTest` (six routes) ; suite complète sous SQLite (1026 réussis, 1 ignoré), messes, répertoire et tests unitaires sous
+  PostgreSQL (506 réussis), `pint --test`. Appels réels sur le back de dev (migrations jouées) : création depuis l'écran du
+  front (201, sept parties), liste des deux onglets, temps et cycle, parties prêtes, 422 d'une date hors bornes ; les messes de
+  démonstration ont ensuite été supprimées par le modèle (parties et cantiques partis avec elles). **Non vérifié** : `PUT` et
+  `DELETE` hors des tests (aucun écran), la préprod Railway.
 
 ### Présences (KAN-12)
 

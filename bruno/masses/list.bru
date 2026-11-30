@@ -1,0 +1,50 @@
+meta {
+  name: list
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/masses
+  body: none
+  auth: bearer
+}
+
+params:query {
+  ~period: past
+  ~page: 2
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+docs {
+  Liste des messes (KAN-21, US-16) : tout compte validé qui a un rôle (membre, secrétaire ou admin ; 403 sinon). Lancer
+  d'abord `auth/login`, qui range le jeton dans `token`.
+
+  - `period` : `upcoming` (« À venir », par défaut) ou `past` (« Passées ») ; une autre valeur donne 422. « À venir »
+    commence au jour même, à l'heure de la chorale (Indian/Antananarivo) : une messe du jour y reste jusqu'à minuit
+  - `page` : numéro de page, 1 par défaut ; 20 messes par page. « À venir » de la plus proche à la plus lointaine,
+    « Passées » de la plus récente à la plus ancienne
+  - `data[]` : `id`, `date` (`AAAA-MM-JJ`), `liturgical_name`, `prayer_cycle` (`A`, `B` ou `C`), `liturgical_season`
+    (`advent`, `christmas`, `lent`, `easter` ou `ordinary`, calculé d'après la date, jamais saisi), `notes`,
+    `is_public`, `parts_count` et `ready_parts_count` (parties qui ont un cantique : « 5 / 7 parties »), `created_at`
+}
+
+tests {
+  test("liste des messes paginée, avec le temps et l'avancement", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data).to.be.an("array");
+    expect(res.body.meta.per_page).to.equal(20);
+    res.body.data.forEach((mass) => {
+      expect(mass.liturgical_season).to.be.a("string");
+      expect(mass.parts_count).to.be.a("number");
+      expect(mass.ready_parts_count).to.be.a("number");
+    });
+  });
+}

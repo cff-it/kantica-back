@@ -10,12 +10,17 @@ class MassResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'id'              => $this->id,
-            'date'            => $this->date->toDateString(),
-            'liturgical_name' => $this->liturgical_name,
-            'prayer_cycle'    => $this->prayer_cycle,
-            'notes'           => $this->notes,
-            'is_public'       => $this->is_public,
+            'id'                => $this->id,
+            'date'              => $this->date->toDateString(),
+            'liturgical_name'   => $this->liturgical_name,
+            'prayer_cycle'      => $this->prayer_cycle?->value,
+            // Temps liturgique (KAN-21) : calculé d'après la date (LiturgicalCalendar), jamais saisi
+            'liturgical_season' => $this->liturgicalSeason()->value,
+            'notes'             => $this->notes,
+            'is_public'         => $this->is_public,
+            // Liste des messes (KAN-21, colonne « Chants » : « 5 / 7 parties ») : parties, et celles qui ont un cantique
+            'parts_count'       => $this->whenCounted('parts'),
+            'ready_parts_count' => $this->whenCounted('ready_parts'),
             'parts'           => MassPartResource::collection($this->whenLoaded('parts')),
             'role_assignments' => $this->whenLoaded(
                 'roleAssignments',

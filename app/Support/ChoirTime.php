@@ -17,6 +17,13 @@ final class ChoirTime
             ->setTimezone(config('app.timezone'));
     }
 
+    // Date du jour dans le fuseau de la chorale (« 2026-11-30 ») : une messe du jour reste « à venir » jusqu'à minuit, heure
+    // d'Antananarivo (KAN-21)
+    public static function today(): string
+    {
+        return Carbon::now(config('kantica.timezone'))->toDateString();
+    }
+
     // Date saisie dans un formulaire : sans décalage (« 2026-12-05 17:00 »), elle se lit dans le fuseau de la chorale ;
     // avec un décalage (« …T17:00:00+03:00 », « …Z »), il est respecté. Le résultat est dans le fuseau de l'application
     public static function parse(string $value): Carbon

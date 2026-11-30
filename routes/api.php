@@ -12,6 +12,7 @@ use App\Http\Controllers\SongController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserImportController;
 use App\Models\Event;
+use App\Models\Mass;
 use App\Models\Song;
 use App\Models\SongTheme;
 use App\Models\User;
@@ -112,12 +113,26 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
     });
 
     // ── Liturgie messes ─────────────────────────────────────────────────
-    Route::prefix('masses')->group(function () {
-        Route::get('/', [MassController::class, 'index']);
-        Route::post('/', [MassController::class, 'store']);
-        Route::get('/{mass}', [MassController::class, 'show']);
-        Route::post('/{mass}/parts/{part}/songs', [MassController::class, 'assignSong']);
-        Route::get('/{mass}/pptx', [MassController::class, 'generatePptx']);
+    // Messes (KAN-21, US-16) : lecture, création et modification pour les trois rôles (MassPolicy) ; suppression par le
+    // créateur de la messe ou l'admin, contrôlée avec la messe par DeleteMassRequest. Chaque route contrôle le rôle avec la
+    // classe : 403 avant tout 404. Avant KAN-21, aucune route des messes ne contrôlait le rôle. `{mass}` et `{part}` sont
+    // limités à 18 chiffres, comme `{song}` : un identifiant non numérique ou trop grand donne un 404
+    Route::prefix('masses')->where(['mass' => '[0-9]{1,18}', 'part' => '[0-9]{1,18}',])->group(function () {
+        // `?period=upcoming|past` (« À venir » par défaut) et `?page=`
+        Route::get('/', [MassController::class, 'index'])
+            ->can('viewAny', Mass::class);
+        Route::post('/', [MassController::class, 'store'])
+            ->can('create', Mass::class);
+        Route::get('/{mass}', [MassController::class, 'show'])
+            ->can('view', Mass::class);
+        Route::put('/{mass}', [MassController::class, 'update'])
+            ->can('update', Mass::class);
+        Route::delete('/{mass}', [MassController::class, 'destroy'])
+            ->can('viewAny', Mass::class);
+        Route::post('/{mass}/parts/{part}/songs', [MassController::class, 'assignSong'])
+            ->can('update', Mass::class);
+        Route::get('/{mass}/pptx', [MassController::class, 'generatePptx'])
+            ->can('view', Mass::class);
     });
 
     // ── Membres & rôles ─────────────────────────────────────────────────
