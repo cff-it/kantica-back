@@ -189,7 +189,7 @@ public function toDTO(): CheckInDTO
 | **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `PublishMassAction` et `UnpublishMassAction` (`POST` et `DELETE /api/masses/{mass}/publish`, KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{token}` et `/parts/{part}`, sans connexion, KAN-11), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée) |
-| **Classements** | `GetAttendanceRankingAction` (`GET /api/rankings/attendance`, KAN-3 : Top 7 de la présence depuis janvier 2023), `BuildRankingAction` (rangs et départage, commun aux classements) |
+| **Classements** | `GetAttendanceRankingAction` (`GET /api/rankings/attendance`, KAN-3 : Top 7 de la présence depuis janvier 2023), `GetAnimationRankingAction` (`GET /api/rankings/animation`, KAN-26 : Top 3 de l'animation), `BuildRankingAction` (rangs et départage, commun aux classements), `SetMassAnimatorsAction` (`PUT /api/masses/{mass}/animators`, KAN-26 : animateurs d'une messe) |
 | **Paiements** | `CreateEventPayment`, `RecordUserPayment` |
 
 ---
@@ -743,11 +743,53 @@ public function toDTO(): CheckInDTO
 - Points du ticket : la date de départ est le 1er janvier 2023 (sous-titre de la maquette) ; les présences antérieures à
   Kantica ne sont pas importées (aucun import prévu) : seules comptent celles saisies dans l'application.
 - Requête Bruno `rankings/attendance`.
+- **Top 3 de l'animation** (KAN-26, US-14) : voir « Animateurs d'une messe et Top 3 de l'animation (KAN-26) ».
 - **Vérifié** : `AttendanceRankingTest` (17 tests : ordre et limite de 7, champs, initiales accentuées et nom manquant,
   classement vide ou court, égalités sans casse ni accents, égalité sur la 7e place, bornes de la période à la seconde
   (1er janvier 2023 et fin du jour à Antananarivo), tous les types, nouvelle saisie prise en compte, membres de la liste de
   saisie seulement, nombre de requêtes constant, droits des trois rôles, sans rôle, en attente, invité), sous SQLite et
   sous PostgreSQL (base `kantica_test_lot4`), `pint --test`.
+
+### Animateurs d'une messe et Top 3 de l'animation (KAN-26)
+
+- **Modèle** (décision du cadrage, 1er décembre 2026) : une animation est une affectation du **rôle de messe
+  « Animation »** du MCD (`mass_roles`, « Animation, 1ère lecture, etc. ») à un membre pour une messe
+  (`mass_role_assignments` : membre, messe, rôle). Aucune nouvelle table. La migration `2026_12_01_000000` pose un **nom
+  de rôle unique** (`mass_roles.name` ; elle s'arrête et liste les noms en double s'il en existe, comme pour les types de
+  partie et les thèmes), crée le rôle « Animation » s'il n'existe pas (`MassRoleName::Animation`) et pose l'index unique
+  (`mass_id`, `mass_role_id`, `user_id`) ; des affectations en double ne sont pas fusionnées (chacune peut porter une
+  note) : la migration s'arrête et les liste (revue de la PR). Son `down()` garde le rôle (le supprimer emporterait les
+  affectations). Si la ligne disparaît, `MassRepository::animationRole()` la recrée à la saisie
+  (`firstOrCreate`, qui relit la ligne si deux saisies simultanées la recréent : le nom unique n'en laisse passer qu'une,
+  revue de la PR). Un test qui crée le rôle « Animation » doit le relire (`firstOrCreate`) : il existe déjà
+  (`DeleteMassTest` corrigé).
+- **Saisie** : `PUT /api/masses/{mass}/animators` (`SetMassAnimatorsAction`, `SetMassAnimatorsRequest`), `{ member_ids }`,
+  la liste **complète** (`[]` retire tout), synchronisée dans une transaction après le verrou de la messe
+  (`findByIdForUpdate`) ; idempotente, `insertOrIgnore` sous l'index unique. **Secrétaire et Admin**
+  (`MassPolicy::assignAnimators`, avec la classe : 403 avant tout 404 ; contrôlée aussi par la FormRequest). Seuls les
+  membres de la liste de saisie des présences (actifs et en attente, sans le compte administrateur originel) : un autre
+  identifiant donne un 422 sur `member_ids` (« Membre inconnu : 12. ») et rien n'est écrit. 20 au plus, distincts. Les
+  autres rôles de messe ne sont pas touchés. Réponse : la messe composée.
+- **Lecture** : la messe composée (`GET /api/masses/{mass}` et les réponses de la composition, `findWithComposition`)
+  renvoie `animators` : `[{id, first_name, last_name}]`, triés par nom puis prénom (`MemberSortKey`) ; la relation
+  `Mass::animationAssignments` (affectations du rôle « Animation ») est chargée avec les prénoms, sans requête par
+  animateur. La liste des messes ne renvoie pas `animators`. Une **duplication** (KAN-24) ne recopie pas les animateurs :
+  la copie est une autre messe, à une autre date.
+- **Top 3** : `GET /api/rankings/animation` (`GetAnimationRankingAction`, `RankingRepository::animationTotals`) : messes
+  animées par chaque membre, datées du 1er janvier 2023 au **jour en cours de la chorale** (`ChoirTime::today`, une messe
+  à venir ne compte pas encore). La colonne est comparée directement (`>=` le début, `<` le lendemain du jour : un index
+  sur `date` reste utilisable, et SQLite range la date avec une heure). Mêmes membres, même départage,
+  même format (`RankingResource`) et même porte que le Top 7 ; `meta.limit` vaut 3.
+- Requêtes Bruno `masses/animators` et `rankings/animation`.
+- **Vérifié** : `MassAnimatorsTest` (19 tests : saisie et réponse, remplacement, liste vide, idempotence, autres rôles et
+  autres messes intacts, compte en attente accepté et compte originel refusé, animateur sorti de la liste retiré sans erreur, membre inconnu, listes invalides, messe
+  inconnue, rôle recréé, index unique, verrou sous PostgreSQL, lecture par un membre, liste des messes, duplication,
+  droits), `AnimationMassRoleMigrationTest` (5 tests : rôle créé une fois, rôle existant gardé, arrêt sur des noms en
+  double et sur des affectations en double, nom unique), `AnimationRankingTest` (10 tests : ordre et limite de 3, format, seul le rôle « Animation » compte, classement
+  vide, égalité sur la 3e place, période au jour de la chorale, compte originel, saisie depuis la composition, nombre de
+  requêtes constant, droits), suite complète sous SQLite (1225 réussis, 5 ignorés) et sous PostgreSQL (1230 réussis),
+  `pint --test`. Base de dev migrée (index du nom posé à la main après la revue : la première version de la migration y
+  avait déjà été jouée).
 
 ## Conventions de nommage
 

@@ -11,6 +11,7 @@ use App\Actions\Mass\GenerateMassPptxAction;
 use App\Actions\Mass\ListMassesAction;
 use App\Actions\Mass\PublishMassAction;
 use App\Actions\Mass\RemoveSongFromMassPartAction;
+use App\Actions\Mass\SetMassAnimatorsAction;
 use App\Actions\Mass\SetMassPartSectionOrderAction;
 use App\Actions\Mass\ShowMassAction;
 use App\Actions\Mass\UnpublishMassAction;
@@ -20,6 +21,7 @@ use App\Http\Requests\Mass\CreateMassRequest;
 use App\Http\Requests\Mass\DeleteMassRequest;
 use App\Http\Requests\Mass\DuplicateMassRequest;
 use App\Http\Requests\Mass\ListMassesRequest;
+use App\Http\Requests\Mass\SetMassAnimatorsRequest;
 use App\Http\Requests\Mass\SetMassPartSectionOrderRequest;
 use App\Http\Requests\Mass\UpdateMassRequest;
 use App\Http\Resources\MassProgramResource;
@@ -87,6 +89,12 @@ class MassController extends Controller
 
     // Ordre de chant des sections du cantique d'une partie (KAN-17) ; la réponse est la messe composée
     public function setSectionOrder(SetMassPartSectionOrderRequest $request, int $mass, int $part, SetMassPartSectionOrderAction $action): MassResource
+    {
+        return MassResource::make($action($request->toDTO()));
+    }
+
+    // Animateurs (KAN-26) : la liste complète, choisie par la secrétaire ou l'admin ; la réponse est la messe composée
+    public function setAnimators(SetMassAnimatorsRequest $request, int $mass, SetMassAnimatorsAction $action): MassResource
     {
         return MassResource::make($action($request->toDTO()));
     }

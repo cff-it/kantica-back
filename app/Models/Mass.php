@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\LiturgicalCycle;
 use App\Enums\LiturgicalSeason;
+use App\Enums\MassRoleName;
 use App\Support\LiturgicalCalendar;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -51,6 +52,13 @@ class Mass extends Model
     public function roleAssignments(): HasMany
     {
         return $this->hasMany(MassRoleAssignment::class);
+    }
+
+    // Animateurs de la messe (KAN-26) : les affectations du rôle de messe « Animation »
+    public function animationAssignments(): HasMany
+    {
+        return $this->hasMany(MassRoleAssignment::class)
+            ->whereRelation('massRole', 'name', MassRoleName::Animation->value);
     }
 
     // Créateur de la messe (KAN-21) : avec l'admin, le seul à pouvoir la supprimer (MassPolicy::delete)
