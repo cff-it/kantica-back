@@ -864,9 +864,12 @@ sur une autre branche ou une CI en échec ne déploient rien.
   `develop` veut dire que la préprod n'est pas à jour**.
 - Une exécution à la fois, jamais interrompue : un push plus récent attend la fin du déploiement en cours, puis
   remplace ceux qui attendent derrière lui. Une CI annulée (remplacée par un push plus récent) ne déploie rien et
-  n'est pas un échec : le job de déploiement est ignoré, l'exécution du push suivant s'en charge.
-- `https://kantica-back-preprod.up.railway.app/version.txt` donne le commit en ligne. Le fichier est écrit par le job
-  dans `public/` : il n'est pas dans le dépôt.
+  n'est pas un échec : le job de déploiement est ignoré, l'exécution du push suivant s'en charge. Cas limite : GitHub
+  ne garde qu'une exécution en attente, donc trois push rapprochés dont le dernier a une CI rouge laissent la préprod
+  sur le premier, sans déployer le deuxième, pourtant vert ; l'exécution rouge du dernier le signale.
+- `https://kantica-back-preprod.up.railway.app/version.txt` donne le commit en ligne (première ligne) et l'exécution
+  du workflow qui l'a déployé (seconde ligne, différente à chaque relance : le contrôle compare les deux). Le fichier
+  est écrit par le job dans `public/` : il n'est pas dans le dépôt.
 - Secret de dépôt `RAILWAY_TOKEN` : jeton de projet Railway limité à l'environnement `preprod` (Project Settings >
   Tokens). Pour le remplacer : `gh secret set RAILWAY_TOKEN --repo cff-it/kantica-back`.
 - `--no-gitignore` : `.gitignore` liste `/storage/`, dont les fichiers `.gitignore` de chaque dossier sont suivis ; sans
@@ -880,11 +883,12 @@ sur une autre branche ou une CI en échec ne déploient rien.
   PR 23, ouverte entre les deux, n'a reçu aucune revue, et celle de la PR 24 a commencé une minute après la livraison.
   Un fichier de workflow à part n'a pas cet effet, et un workflow déclenché par `push` est lu dans le commit poussé :
   il fonctionne sur `develop` sans attendre `main`.
-**Vérifié** (1er décembre 2026, sur une branche d'essai sans PR) : installation de la CLI sur le runner, options de
-`railway up` utilisées par le job, arrêt du job sans le secret (« Invalid RAILWAY_TOKEN »), attente de la CI essayée
-sur des commits réels et sur des états simulés (verte, en échec, annulée, expirée, introuvable, jamais terminée),
-attente de la version essayée contre la préprod.
-**Non vérifié** à ce stade : un déploiement complet avec le secret.
+
+**Vérifié** (1er décembre 2026, sur une branche d'essai sans PR) : déploiement complet (CI attendue, envoi, préprod
+servant le commit poussé moins de 3 minutes après le push), arrêt du job sans le secret (« Invalid RAILWAY_TOKEN »),
+attente de la CI essayée sur des commits réels et sur des états simulés (verte, en échec, annulée, expirée,
+introuvable, jamais terminée). **Non vérifié** à ce stade : le déclenchement par une fusion dans `develop`, une
+relance, deux push rapprochés.
 
 ## Dépendances (Composer)
 

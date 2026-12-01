@@ -34,6 +34,8 @@ jobs:
   # ---------------------------------------------------------------
   ci:
     name: Wait for CI
+    # Not on a fork: it has neither the preprod nor its token
+    if: github.repository == 'cff-it/kantica-back'
     runs-on: ubuntu-latest
     timeout-minutes: 40
 
@@ -103,9 +105,14 @@ jobs:
         with:
           persist-credentials: false   # no GitHub token left in .git/config
 
-      # Served by nginx at /version.txt: tells which commit runs on the preprod
-      - name: Write the deployed commit
-        run: echo "$GITHUB_SHA" > public/version.txt
+      # Served by nginx at /version.txt: the commit that runs on the preprod,
+      # then the run that deployed it (re-running the same commit changes it)
+      - name: Write the deployed version
+        run: |
+          {
+            echo "$GITHUB_SHA"
+            echo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
+          } > public/version.txt
 
       - name: Install the Railway CLI
         run: npm install --global @railway/cli@5.77.1   # pinned: bump on purpose
@@ -124,15 +131,16 @@ jobs:
 
       # A deployment that fails at startup (a migration that stops, for
       # example) leaves the previous version online: the job must then fail.
-      - name: Wait for the preprod to serve this commit
+      - name: Wait for the preprod to serve this version
         run: |
+          expected="$(cat public/version.txt)"
           while [ "$SECONDS" -lt 600 ]; do
-            served="$(curl --silent --max-time 10 "$PREPROD_URL/version.txt" | head -c 64 || true)"
-            if [ "$served" = "$GITHUB_SHA" ]; then
-              echo "The preprod serves $GITHUB_SHA."
+            served="$(curl --silent --max-time 10 "$PREPROD_URL/version.txt" | head -c 300 || true)"
+            if [ "$served" = "$expected" ]; then
+              echo "The preprod serves $GITHUB_SHA, deployed by this run."
               exit 0
             fi
             sleep 10
           done
-          echo "::error::The preprod does not serve $GITHUB_SHA after 10 minutes. Check the deployment logs on Railway."
+          echo "::error::The preprod does not serve this run of $GITHUB_SHA after 10 minutes. Check the deployment logs on Railway."
           exit 1
