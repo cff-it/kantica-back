@@ -862,6 +862,9 @@ sur une autre branche ou une CI en échec ne déploient rien.
   attend que la préprod serve ce commit. Il échoue si la construction échoue, ou si l'ancienne version est encore en
   ligne après 10 minutes (une migration qui s'arrête au démarrage, par exemple) : **un workflow « Deploy » rouge sur
   `develop` veut dire que la préprod n'est pas à jour**.
+- Une exécution à la fois, jamais interrompue : un push plus récent attend la fin du déploiement en cours, puis
+  remplace ceux qui attendent derrière lui. Une CI annulée (remplacée par un push plus récent) ne déploie rien et
+  n'est pas un échec : le job de déploiement est ignoré, l'exécution du push suivant s'en charge.
 - `https://kantica-back-preprod.up.railway.app/version.txt` donne le commit en ligne. Le fichier est écrit par le job
   dans `public/` : il n'est pas dans le dépôt.
 - Secret de dépôt `RAILWAY_TOKEN` : jeton de projet Railway limité à l'environnement `preprod` (Project Settings >
@@ -879,7 +882,8 @@ sur une autre branche ou une CI en échec ne déploient rien.
   il fonctionne sur `develop` sans attendre `main`.
 **Vérifié** (1er décembre 2026, sur une branche d'essai sans PR) : installation de la CLI sur le runner, options de
 `railway up` utilisées par le job, arrêt du job sans le secret (« Invalid RAILWAY_TOKEN »), attente de la CI essayée
-sur trois commits réels (CI verte, CI en échec, aucune exécution), attente de la version essayée contre la préprod.
+sur des commits réels et sur des états simulés (verte, en échec, annulée, expirée, introuvable, jamais terminée),
+attente de la version essayée contre la préprod.
 **Non vérifié** à ce stade : un déploiement complet avec le secret.
 
 ## Dépendances (Composer)

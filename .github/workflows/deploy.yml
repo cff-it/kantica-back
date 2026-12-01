@@ -17,61 +17,91 @@ on:
   push:
     branches: [develop]
 
-# A newer push replaces the deployment in progress, as it does for the CI run
+# One run at a time, never interrupted: a newer push waits for the run in
+# progress, and replaces the ones still waiting behind it.
 concurrency:
   group: deploy-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
   actions: read   # read the CI run of the commit
 
 jobs:
+  # ---------------------------------------------------------------
+  # Job 1: ci.yml runs on the same push, nothing is deployed unless
+  # it succeeds
+  # ---------------------------------------------------------------
+  ci:
+    name: Wait for CI
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    outputs:
+      passed: ${{ steps.wait.outputs.passed }}
+
+    steps:
+      - name: Wait for the CI of this commit
+        id: wait
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=""
+          while [ "$SECONDS" -lt 1800 ]; do
+            if [ -z "$run_id" ]; then
+              run_id="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --event push \
+                --branch "$GITHUB_REF_NAME" --commit "$GITHUB_SHA" --limit 1 \
+                --json databaseId --jq '.[0].databaseId // empty' || true)"
+            fi
+            if [ -n "$run_id" ]; then
+              state="$(gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json status,conclusion \
+                --jq '"\(.status) \(.conclusion)"' || true)"
+              case "$state" in
+                "completed success")
+                  echo "CI passed (run $run_id)."
+                  echo "passed=true" >> "$GITHUB_OUTPUT"
+                  exit 0
+                  ;;
+                "completed cancelled")
+                  # Usually replaced by a newer push, whose own run deploys
+                  echo "::notice::CI was cancelled for $GITHUB_SHA: nothing is deployed."
+                  echo "passed=false" >> "$GITHUB_OUTPUT"
+                  exit 0
+                  ;;
+                completed*)
+                  echo "::error::CI ended with \"${state#completed }\" for $GITHUB_SHA: nothing is deployed."
+                  exit 1
+                  ;;
+              esac
+            elif [ "$SECONDS" -ge 600 ]; then
+              echo "::error::No CI run found for $GITHUB_SHA after 10 minutes: nothing is deployed."
+              exit 1
+            fi
+            sleep 15
+          done
+          echo "::error::CI run $run_id did not finish within 30 minutes: nothing is deployed."
+          exit 1
+
+  # ---------------------------------------------------------------
+  # Job 2: send the commit to Railway, then wait until the preprod
+  # serves it
+  # ---------------------------------------------------------------
   preprod:
     name: Railway preprod
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    needs: ci
+    if: needs.ci.outputs.passed == 'true'
 
     env:
       RAILWAY_SERVICE: kantica-back
       PREPROD_URL: https://kantica-back-preprod.up.railway.app
 
     steps:
-      # ci.yml runs on the same push: nothing is deployed unless it succeeds
-      - name: Wait for the CI of this commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          run_id=""
-          deadline=$((SECONDS + 300))
-          while [ -z "$run_id" ] && [ "$SECONDS" -lt "$deadline" ]; do
-            run_id="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --event push \
-              --commit "$GITHUB_SHA" --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)"
-            [ -n "$run_id" ] || sleep 10
-          done
-          if [ -z "$run_id" ]; then
-            echo "::error::No CI run found for $GITHUB_SHA: nothing is deployed."
-            exit 1
-          fi
-          echo "Waiting for CI run $run_id."
-          while true; do
-            state="$(gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json status,conclusion \
-              --jq '"\(.status) \(.conclusion)"' || true)"
-            case "$state" in
-              "completed success")
-                echo "CI passed."
-                break
-                ;;
-              completed*)
-                echo "::error::CI ended with \"${state#completed }\" for $GITHUB_SHA: nothing is deployed."
-                exit 1
-                ;;
-            esac
-            sleep 15
-          done
-
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false   # no GitHub token left in .git/config
 
       # Served by nginx at /version.txt: tells which commit runs on the preprod
       - name: Write the deployed commit
@@ -96,8 +126,7 @@ jobs:
       # example) leaves the previous version online: the job must then fail.
       - name: Wait for the preprod to serve this commit
         run: |
-          deadline=$((SECONDS + 600))
-          while [ "$SECONDS" -lt "$deadline" ]; do
+          while [ "$SECONDS" -lt 600 ]; do
             served="$(curl --silent --max-time 10 "$PREPROD_URL/version.txt" | head -c 64 || true)"
             if [ "$served" = "$GITHUB_SHA" ]; then
               echo "The preprod serves $GITHUB_SHA."
