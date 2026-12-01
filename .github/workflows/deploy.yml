@@ -65,10 +65,17 @@ jobs:
                   exit 0
                   ;;
                 "completed cancelled")
-                  # Usually replaced by a newer push, whose own run deploys
-                  echo "::notice::CI was cancelled for $GITHUB_SHA: nothing is deployed."
-                  echo "passed=false" >> "$GITHUB_OUTPUT"
-                  exit 0
+                  # Replaced by a newer push, whose own run deploys: nothing to
+                  # do. Cancelled by hand while still the head: not deployed.
+                  head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" \
+                    --jq '.object.sha' || true)"
+                  if [ -n "$head" ] && [ "$head" != "$GITHUB_SHA" ]; then
+                    echo "::notice::CI was cancelled for $GITHUB_SHA, replaced by $head: nothing is deployed here."
+                    echo "passed=false" >> "$GITHUB_OUTPUT"
+                    exit 0
+                  fi
+                  echo "::error::CI was cancelled for $GITHUB_SHA, still the head of $GITHUB_REF_NAME: nothing is deployed."
+                  exit 1
                   ;;
                 completed*)
                   echo "::error::CI ended with \"${state#completed }\" for $GITHUB_SHA: nothing is deployed."

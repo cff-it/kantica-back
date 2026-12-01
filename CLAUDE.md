@@ -863,10 +863,11 @@ sur une autre branche ou une CI en échec ne déploient rien.
   ligne après 10 minutes (une migration qui s'arrête au démarrage, par exemple) : **un workflow « Deploy » rouge sur
   `develop` veut dire que la préprod n'est pas à jour**.
 - Une exécution à la fois, jamais interrompue : un push plus récent attend la fin du déploiement en cours, puis
-  remplace ceux qui attendent derrière lui. Une CI annulée (remplacée par un push plus récent) ne déploie rien et
-  n'est pas un échec : le job de déploiement est ignoré, l'exécution du push suivant s'en charge. Cas limite : GitHub
-  ne garde qu'une exécution en attente, donc trois push rapprochés dont le dernier a une CI rouge laissent la préprod
-  sur le premier, sans déployer le deuxième, pourtant vert ; l'exécution rouge du dernier le signale.
+  remplace ceux qui attendent derrière lui. Une CI annulée ne déploie rien : remplacée par un push plus récent, ce
+  n'est pas un échec (le job de déploiement est ignoré, l'exécution du push suivant s'en charge) ; annulée alors que
+  le commit est toujours le dernier de la branche, le workflow passe au rouge. Cas limite : GitHub ne garde qu'une
+  exécution en attente, donc trois push rapprochés dont le dernier a une CI rouge laissent la préprod sur le premier,
+  sans déployer le deuxième, pourtant vert ; l'exécution rouge du dernier le signale.
 - `https://kantica-back-preprod.up.railway.app/version.txt` donne le commit en ligne (première ligne) et l'exécution
   du workflow qui l'a déployé (seconde ligne, différente à chaque relance : le contrôle compare les deux). Le fichier
   est écrit par le job dans `public/` : il n'est pas dans le dépôt.
