@@ -1,0 +1,2 @@
+Essai du déploiement automatique de la préprod (kantica-back, 1er décembre 2026).
+Fichier temporaire, retiré par la PR suivante.
