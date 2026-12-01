@@ -1,0 +1,109 @@
+# .github/workflows/deploy.yml
+# kantica-back CD: deploys the Railway preprod after every push to develop,
+# once the CI workflow of the same commit has passed.
+#
+# Railway cannot follow this repository by itself: its GitHub App is not
+# installed on the cff-it organization, so it never hears about a push.
+#
+# Kept apart from ci.yml on purpose: the Claude review job is skipped as soon
+# as ci.yml differs from the one on the default branch (main).
+#
+# Requires the repository secret RAILWAY_TOKEN (Railway project token,
+# scoped to the preprod environment).
+
+name: Deploy
+
+on:
+  push:
+    branches: [develop]
+
+# A newer push replaces the deployment in progress, as it does for the CI run
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read   # read the CI run of the commit
+
+jobs:
+  preprod:
+    name: Railway preprod
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    env:
+      RAILWAY_SERVICE: kantica-back
+      PREPROD_URL: https://kantica-back-preprod.up.railway.app
+
+    steps:
+      # ci.yml runs on the same push: nothing is deployed unless it succeeds
+      - name: Wait for the CI of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=""
+          deadline=$((SECONDS + 300))
+          while [ -z "$run_id" ] && [ "$SECONDS" -lt "$deadline" ]; do
+            run_id="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --event push \
+              --commit "$GITHUB_SHA" --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)"
+            [ -n "$run_id" ] || sleep 10
+          done
+          if [ -z "$run_id" ]; then
+            echo "::error::No CI run found for $GITHUB_SHA: nothing is deployed."
+            exit 1
+          fi
+          echo "Waiting for CI run $run_id."
+          while true; do
+            state="$(gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json status,conclusion \
+              --jq '"\(.status) \(.conclusion)"' || true)"
+            case "$state" in
+              "completed success")
+                echo "CI passed."
+                break
+                ;;
+              completed*)
+                echo "::error::CI ended with \"${state#completed }\" for $GITHUB_SHA: nothing is deployed."
+                exit 1
+                ;;
+            esac
+            sleep 15
+          done
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Served by nginx at /version.txt: tells which commit runs on the preprod
+      - name: Write the deployed commit
+        run: echo "$GITHUB_SHA" > public/version.txt
+
+      - name: Install the Railway CLI
+        run: npm install --global @railway/cli@5.77.1   # pinned: bump on purpose
+
+      # --no-gitignore: .gitignore lists /storage/, whose placeholder files
+      # are tracked. A fresh checkout holds nothing else that is ignored, so
+      # the upload is the commit itself, plus public/version.txt.
+      - name: Deploy to Railway
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          subject="$(printf '%s' "$COMMIT_MESSAGE" | head -n 1)"
+          railway up --ci --no-gitignore --service "$RAILWAY_SERVICE" \
+            --message "${GITHUB_SHA::7} $subject"
+
+      # A deployment that fails at startup (a migration that stops, for
+      # example) leaves the previous version online: the job must then fail.
+      - name: Wait for the preprod to serve this commit
+        run: |
+          deadline=$((SECONDS + 600))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            served="$(curl --silent --max-time 10 "$PREPROD_URL/version.txt" | head -c 64 || true)"
+            if [ "$served" = "$GITHUB_SHA" ]; then
+              echo "The preprod serves $GITHUB_SHA."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::The preprod does not serve $GITHUB_SHA after 10 minutes. Check the deployment logs on Railway."
+          exit 1
