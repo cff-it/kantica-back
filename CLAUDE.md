@@ -832,7 +832,8 @@ public function toDTO(): CheckInDTO
 ## Déploiement (préprod Railway)
 
 Le service `kantica-back` du projet Railway `kantica` (environnement `preprod`) se construit avec
-`Dockerfile.railway`, pas avec le `Dockerfile` racine (réservé au docker-compose local), et suit `develop`.
+`Dockerfile.railway`, pas avec le `Dockerfile` racine (réservé au docker-compose local), et reçoit chaque commit de
+`develop` par la CI (voir « Déploiement automatique »).
 
 - Un seul conteneur : nginx, PHP-FPM et le worker `queue:work`, lancés par supervisord (`docker/railway/`). Le
   worker reste dans le conteneur du web parce qu'ils partagent les fichiers d'import (disque `local`).
@@ -845,6 +846,32 @@ Le service `kantica-back` du projet Railway `kantica` (environnement `preprod`) 
 
 Vérifié en local (image construite, migrations, compte admin, connexion, worker démarré). L'envoi réel de mails
 et l'import de membres sur Railway ne sont pas vérifiés.
+
+### Déploiement automatique
+
+Chaque push sur `develop`, donc chaque PR fusionnée, déploie la préprod : job `deploy` de `.github/workflows/ci.yml`,
+après `lint` et `tests`. Une PR ouverte ou un push sur une autre branche ne déploie rien.
+
+- **Pourquoi la CI et non Railway** : l'application GitHub de Railway n'est pas installée sur l'organisation `cff-it`
+  (constaté le 1er décembre 2026 : « Could not load branches » dans les réglages du service, aucune branche reliée à
+  `preprod`). Railway n'est donc prévenu d'aucun push : chaque déploiement était lancé à la main, et `develop` avançait
+  sans la préprod (11 PR de retard ce jour-là). L'installer demande l'accord d'un propriétaire de l'organisation ; il
+  faudrait alors retirer ce job, sinon chaque commit serait déployé deux fois.
+- Le job envoie le commit avec la CLI Railway (`railway up`, version figée dans le workflow), puis attend que la
+  préprod serve ce commit. Il échoue si la construction échoue, ou si l'ancienne version est encore en ligne après
+  10 minutes (une migration qui s'arrête au démarrage, par exemple) : **un job `deploy` rouge sur `develop` veut dire
+  que la préprod n'est pas à jour**.
+- `https://kantica-back-preprod.up.railway.app/version.txt` donne le commit en ligne. Le fichier est écrit par le job
+  dans `public/` : il n'est pas dans le dépôt.
+- Secret de dépôt `RAILWAY_TOKEN` : jeton de projet Railway limité à l'environnement `preprod` (Project Settings >
+  Tokens). Pour le remplacer : `gh secret set RAILWAY_TOKEN --repo cff-it/kantica-back`.
+- `--no-gitignore` : `.gitignore` liste `/storage/`, dont les fichiers `.gitignore` de chaque dossier sont suivis ; sans
+  l'option, ils ne partiraient pas. Un checkout de CI ne contient rien d'autre d'ignoré.
+- Redéployer sans nouveau commit : relancer le job `deploy` de la dernière exécution de la CI sur `develop`.
+
+**Vérifié** (1er décembre 2026, sur une branche d'essai sans PR) : installation de la CLI sur le runner, options de
+`railway up` utilisées par le job, arrêt du job sans le secret (« Invalid RAILWAY_TOKEN »), boucle d'attente essayée
+contre la préprod. **Non vérifié** à ce stade : un déploiement complet avec le secret.
 
 ## Dépendances (Composer)
 
