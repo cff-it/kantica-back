@@ -885,11 +885,20 @@ sur une autre branche ou une CI en échec ne déploient rien.
   Un fichier de workflow à part n'a pas cet effet, et un workflow déclenché par `push` est lu dans le commit poussé :
   il fonctionne sur `develop` sans attendre `main`.
 
-**Vérifié** (1er décembre 2026, sur une branche d'essai sans PR) : déploiement complet (CI attendue, envoi, préprod
-servant le commit poussé moins de 3 minutes après le push), arrêt du job sans le secret (« Invalid RAILWAY_TOKEN »),
-attente de la CI essayée sur des commits réels et sur des états simulés (verte, en échec, annulée, expirée,
-introuvable, jamais terminée). **Non vérifié** à ce stade : le déclenchement par une fusion dans `develop`, une
-relance, deux push rapprochés.
+**Vérifié** (1er décembre 2026) :
+
+- sur une branche d'essai sans PR : déploiement complet (CI attendue, envoi, préprod servant le commit poussé moins de
+  3 minutes après le push) ; relance d'une exécution (elle redéploie, la seconde ligne de `/version.txt` passe de
+  `/attempts/1` à `/attempts/2`) ; trois push rapprochés (celui remplacé pendant sa CI n'est pas déployé, sans échec ;
+  le déploiement en cours va au bout, le suivant attend puis déploie) ; CI annulée à la main sur le dernier commit
+  (workflow rouge, préprod inchangée) ; secret absent (« Invalid RAILWAY_TOKEN ») ;
+- par de vraies fusions dans `develop` : celle de ce workflow (PR 37), puis une PR d'essai ajoutant un fichier dans
+  `public/` (PR 38) : workflow vert, `/version.txt` égal au commit de fusion et fichier servi par la préprod moins de
+  3 minutes après la fusion ; une PR ouverte ne lance que la CI. La PR qui porte cette note retire le fichier d'essai.
+
+**Non vérifié** : un déploiement qui échoue au démarrage (migration qui s'arrête) et une CI rouge sur `develop` ;
+l'attente de la CI n'a été essayée sur ces états que hors de GitHub (CI en échec réelle d'une branche d'essai, états
+simulés).
 
 ## Dépendances (Composer)
 
