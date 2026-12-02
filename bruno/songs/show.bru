@@ -24,18 +24,27 @@ tests {
     expect(res.body.data.id).to.equal(bru.getVar("songId"));
     expect(res.body.data.sections).to.be.an("array");
     res.body.data.sections.forEach((section) => {
-      expect(section.type).to.be.oneOf(["couplet", "refrain", "pont"]);
+      expect(section.type).to.be.oneOf(["couplet", "refrain", "autre"]);
+      expect(section.display_label).to.be.a("string");
       expect(section.text).to.be.a("string");
       expect(section.number === null || Number.isInteger(section.number)).to.equal(true);
     });
   });
 
-  test("numéro de la pastille des couplets", function () {
-    // Le numéro saisi, sinon la suite du couplet précédent (1 pour le premier) ; rien pour un refrain ou un pont
+  test("numéro affiché des strophes", function () {
+    // Le numéro saisi, sinon la suite du couplet précédent (1 pour le premier) ; KAN-97 : un refrain est numéroté quand le
+    // chant en a plusieurs, une strophe « autre » n'a que son numéro saisi
+    const choruses = res.body.data.sections.filter((section) => section.type === "refrain").length;
     let previous = 0;
     res.body.data.sections.forEach((section) => {
-      if (section.type !== "couplet") {
-        expect(section.display_number).to.equal(null);
+      if (section.type === "autre") {
+        expect(section.display_number).to.equal(section.number);
+        return;
+      }
+      if (section.type === "refrain") {
+        if (choruses === 1 && section.number === null) {
+          expect(section.display_number).to.equal(null);
+        }
         return;
       }
       const expected = section.number ?? previous + 1;
@@ -48,9 +57,15 @@ tests {
     expect(res.body.data.can.update).to.be.a("boolean");
   });
 
-  test("thèmes liturgiques du cantique", function () {
-    expect(res.body.data.themes).to.be.an("array");
-    res.body.data.themes.forEach((theme) => expect(theme.color).to.match(/^#[0-9a-f]{6}$/));
+  test("catégories et livrets du chant", function () {
+    // Catégories (KAN-95) ; page du chant dans chaque livret (KAN-96)
+    expect(res.body.data.categories).to.be.an("array");
+    res.body.data.categories.forEach((category) => expect(category.color).to.match(/^#[0-9a-f]{6}$/));
+    expect(res.body.data.libretti).to.be.an("array");
+    res.body.data.libretti.forEach((libretto) => {
+      expect(libretto.color).to.match(/^#[0-9a-f]{6}$/);
+      expect(libretto.page).to.be.within(1, 9999);
+    });
   });
 
   test("historique d'usage du cantique", function () {
@@ -74,12 +89,16 @@ docs {
   Consulte un cantique avec ses sections dans l'ordre de saisie (fiche du cantique, KAN-25). `number` est le numéro saisi par
   l'admin (Couplet 1, 2, 3), ou `null` s'il n'y en a pas : il n'est jamais enregistré à sa place, c'est lui que relit le
   formulaire de modification. `display_number` est le numéro de la pastille de la fiche : le numéro saisi, sinon la suite du
-  couplet précédent (1 pour le premier) ; `null` pour un refrain ou un pont, même numéroté. Les sections sont affichées telles
+  couplet précédent (1 pour le premier). KAN-97 : un refrain suit le refrain précédent quand le chant en a plusieurs, une
+  strophe « autre » n'a que son numéro saisi ; `display_label` est le libellé affiché (« Couplet 2 », « Refrain 2 », « Pont »)
+  et `label` le libellé saisi d'une strophe « autre ». Les sections sont affichées telles
   que saisies : un refrain saisi une fois n'est pas répété après chaque couplet. La liste `GET /songs` ne renvoie ni les
   sections ni l'historique d'usage.
 
   `can.update` dit si le compte connecté peut modifier le cantique (admin seulement) : la fiche affiche ou masque son crayon.
-  `themes` : les thèmes liturgiques (KAN-23, `[{id, name, color}]`, éventuellement vide) ; la fiche les affiche en badges.
+  `categories` : les catégories (KAN-95, `[{id, name, color, family, code}]`, éventuellement vide) ; la fiche les affiche en
+  badges. `libretti` : la page du chant dans chaque livret (KAN-96, `[{id, name, color, page}]`, dans l'ordre de l'écran
+  « Livrets ») ; la fiche les affiche avec la cote.
 
   `usage` aide à choisir les cantiques d'une messe (éviter les répétitions, équilibrer le répertoire) :
   - `times_sung` : nombre de fois où le cantique a été chanté (un cantique chanté deux fois dans la même messe compte deux fois) ;

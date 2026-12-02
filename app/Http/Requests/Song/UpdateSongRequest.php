@@ -45,6 +45,8 @@ class UpdateSongRequest extends SongRequest
             // Clé absente : thèmes inchangés, comme les sections (un client qui ne les connaît pas ne les efface pas) ;
             // `null` ou `[]` : plus aucun thème
             categoryIds: $this->has('category_ids') ? $this->categoryIds() : null,
+            // Même règle pour les livrets (KAN-96) : clé absente, pages inchangées
+            librettoPages: $this->has('libretti') ? $this->librettoPages() : null,
         );
     }
 }

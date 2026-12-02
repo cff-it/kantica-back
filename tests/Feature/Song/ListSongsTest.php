@@ -67,7 +67,7 @@ class ListSongsTest extends TestCase
 
     // SongListItemResource : ce que la liste affiche, sans les notes, les dates ni les sections (SongResource). Les thèmes
     // liturgiques (KAN-23) sont une liste, vide pour un cantique sans thème : voir SongThemeTest
-    public function test_a_row_carries_only_the_id_the_title_the_author_the_reference_and_the_categories(): void
+    public function test_a_row_carries_only_the_id_the_title_the_author_the_reference_the_categories_and_the_libretti(): void
     {
         $song = Song::create([
             'title'     => 'Adeste fideles',
@@ -85,6 +85,7 @@ class ListSongsTest extends TestCase
                 'author'    => 'John Francis Wade',
                 'reference' => '012',
                 'categories' => [],
+                'libretti'   => [],
             ]);
     }
 

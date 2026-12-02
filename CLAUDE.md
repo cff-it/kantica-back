@@ -185,7 +185,7 @@ public function toDTO(): CheckInDTO
 
 | Module | Actions principales |
 |---|---|
-| **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=`), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
+| **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=` ; KAN-96 : `?libretto=`, tri par page, un nombre seul trouve la page), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ListLibrettiAction`, `CreateLibrettoAction`, `UpdateLibrettoAction`, `DeleteLibrettoAction` (`/api/libretti`, KAN-96 : livrets et page d'un chant dans chacun), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
 | **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `PublishMassAction` et `UnpublishMassAction` (`POST` et `DELETE /api/masses/{mass}/publish`, KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{token}` et `/parts/{part}`, sans connexion, KAN-11), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté) |
@@ -457,6 +457,51 @@ public function toDTO(): CheckInDTO
   avec chants conservés, fusion de « Noël » et « Noel », thème « communion » repris par l'ordinaire, retour arrière sans
   perte puis migration rejouée, arrêt sur un nom partagé par deux familles, et les deux tests de la migration des couleurs de
   KAN-23, rejoués après le `down()` de celle-ci), suite complète sous SQLite (1257 réussis, 6 ignorés), `tests/Feature/Song` sous PostgreSQL.
+
+### Livrets (KAN-96, lot 5)
+
+- **Livrets** (`libretti`, `Libretto`) : un nom **unique** (50 caractères, sans tenir compte de la casse ni des accents :
+  `LibrettoRepository::isNameTaken`, index unique `libretti_name_unique` en filet, course convertie en 422) et **une couleur**,
+  celle de la couverture (`#rrggbb`, rangée en minuscules ; décision du cadrage : une seule, au lieu des deux colonnes du MCD).
+  Ordre partout : celui de la création (`orderBy('id')`) ; sans livret choisi, le répertoire montre la page du premier.
+- **Pages** (`song_libretti`, `SongLibretto`) : une ligne par chant et par livret (index unique `(song_id, libretto_id)`), page
+  de **1 à 9999** ; plusieurs chants peuvent partager une page (décision du cadrage). `position` ne sert plus.
+- **Migration** `2026_12_02_000002` : `color` reprend la première couleur du MCD quand elle est au format `#rrggbb` (Bleu CFF
+  sinon), `color_one` et `color_two` sont retirées, le nom devient unique ; `song_libretti` est recréée avec `page`. Elle
+  s'arrête avant tout changement, en les listant, s'il existe des chants rangés dans un livret (sans page à reprendre) ou des
+  livrets de même nom ; aucune route n'écrivait ces tables avant ce ticket. Son `down()` s'arrête s'il existe des pages.
+- **Modèles** : `Libretto` et `SongLibretto` déclarent leur table (`libretti`, `song_libretti` : Eloquent déduirait
+  `librettos`) et `uniqueIds()` (`HasUuids` visait la clé `id`, défaut relevé par KAN-38). `Song::libretti()` porte la page
+  (`withPivot('page')`), dans l'ordre des livrets.
+- **Routes** (`LibrettoController`, `LibrettoPolicy` ; chaque route contrôle le rôle avec la classe : 403 avant tout 404 ;
+  `{libretto}` limité à 18 chiffres) : `GET /api/libretti` (trois rôles, avec `songs_count`), `POST`, `PUT /{libretto}` et
+  `DELETE /{libretto}` (admin, `{name, color}`). `UpdateLibrettoRequest` et `DeleteLibrettoRequest` lisent le livret avant la
+  validation (404 même avec des champs invalides). Modification et suppression verrouillent le livret (`findByIdForUpdate`).
+  **Supprimer un livret** retire les pages de ses chants (clé étrangère en cascade), les chants restent (décision du cadrage).
+- **Chant** : `libretti: [{libretto_id, page}]` sur `POST` et `PUT /api/songs` (`SongRequest` : livret existant, une fois par
+  chant, 20 au plus, identifiant de 18 chiffres au plus ; page entière de 1 à 9999 ; messages en français). Absent d'un `PUT` :
+  pages inchangées ; `null` ou `[]` : aucune. `SongRepository::setLibretti` remplace les pages par le modèle `SongLibretto`
+  (qui pose l'UUID), après avoir verrouillé en lecture (`FOR SHARE`) les livrets posés : un livret supprimé entre la
+  validation et ce verrou donne un 422 sur `libretti` (« Un livret choisi vient d'être supprimé : rechargez le chant. ») et rien
+  n'est enregistré. Réponses (liste, fiche, ajout, modification) : `libretti: [{id, name, color, page}]` (`LibrettoResource`,
+  `page` lue sur le pivot).
+- **Répertoire** (`ListSongsAction`) : `?libretto={id}` (422 s'il est inconnu) ne garde que les chants de ce livret, **triés par
+  page**, puis par titre sur une même page ; il se cumule avec `?category=` et la recherche. **Un nombre seul** dans la recherche
+  (« 41 ») trouve aussi les chants de cette page, exactement (41 et non 141 ni 4, décision du cadrage) : dans le livret choisi,
+  sinon dans n'importe quel livret ; les titres qui contiennent ce nombre restent trouvés. Les livrets de tous les chants sont
+  lus en une requête (`allForList`).
+- Requêtes Bruno `songs/libretti`, `libretti-create`, `libretti-update`, `libretti-delete` ; `create`, `update`, `show` et
+  `list` documentent `libretti`. Au passage, `update` et `show` n'utilisent plus le type `pont` (retiré par KAN-97) ni les
+  `themes` (retirés par KAN-95).
+- **Vérifié** : `LibrettiTest` (ordre et `songs_count`, trois rôles, sans rôle, en attente, invité, ajout, modification avec
+  pages gardées, suppression qui garde les chants, nom unique sans casse ni accents, huit champs invalides, droits avec 403 avant
+  404, 404 avant validation, course convertie en 422, autre violation relancée, livret supprimé avant l'enregistrement, verrous
+  sous PostgreSQL), `SongLibrettiTest` (ajout, remplacement, pages gardées sans la clé et retirées par `[]` ou `null`, page
+  partagée, douze saisies invalides, lignes de la liste, livret choisi trié par page, cumul avec la catégorie et la recherche,
+  filtre invalide, nombre seul exact, nombre dans le livret choisi, fiche, chant supprimé, requêtes constantes),
+  `LibrettiMigrationTest` (couleur reprise ou par défaut, arrêts sur des chants sans page et des noms en double, unicité en
+  base, retour arrière et son arrêt) ; suite complète sous SQLite (1355 réussis, 7 ignorés), `tests/Feature/Song`,
+  `tests/Feature/Mass` et les livrets sous PostgreSQL (560 réussis), `pint --test` ; migration jouée sur la base de dev.
 
 ### Thèmes liturgiques (KAN-23) — remplacés par les catégories (KAN-95)
 

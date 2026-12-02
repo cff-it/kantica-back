@@ -7,6 +7,7 @@ class UpdateSongDTO
     /**
      * @param  list<SongSectionDTO>|null  $sections  liste complète et ordonnée des sections ; null : sections inchangées
      * @param  list<int>|null  $categoryIds  catégories (KAN-95) ; liste vide : le chant n'en a plus ; null : inchangées
+     * @param  array<int, int>|null  $librettoPages  page par identifiant de livret (KAN-96) ; vide : aucun ; null : inchangées
      */
     public function __construct(
         public readonly int $id,
@@ -16,5 +17,6 @@ class UpdateSongDTO
         public readonly ?string $notes,
         public readonly ?array $sections,
         public readonly ?array $categoryIds = null,
+        public readonly ?array $librettoPages = null,
     ) {}
 }

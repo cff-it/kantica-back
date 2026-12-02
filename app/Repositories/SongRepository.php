@@ -2,8 +2,10 @@
 
 namespace App\Repositories;
 
+use App\Models\Libretto;
 use App\Models\Song;
 use App\Models\SongCategory;
+use App\Models\SongLibretto;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Validation\ValidationException;
@@ -30,7 +32,10 @@ class SongRepository
                 'song_categories.color',
                 'song_categories.family',
                 'song_categories.code',
-            ]),])
+            ]),
+                // Pages dans les livrets (KAN-96) : la colonne « Livret » et le choix d'un livret, triés par page
+                'libretti' => fn ($libretti) => $libretti->select(['libretti.id', 'libretti.name', 'libretti.color',]),
+            ])
             ->get();
     }
 
@@ -58,7 +63,7 @@ class SongRepository
     // Fiche du chant (KAN-25) : strophes et catégories (KAN-95)
     public function findWithSections(int $id): Song
     {
-        return Song::with(['sections', 'categories',])->findOrFail($id);
+        return Song::with(['sections', 'categories', 'libretti',])->findOrFail($id);
     }
 
     /**
@@ -85,6 +90,45 @@ class SongRepository
         }
 
         $song->categories()->sync($existing);
+    }
+
+    /**
+     * Pages du chant dans les livrets (KAN-96) : la liste remplace les précédentes. À appeler dans une transaction : comme
+     * les catégories, les livrets sont verrouillés en lecture avant d'être posés, pour qu'une suppression simultanée
+     * (DeleteLibrettoAction, qui verrouille le livret) passe avant ou après. Un livret supprimé entre la validation et ce
+     * verrou donne un 422 sur `libretti`, et la transaction annule tout l'enregistrement. Les lignes passent par le modèle
+     * `SongLibretto`, qui pose leur UUID.
+     *
+     * @param  array<int, int>  $pages  page par identifiant de livret
+     */
+    public function setLibretti(Song $song, array $pages): void
+    {
+        $librettoIds = array_keys($pages);
+        $existing = $librettoIds === []
+            ? []
+            : Libretto::query()->whereKey($librettoIds)->sharedLock()->pluck('id')->all();
+
+        if (count($existing) !== count($librettoIds)) {
+            throw ValidationException::withMessages([
+                'libretti' => ['Un livret choisi vient d\'être supprimé : rechargez le chant.',],
+            ]);
+        }
+
+        // Les pages actuelles du chant sont lues en une requête : seules les pages changées sont écrites (une page
+        // renvoyée telle quelle ne coûte aucune requête), les nouvelles sont créées (revue de la PR)
+        $current = SongLibretto::query()->where('song_id', $song->id)->get()->keyBy('libretto_id');
+
+        SongLibretto::query()->where('song_id', $song->id)->whereNotIn('libretto_id', $librettoIds)->delete();
+
+        foreach ($pages as $librettoId => $page) {
+            $row = $current->get($librettoId);
+
+            if ($row === null) {
+                SongLibretto::create(['song_id' => $song->id, 'libretto_id' => $librettoId, 'page' => $page,]);
+            } else {
+                $row->update(['page' => $page,]);
+            }
+        }
     }
 
     public function create(array $data): Song

@@ -1,0 +1,45 @@
+meta {
+  name: libretti
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/libretti
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.data.length > 0) {
+    bru.setVar("librettoId", res.body.data[0].id);
+  }
+}
+
+tests {
+  test("livrets dans l'ordre de leur création, avec leurs chants", function () {
+    expect(res.status).to.equal(200);
+    const ids = res.body.data.map((libretto) => libretto.id);
+    expect(ids).to.deep.equal([...ids].sort((a, b) => a - b));
+    res.body.data.forEach((libretto) => {
+      expect(libretto.color).to.match(/^#[0-9a-f]{6}$/);
+      expect(libretto.songs_count).to.be.a("number");
+    });
+  });
+}
+
+docs {
+  Livrets de la chorale (KAN-96) : tout compte validé qui a un rôle (403 sinon). Lancer d'abord `auth/login`. Range le premier
+  livret dans `librettoId` (filtre `libretto` de `list`).
+
+  - `data[]` : `id`, `name`, `color` (`#rrggbb`, la couleur de la couverture) et `songs_count` (chants qui ont une page dans ce
+    livret), dans l'ordre de création : sans livret choisi, le répertoire montre la page du premier
+}

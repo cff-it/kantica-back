@@ -23,6 +23,10 @@ use Illuminate\Validation\Rule;
  * plusieurs familles, choisies parmi les catégories existantes. `null` ou `[]` : aucune catégorie. Absent : aucune à l'ajout,
  * et catégories inchangées à la modification, comme les strophes (revue de la PR de KAN-23 : un client qui ne connaît pas
  * les catégories ne doit pas les effacer).
+ *
+ * Les livrets (`libretti: [{libretto_id, page}]`, KAN-96) : la page du chant dans chaque livret, de 1 à 9999, une fois par
+ * livret ; plusieurs chants peuvent partager une page. `null` ou `[]` : aucun livret. Absents : aucun à l'ajout, inchangés à
+ * la modification, comme les catégories.
  */
 abstract class SongRequest extends FormRequest
 {
@@ -39,6 +43,12 @@ abstract class SongRequest extends FormRequest
     // Un chant se range sous quelques catégories (Noël, Kyrie, Marial…), pas sous toutes
     private const CATEGORIES_MAX_COUNT = 20;
 
+    // Une chorale a quelques livrets, pas des dizaines
+    private const LIBRETTI_MAX_COUNT = 20;
+
+    // Une page de livret tient sur quatre chiffres (décision du cadrage)
+    private const PAGE_MAX = 9999;
+
     // Identifiant borné à 18 chiffres, comme ceux des routes : au-delà, `exists` comparerait la valeur à une colonne
     // `bigint`, d'où une erreur 500 sous PostgreSQL (revue de la PR, même défaut que `song_id` de KAN-7)
     private const MAX_ID = 999999999999999999;
@@ -54,6 +64,11 @@ abstract class SongRequest extends FormRequest
             // Catégories (KAN-95) : plusieurs possibles ; null ou [] : aucune ; absentes d'un PUT : inchangées
             'category_ids'   => ['nullable', 'array', 'max:'.self::CATEGORIES_MAX_COUNT,],
             'category_ids.*' => ['integer', 'min:1', 'max:'.self::MAX_ID, 'distinct', Rule::exists('song_categories', 'id'),],
+            // Livrets (KAN-96) : une page par livret ; null ou [] : aucun ; absents d'un PUT : inchangés
+            'libretti'               => ['nullable', 'array', 'max:'.self::LIBRETTI_MAX_COUNT,],
+            'libretti.*'             => ['array',],
+            'libretti.*.libretto_id' => ['required', 'integer', 'min:1', 'max:'.self::MAX_ID, 'distinct', Rule::exists('libretti', 'id'),],
+            'libretti.*.page'        => ['required', 'integer', 'min:1', 'max:'.self::PAGE_MAX,],
 
             // Chaque section est une écriture en base (et une règle `exists` à la modification) : la liste est bornée
             'sections'          => [...$this->sectionsPresenceRules(), 'array', 'min:1', 'max:'.self::SECTIONS_MAX_COUNT,],
@@ -94,6 +109,19 @@ abstract class SongRequest extends FormRequest
             'category_ids.*.max'       => 'Une catégorie est invalide.',
             'category_ids.*.distinct'  => 'Une catégorie ne peut pas apparaître deux fois.',
             'category_ids.*.exists'    => 'Cette catégorie n\'existe pas.',
+            'libretti.array'                   => 'Les livrets doivent être envoyés sous forme de liste.',
+            'libretti.max'                     => 'Un chant ne peut pas être dans plus de :max livrets.',
+            'libretti.*.array'                 => 'Un livret est invalide.',
+            'libretti.*.libretto_id.required'  => 'Le livret est obligatoire.',
+            'libretti.*.libretto_id.integer'   => 'Le livret est invalide.',
+            'libretti.*.libretto_id.min'       => 'Le livret est invalide.',
+            'libretti.*.libretto_id.max'       => 'Le livret est invalide.',
+            'libretti.*.libretto_id.distinct'  => 'Un chant n\'a qu\'une page par livret.',
+            'libretti.*.libretto_id.exists'    => 'Ce livret n\'existe pas.',
+            'libretti.*.page.required'         => 'La page est obligatoire.',
+            'libretti.*.page.integer'          => 'La page doit être un nombre entier.',
+            'libretti.*.page.min'              => 'La page doit être comprise entre 1 et 9999.',
+            'libretti.*.page.max'              => 'La page doit être comprise entre 1 et 9999.',
             'reference.unique'         => 'Cette cote est déjà utilisée par un autre chant.',
             'sections.required'        => 'Un chant doit avoir au moins une strophe.',
             'sections.min'             => 'Un chant doit avoir au moins une strophe.',
@@ -139,6 +167,20 @@ abstract class SongRequest extends FormRequest
     protected function categoryIds(): array
     {
         return array_map(fn (mixed $id) => (int) $id, array_values($this->input('category_ids') ?? []));
+    }
+
+    /**
+     * @return array<int, int> page du chant dans chaque livret choisi, par identifiant de livret (aucun : tableau vide)
+     */
+    protected function librettoPages(): array
+    {
+        $pages = [];
+
+        foreach (array_values($this->input('libretti') ?? []) as $entry) {
+            $pages[(int) $entry['libretto_id']] = (int) $entry['page'];
+        }
+
+        return $pages;
     }
 
     /**

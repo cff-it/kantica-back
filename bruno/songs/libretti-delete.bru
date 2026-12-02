@@ -1,0 +1,31 @@
+meta {
+  name: libretti-delete
+  type: http
+  seq: 12
+}
+
+delete {
+  url: {{baseUrl}}/libretti/{{newLibrettoId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("livret supprimé", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Supprime un livret (KAN-96, décision du cadrage) : admin seulement (403 avant tout 404). Les pages des chants dans ce livret
+  partent avec lui, les chants restent au répertoire ; l'écran annonce d'abord leur nombre (`songs_count`). À lancer après
+  `libretti-create` et `libretti-update`. Livret inconnu : 404.
+}
