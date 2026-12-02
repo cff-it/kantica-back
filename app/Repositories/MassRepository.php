@@ -215,21 +215,19 @@ class MassRepository
     // (404 avec son code, rien de la messe). Le contrôle n'existe qu'ici, pour toutes les lectures publiques (revue de la PR)
     public function findPublishedByUuid(string $uuid): Mass
     {
-        $mass = Mass::query()
-            ->where('uuid', Str::lower($uuid))
-            ->with([
-                'parts.type',
-                'parts.massSong.song.sections',
-                'parts.massSong.sections',
-            ])
-            ->firstOrFail();
+        $mass = Mass::query()->where('uuid', Str::lower($uuid))->firstOrFail();
 
-        // Statut rangé : « prêt » couvre aussi un programme terminé (prêt, date passée), toujours lisible
+        // Statut rangé : « prêt » couvre aussi un programme terminé (prêt, date passée), toujours lisible. La composition n'est
+        // chargée qu'ensuite : rien n'est lu d'un brouillon (revue de la PR)
         if ($mass->status !== MassStatus::Ready) {
             throw new MassNotPublishedException();
         }
 
-        return $mass;
+        return $mass->load([
+            'parts.type',
+            'parts.massSong.song.sections',
+            'parts.massSong.sections',
+        ]);
     }
 
     // Messe d'un ancien lien de partage (KAN-11, `/public/masses/{jeton}`), réduite à son UUID : le lien mène à la nouvelle

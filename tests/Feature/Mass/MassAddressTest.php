@@ -12,10 +12,11 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 // Adresses des messes (KAN-105) : une messe est désignée par son UUID dans toutes les routes `/api/masses/{mass}`, plus par
@@ -98,31 +99,11 @@ class MassAddressTest extends TestCase
         $this->putJson('/api/masses/'.self::UNKNOWN_UUID.'/status', ['status' => 'ready',])->assertForbidden();
     }
 
-    /**
-     * Toutes les routes `/api/masses/{mass}…`, avec un corps valide : la traduction de l'UUID donne 0 pour une messe
-     * inconnue, chaque action doit répondre 404 (revue de la PR : une action qui ne lirait pas la messe travaillerait sur 0)
-     *
-     * @return array<string, array{0: string, 1: string}>
-     */
-    public static function massRoutes(): array
-    {
-        return [
-            'lecture'            => ['GET', '',],
-            'modification'       => ['PUT', '',],
-            'suppression'        => ['DELETE', '',],
-            'duplication'        => ['POST', '/duplicate',],
-            'chant d\'une partie' => ['PUT', '/parts/{part}/song',],
-            'retrait du chant'   => ['DELETE', '/parts/{part}/song',],
-            'ordre de chant'     => ['PUT', '/parts/{part}/sections',],
-            'animation'          => ['PUT', '/animators',],
-            'statut'             => ['PUT', '/status',],
-            'programme'          => ['GET', '/program',],
-            'PPTX'               => ['GET', '/pptx',],
-        ];
-    }
-
-    #[DataProvider('massRoutes')]
-    public function test_every_mass_route_answers_404_for_an_unknown_uuid(string $method, string $suffix): void
+    // Toutes les routes qui nomment `{mass}`, lues dans le routeur : une route future y entre d'elle-même. Avec un corps valide
+    // pour chacune, la traduction de l'UUID donne 0 pour une messe inconnue, et chaque action doit répondre 404 (revues de la
+    // PR : une action qui ne lirait pas la messe travaillerait sur 0). Une route qui exigerait d'autres champs répondrait 422 :
+    // le message nomme la route, dont il faut alors compléter le corps
+    public function test_every_mass_route_answers_404_for_an_unknown_uuid(): void
     {
         Sanctum::actingAs($this->userWithRole(RoleName::Admin));
         $song = $this->createSong('Venez, divin Messie', [[SectionType::Verse,],]);
@@ -136,9 +117,21 @@ class MassAddressTest extends TestCase
             'member_ids'      => [],
             'status'          => 'ready',
         ];
+        $routes = collect(Route::getRoutes()->getRoutes())->filter(fn (RoutingRoute $route) => str_contains($route->uri(), '{mass}'));
+        $calls = 0;
 
-        $this->json($method, '/api/masses/'.self::UNKNOWN_UUID.str_replace('{part}', (string) $part->id, $suffix), $body)
-            ->assertNotFound();
+        foreach ($routes as $route) {
+            foreach (array_diff($route->methods(), ['HEAD',]) as $method) {
+                $uri = '/'.str_replace(['{mass}', '{part}',], [self::UNKNOWN_UUID, (string) $part->id,], $route->uri());
+                $status = $this->json($method, $uri, $body)->status();
+
+                $this->assertSame(404, $status, "{$method} {$uri} répond {$status} au lieu de 404.");
+                $calls++;
+            }
+        }
+
+        // Les onze routes de KAN-105, au moins
+        $this->assertGreaterThanOrEqual(11, $calls);
     }
 
     // Une copie (KAN-24) a sa propre adresse

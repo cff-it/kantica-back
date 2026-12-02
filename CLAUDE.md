@@ -1019,7 +1019,8 @@ public function toDTO(): CheckInDTO
   UUID inconnu : 404 ; **brouillon : 404 avec `code: "MASS_NOT_PUBLISHED"`** (« Ce programme n'est pas encore publié. »,
   `MassNotPublishedException`, sans rien de la messe), pour que la page publique le dise au lieu de « introuvable ». Le
   statut (rangé `ready`, qui couvre « terminé ») n'est contrôlé qu'à un endroit, `MassRepository::findPublishedByUuid`, qui
-  sert les deux lectures publiques (revue de la PR) ; la messe n'est lue qu'une fois. Ce code révèle qu'un brouillon existe à
+  sert les deux lectures publiques (revue de la PR) ; la messe n'est lue qu'une fois, et sa composition seulement après ce
+  contrôle : rien n'est chargé d'un brouillon (revue de la PR). Ce code révèle qu'un brouillon existe à
   cet UUID, ce que KAN-11 taisait : choix assumé, l'UUID ne se devine pas (revue de la PR).
 - **Anciens liens** (KAN-11, `/public/masses/{jeton}` déjà envoyés) : `GET /api/public/masses/{token}` (jeton de 32
   caractères alphanumériques) renvoie `{data: {uuid}}` (`PublicMassLinkResource`) pour un programme prêt ou terminé. Le lien
@@ -1029,8 +1030,8 @@ public function toDTO(): CheckInDTO
 - Requêtes Bruno : `masses/*` par `{{massUuid}}` (rangé par `masses/create`), `public/mass` et `public/mass-lyrics` par
   `massUuid`, `public/legacy-link` (jeton à mettre dans `legacyShareToken`).
 - **Vérifié** : `MassAddressTest` (UUID à la création et dans la liste, routes par UUID et en majuscules, numéro refusé, UUID
-  inconnu en 404 pour un membre et en 403 pour un compte sans rôle, 404 de chacune des onze routes `/api/masses/{mass}…` pour
-  un UUID inconnu avec un corps valide, copie avec son propre UUID, unicité, migration des messes
+  inconnu en 404 pour un membre et en 403 pour un compte sans rôle, 404 de toutes les routes qui nomment `{mass}`, lues dans le
+  routeur (une route future y entre d'elle-même), pour un UUID inconnu avec un corps valide, copie avec son propre UUID, unicité, migration des messes
   existantes), `PublicMassTest` (lecture par UUID et en majuscules, brouillon en 404 avec son code, UUID inconnu ou mal formé,
   ancien lien vers l'UUID d'une messe prête, 404 pour celui d'un brouillon, une seule lecture de la messe, limite de 60
   appels), valeur qui n'est pas un UUID jamais cherchée,
