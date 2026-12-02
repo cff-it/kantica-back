@@ -44,7 +44,8 @@ docs {
   - `data[]` : une ligne au format de `SongListItemResource` (`id`, `title`, `author`, `reference`, `categories` :
     `[{id, name, color, family, code}]`, `libretti` : `[{id, name, color, page}]`, `matched_alias` : le nom usuel qui a fait
     trouver le chant pendant une recherche, `null` quand le titre ou l'auteur suffisent, `mass_setting` : `{id, name,
-    composer}` ou `null`) ; le chant complet (notes, strophes, historique d'usage) est servi par `show`
+    composer}` ou `null`, `first_link` : `{url, type}` ou `null` pour « Écouter », `first_score` : `{id, name, url}` ou
+    `null` pour « Partition », jamais une partition masquée) ; le chant complet (notes, strophes, historique d'usage) est servi par `show`
   - `meta.total` suit la recherche, la catégorie et le livret ; `meta.songs_count` (« 13 chants ») porte sur tout le répertoire
 }
 

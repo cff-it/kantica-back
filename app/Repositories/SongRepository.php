@@ -2,13 +2,16 @@
 
 namespace App\Repositories;
 
+use App\Enums\SongLinkKind;
 use App\Models\Libretto;
+use App\Models\LinkType;
 use App\Models\MassSetting;
 use App\Models\Song;
 use App\Models\SongCategory;
 use App\Models\SongLibretto;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class SongRepository
@@ -39,6 +42,9 @@ class SongRepository
                 'libretti' => fn ($libretti) => $libretti->select(['libretti.id', 'libretti.name', 'libretti.color',]),
                 // Messe chantée (KAN-99) : le filtre et les préférences de la liste (KAN-103)
                 'massSetting' => fn ($massSetting) => $massSetting->select(['id', 'name', 'composer',]),
+                // Boutons rapides (KAN-100) : liens dans l'ordre de saisie, partitions visibles dans l'ordre de dépôt
+                'links' => fn ($links) => $links->select(['id', 'song_id', 'url',])->orderBy('id'),
+                'scores' => fn ($scores) => $scores->where('is_masked', false)->select(['id', 'song_id', 'original_name', 'is_masked',]),
             ])
             ->get();
     }
@@ -73,6 +79,9 @@ class SongRepository
             'libretti',
             // Messe chantée et ses chants (KAN-99) : la fiche montre les autres chants du groupe
             'massSetting.songs' => fn ($songs) => $songs->select(['id', 'title', 'mass_setting_id',]),
+            // Liens et partitions (KAN-100)
+            'links' => fn ($links) => $links->orderBy('id'),
+            'scores',
         ])->findOrFail($id);
     }
 
@@ -142,6 +151,23 @@ class SongRepository
     }
 
     /**
+     * Liens du chant (KAN-100) : la liste remplace les précédents, dans l'ordre de saisie. Le type (YouTube ou autre) est
+     * déduit de chaque adresse ; les deux types existent (migration de KAN-100), recréés au besoin.
+     *
+     * @param  list<string>  $urls
+     */
+    public function setLinks(Song $song, array $urls): void
+    {
+        $song->links()->delete();
+
+        foreach ($urls as $url) {
+            $kind = SongLinkKind::fromUrl($url);
+            $type = LinkType::query()->firstOrCreate(['name' => $kind->typeName(),]);
+            $song->links()->create(['link_id' => $type->id, 'url' => $url,]);
+        }
+    }
+
+    /**
      * Messe chantée posée sur un chant (KAN-99). À appeler dans une transaction, avant l'écriture : elle est verrouillée en
      * lecture, pour qu'une suppression simultanée (DeleteMassSettingAction, qui la verrouille) passe avant ou après. Une
      * messe chantée supprimée entre la validation et ce verrou donne un 422 sur `mass_setting_id`, et rien n'est enregistré.
@@ -167,9 +193,16 @@ class SongRepository
         return $song->fresh();
     }
 
+    // Les lignes des partitions partent avec le chant (clé étrangère en cascade) ; leurs fichiers, eux, sont retirés du disque
+    // une fois le chant supprimé (KAN-100)
     public function delete(Song $song): void
     {
+        $paths = $song->scores()->pluck('path')->all();
         $song->delete();
+
+        if ($paths !== []) {
+            Storage::disk((string) config('kantica.scores.disk'))->delete($paths);
+        }
     }
 
     // La violation d'unicité vient-elle de l'index de `songs.reference` ? Son nom figure dans le message sous PostgreSQL

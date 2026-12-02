@@ -11,6 +11,7 @@ class UpdateSongDTO
      * @param  list<string>|null  $aliases  noms usuels (KAN-98) ; liste vide : aucun ; null : inchangés
      * @param  bool  $setsMassSetting  la requête porte `mass_setting_id` (KAN-99) ; sinon la messe chantée reste
      * @param  int|null  $massSettingId  messe chantée posée quand `setsMassSetting` ; null : aucune
+     * @param  list<string>|null  $linkUrls  adresses des liens (KAN-100) ; liste vide : aucun ; null : inchangés
      */
     public function __construct(
         public readonly int $id,
@@ -24,5 +25,6 @@ class UpdateSongDTO
         public readonly ?array $aliases = null,
         public readonly bool $setsMassSetting = false,
         public readonly ?int $massSettingId = null,
+        public readonly ?array $linkUrls = null,
     ) {}
 }

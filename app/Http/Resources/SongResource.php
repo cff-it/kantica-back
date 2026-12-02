@@ -2,6 +2,10 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\SongLinkKind;
+use App\Models\Song;
+use App\Models\SongLink;
+use App\Models\SongScore;
 use App\Models\SongSection;
 use App\Support\SectionLabels;
 use App\Support\VerseNumbering;
@@ -30,10 +34,26 @@ class SongResource extends JsonResource
                 'massSetting',
                 fn () => $this->massSetting === null ? null : MassSettingResource::make($this->massSetting),
             ),
+            // Liens (KAN-100) : `[{id, url, type}]`, `type` « youtube » ou « autre », déduit de l'adresse
+            'links'      => $this->whenLoaded('links', fn () => $this->links->map(fn (SongLink $link) => [
+                'id'   => $link->id,
+                'url'  => $link->url,
+                'type' => SongLinkKind::fromUrl($link->url)->value,
+            ])->values()->all()),
+            // Partitions (KAN-100) : toutes pour l'admin (masquées comprises, `is_masked`), les autres pour les autres rôles
+            'scores'     => $this->whenLoaded('scores', fn () => SongScoreResource::collection(
+                $this->scores->filter(fn (SongScore $score) => !$score->is_masked || $this->viewerIsAdmin($request))->values(),
+            )),
             'sections'   => $this->whenLoaded('sections', fn () => $this->sectionsInOrder()),
             'created_at' => $this->created_at->toIso8601String(),
             'updated_at' => $this->updated_at->toIso8601String(),
         ];
+    }
+
+    // L'admin voit les partitions masquées ; la ressource peut être servie hors d'une route protégée (aucun droit alors)
+    private function viewerIsAdmin(Request $request): bool
+    {
+        return $request->user()?->can('update', Song::class) ?? false;
     }
 
     /**

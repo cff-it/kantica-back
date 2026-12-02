@@ -67,6 +67,13 @@ class Song extends Model
         return $this->hasMany(SongSection::class)->orderBy('position');
     }
 
+    // Partitions (KAN-100), dans l'ordre de dépôt
+    public function scores(): HasMany
+    {
+        return $this->hasMany(SongScore::class)->orderBy('id');
+    }
+
+    // Liens (KAN-100 : YouTube ou autre, type déduit de l'adresse), dans l'ordre de saisie
     public function links(): HasMany
     {
         return $this->hasMany(SongLink::class);
