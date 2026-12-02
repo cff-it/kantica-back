@@ -49,6 +49,15 @@ class MassRepository
         return Mass::findOrFail($id);
     }
 
+    // Identifiant de la messe dont l'adresse porte cet UUID (KAN-105), `null` si aucune ne le porte. Les UUID sont rangés en
+    // minuscules : une adresse en majuscules désigne la même messe
+    public function idForUuid(string $uuid): ?int
+    {
+        $id = Mass::query()->where('uuid', Str::lower($uuid))->value('id');
+
+        return $id === null ? null : (int) $id;
+    }
+
     // Messe verrouillée jusqu'à la fin de la transaction (duplication, KAN-24) : sa suppression attend la fin de la copie
     public function findByIdForUpdate(int $id): Mass
     {
@@ -187,32 +196,32 @@ class MassRepository
             ->delete();
     }
 
-    /**
-     * Statut du programme (KAN-110). Un programme prêt a toujours un lien de partage : son jeton est gardé s'il existe (même
-     * lien d'un statut à l'autre), créé sinon : 32 caractères aléatoires (`Str::random`, générateur cryptographique),
-     * impossibles à deviner. Repassé en brouillon, il garde son jeton, mais le lien ne mène plus nulle part (404).
-     */
+    // Statut du programme (KAN-110). Depuis KAN-105, le lien d'un programme est l'adresse de la messe (son UUID) : le statut
+    // ne crée plus de jeton de partage
     public function setStatus(Mass $mass, MassStatus $status): void
     {
-        $mass->forceFill([
-            'status'      => $status,
-            'share_token' => $status === MassStatus::Ready ? ($mass->share_token ?? Str::random(32)) : $mass->share_token,
-        ])->save();
+        $mass->forceFill(['status' => $status,])->save();
     }
 
-    // Messe d'un lien de partage (KAN-11), seulement si son programme n'est pas un brouillon (KAN-110) : 404 sinon, sans dire
-    // si la messe existe. Avec ses parties, leur chant et son ordre de chant (paroles publiques)
-    public function findPublicByToken(string $token): Mass
+    // Messe lue sans connexion par l'UUID de son adresse (KAN-105), avec ses parties, leur chant et son ordre de chant
+    // (programme et paroles publiques). 404 si aucune ne le porte ; le statut est contrôlé par l'action
+    public function findByUuidForPublic(string $uuid): Mass
     {
         return Mass::query()
-            ->where('share_token', $token)
-            ->where('status', MassStatus::Ready)
+            ->where('uuid', Str::lower($uuid))
             ->with([
                 'parts.type',
                 'parts.massSong.song.sections',
                 'parts.massSong.sections',
             ])
             ->firstOrFail();
+    }
+
+    // Messe d'un ancien lien de partage (KAN-11, `/public/masses/{jeton}`), réduite à son UUID : le lien mène à la nouvelle
+    // adresse (KAN-105). 404 pour un jeton inconnu
+    public function findByShareToken(string $token): Mass
+    {
+        return Mass::query()->select(['id', 'uuid',])->where('share_token', $token)->firstOrFail();
     }
 
     // Programme d'une messe (KAN-5, KAN-19) : comme la composition, sans les thèmes des cantiques. Nombre de requêtes

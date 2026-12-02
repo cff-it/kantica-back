@@ -45,7 +45,7 @@ class SetMassPartSectionOrderTest extends TestCase
         $this->song = $this->venezDivinMessie();
         $this->sections = $this->song->sections->pluck('id')->all();
         Sanctum::actingAs($this->member);
-        $this->putJson("/api/masses/{$this->mass->id}/parts/{$this->entry->id}/song", ['song_id' => $this->song->id,])
+        $this->putJson("/api/masses/{$this->mass->uuid}/parts/{$this->entry->id}/song", ['song_id' => $this->song->id,])
             ->assertOk();
     }
 
@@ -144,7 +144,7 @@ class SetMassPartSectionOrderTest extends TestCase
 
     public function test_a_part_without_song_has_no_order(): void
     {
-        $this->putJson("/api/masses/{$this->mass->id}/parts/{$this->part($this->mass, 'Kyrie')->id}/sections", ['items' => [],])
+        $this->putJson("/api/masses/{$this->mass->uuid}/parts/{$this->part($this->mass, 'Kyrie')->id}/sections", ['items' => [],])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['items' => 'Aucun chant n\'est associé à cette partie.',]);
     }
@@ -153,10 +153,10 @@ class SetMassPartSectionOrderTest extends TestCase
     public function test_a_song_without_sections_accepts_an_empty_order(): void
     {
         $kyrie = $this->part($this->mass, 'Kyrie');
-        $this->putJson("/api/masses/{$this->mass->id}/parts/{$kyrie->id}/song", ['song_id' => $this->createSong('Kyrie XVII')->id,])
+        $this->putJson("/api/masses/{$this->mass->uuid}/parts/{$kyrie->id}/song", ['song_id' => $this->createSong('Kyrie XVII')->id,])
             ->assertOk();
 
-        $this->putJson("/api/masses/{$this->mass->id}/parts/{$kyrie->id}/sections", ['items' => [],])
+        $this->putJson("/api/masses/{$this->mass->uuid}/parts/{$kyrie->id}/sections", ['items' => [],])
             ->assertOk()
             ->assertJsonPath('data.parts.1.order', []);
     }
@@ -191,7 +191,7 @@ class SetMassPartSectionOrderTest extends TestCase
     {
         $other = $this->createMass($this->member, '2026-12-06');
 
-        $this->putJson("/api/masses/{$other->id}/parts/{$this->entry->id}/sections", ['items' => $this->repertoireOrder(),])
+        $this->putJson("/api/masses/{$other->uuid}/parts/{$this->entry->id}/sections", ['items' => $this->repertoireOrder(),])
             ->assertNotFound();
     }
 
@@ -239,6 +239,6 @@ class SetMassPartSectionOrderTest extends TestCase
 
     private function url(): string
     {
-        return "/api/masses/{$this->mass->id}/parts/{$this->entry->id}/sections";
+        return "/api/masses/{$this->mass->uuid}/parts/{$this->entry->id}/sections";
     }
 }

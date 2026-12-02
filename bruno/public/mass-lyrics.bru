@@ -5,7 +5,7 @@ meta {
 }
 
 get {
-  url: {{baseUrl}}/public/masses/{{shareToken}}/parts/{{publicPartId}}
+  url: {{baseUrl}}/public/masses/{{massUuid}}/parts/{{publicPartId}}
   body: none
   auth: none
 }
@@ -18,16 +18,18 @@ tests {
   test("paroles dans l'ordre de chant de la messe", function () {
     expect(res.status).to.equal(200);
     expect(res.body.data.song).to.have.keys(["title", "author"]);
-    res.body.data.sections.forEach((section) => expect(section).to.have.keys(["type", "number", "text"]));
+    res.body.data.sections.forEach((section) => expect(section).to.have.keys(["type", "number", "label", "text"]));
   });
 }
 
 docs {
-  Paroles d'un cantique d'une messe publique (KAN-11, lien « Paroles ») : **sans connexion**. Lancer d'abord `masses/show`
-  (range `partId`), `masses/assign-song` et `masses/status` (range `shareToken` et `publicPartId`).
+  Paroles d'un cantique d'une messe publique (KAN-11, lien « Paroles ») : **sans connexion**, par l'UUID de la messe
+  (KAN-105). Lancer d'abord `masses/create` (range `massUuid`), `masses/show` (range `partId`), `masses/assign-song` et
+  `masses/status` (range `publicPartId`).
 
   - `part` (`id`, `name`), `song` (`title`, `author`), puis `sections[]` : les sections cochées, dans l'ordre de chant de la
     messe (un refrain répété revient), `type` (`couplet`, `refrain`, `autre`), `label` (libellé affiché : « Couplet 2 »,
     « Refrain », « Pont », KAN-97), `number` (numéro affiché) et `text`
-  - Partie sans cantique ou sans section cochée, partie d'une autre messe, messe privée ou jeton inconnu : 404
+  - Partie sans cantique ou sans section cochée, partie d'une autre messe, UUID inconnu : 404 ; brouillon : 404 avec
+    `code: "MASS_NOT_PUBLISHED"`
 }

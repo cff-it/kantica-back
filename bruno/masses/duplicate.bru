@@ -5,7 +5,7 @@ meta {
 }
 
 post {
-  url: {{baseUrl}}/masses/{{massId}}/duplicate
+  url: {{baseUrl}}/masses/{{massUuid}}/duplicate
   body: json
   auth: bearer
 }
@@ -29,7 +29,7 @@ body:json {
 tests {
   test("copie créée avec ses sept parties", function () {
     expect(res.status).to.equal(201);
-    expect(res.body.data.id).to.not.equal(bru.getVar("massId"));
+    expect(res.body.data.uuid).to.not.equal(bru.getVar("massUuid"));
     expect(res.body.data.liturgical_name).to.equal("2e dimanche de l'Avent");
     expect(res.body.data.parts).to.have.lengthOf(7);
   });

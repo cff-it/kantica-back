@@ -40,7 +40,7 @@ class RemoveSongFromMassPartTest extends TestCase
         $song = $this->venezDivinMessie();
         $kyrie = $this->createSong('Kyrie XVII');
         $this->putJson($this->url(), ['song_id' => $song->id,])->assertOk();
-        $this->putJson("/api/masses/{$this->mass->id}/parts/{$this->part($this->mass, 'Kyrie')->id}/song", ['song_id' => $kyrie->id,])
+        $this->putJson("/api/masses/{$this->mass->uuid}/parts/{$this->part($this->mass, 'Kyrie')->id}/song", ['song_id' => $kyrie->id,])
             ->assertOk();
 
         $this->deleteJson($this->url())
@@ -64,10 +64,10 @@ class RemoveSongFromMassPartTest extends TestCase
     public function test_a_part_of_another_mass_is_not_found(): void
     {
         $other = $this->createMass($this->member, '2026-12-06');
-        $this->putJson("/api/masses/{$other->id}/parts/{$this->part($other, 'Entrée')->id}/song", ['song_id' => $this->venezDivinMessie()->id,])
+        $this->putJson("/api/masses/{$other->uuid}/parts/{$this->part($other, 'Entrée')->id}/song", ['song_id' => $this->venezDivinMessie()->id,])
             ->assertOk();
 
-        $this->deleteJson("/api/masses/{$this->mass->id}/parts/{$this->part($other, 'Entrée')->id}/song")->assertNotFound();
+        $this->deleteJson("/api/masses/{$this->mass->uuid}/parts/{$this->part($other, 'Entrée')->id}/song")->assertNotFound();
 
         $this->assertDatabaseCount('mass_songs', 1);
     }
@@ -84,6 +84,6 @@ class RemoveSongFromMassPartTest extends TestCase
 
     private function url(): string
     {
-        return "/api/masses/{$this->mass->id}/parts/{$this->entry->id}/song";
+        return "/api/masses/{$this->mass->uuid}/parts/{$this->entry->id}/song";
     }
 }

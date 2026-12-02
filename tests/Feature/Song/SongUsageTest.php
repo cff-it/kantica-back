@@ -35,7 +35,7 @@ class SongUsageTest extends TestCase
 
     private function mass(string $date, ?string $occasion = null): int
     {
-        return DB::table('masses')->insertGetId(['date' => $date, 'liturgical_name' => $occasion,]);
+        return DB::table('masses')->insertGetId(['uuid' => (string) Str::uuid(), 'date' => $date, 'liturgical_name' => $occasion,]);
     }
 
     // Le cantique est chanté à cette partie de la messe (Entrée, Communion...)

@@ -9,6 +9,7 @@ use App\Enums\MassStatus;
 use App\Support\ChoirTime;
 use App\Support\LiturgicalCalendar;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * de la date. Ses parties (Entrée … Envoi) sont créées vides avec elle (CreateMassAction).
  *
  * @property int $id
+ * @property string $uuid
  * @property Carbon $date
  * @property string|null $liturgical_name
  * @property LiturgicalCycle|null $prayer_cycle
@@ -32,11 +34,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Mass extends Model
 {
-    use HasFactory;
+    use HasFactory, HasUuids;
 
     // `share_token` (KAN-11) et `status` (KAN-110) ne sont pas remplissables en masse : seul MassRepository::setStatus les
     // pose, jamais une saisie. `is_public` (KAN-11) n'est plus lu depuis KAN-110 : le statut le remplace
     protected $fillable = ['date', 'liturgical_name', 'prayer_cycle', 'notes', 'created_by'];
+
+    // Adresses (KAN-105) : l'UUID est dans la colonne `uuid`, posé à la création ; `id` reste l'entier auto-incrémenté, clé
+    // interne. Sans cette méthode, HasUuids écrirait l'UUID dans `id` (même correctif que MassPart et Song)
+    public function uniqueIds(): array
+    {
+        return ['uuid'];
+    }
 
     protected function casts(): array
     {

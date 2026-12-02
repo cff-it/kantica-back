@@ -5,8 +5,10 @@ namespace App\Providers;
 use App\Models\UserProfile;
 use App\Policies\MemberProfilePolicy;
 use App\Policies\RankingPolicy;
+use App\Repositories\MassRepository;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -33,6 +35,12 @@ class AppServiceProvider extends ServiceProvider
 
         // KAN-3 : classements, sans modèle propre (routes `/api/rankings`)
         Gate::define('view-rankings', [RankingPolicy::class, 'view']);
+
+        // KAN-105 : les adresses des messes portent leur UUID (`/api/masses/{mass}`). Il est traduit en identifiant avant le
+        // contrôleur, qui, avec les requêtes et les actions, travaille toujours sur l'identifiant. La traduction ne lève
+        // jamais d'erreur : une messe inconnue donne 0, que les actions refusent ensuite (404). Le rôle, contrôlé par la
+        // route après cette traduction, garde donc son 403 avant tout 404
+        Route::bind('mass', fn (string $value) => app(MassRepository::class)->idForUuid($value) ?? 0);
 
         // Hors production, tous les mails (Mailable et Notification) sont redirigés vers une seule boîte de test.
         // Sans effet si MAIL_ALWAYS_TO est vide.

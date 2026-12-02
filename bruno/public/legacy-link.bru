@@ -1,0 +1,31 @@
+meta {
+  name: legacy-link
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/public/masses/{{legacyShareToken}}
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("ancien lien : l'UUID de la messe", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data).to.have.keys(["uuid"]);
+  });
+}
+
+docs {
+  Ancien lien de partage d'un programme (KAN-11, `/public/masses/{jeton}` côté front) : **sans connexion**, il donne l'UUID
+  de la messe, pour aller à sa nouvelle adresse (KAN-105). Plus aucun jeton n'est créé : mettre dans `legacyShareToken` le
+  jeton d'une messe partagée avant KAN-105 (colonne `masses.share_token`).
+
+  - `uuid` seulement, quel que soit le statut : la nouvelle adresse applique elle-même la règle du brouillon
+  - Jeton inconnu : 404 ; autre forme qu'un jeton de 32 caractères alphanumériques ou qu'un UUID : 404
+}

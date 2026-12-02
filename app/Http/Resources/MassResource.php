@@ -14,6 +14,7 @@ class MassResource extends JsonResource
     {
         return [
             'id'                => $this->id,
+            'uuid'              => $this->uuid,
             'date'              => $this->date->toDateString(),
             'liturgical_name'   => $this->liturgical_name,
             'prayer_cycle'      => $this->prayer_cycle?->value,

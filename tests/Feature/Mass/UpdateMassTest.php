@@ -42,7 +42,7 @@ class UpdateMassTest extends TestCase
     {
         Sanctum::actingAs($this->userWithRole($role));
 
-        $this->putJson("/api/masses/{$this->mass->id}", $this->payload())
+        $this->putJson("/api/masses/{$this->mass->uuid}", $this->payload())
             ->assertOk()
             ->assertJsonPath('data.id', $this->mass->id)
             ->assertJsonPath('data.date', '2027-03-28')
@@ -81,7 +81,7 @@ class UpdateMassTest extends TestCase
     {
         Sanctum::actingAs($this->userWithRole(RoleName::Member));
 
-        $this->putJson("/api/masses/{$this->mass->id}", ['date' => '2027-02-30', 'prayer_cycle' => 'D',])
+        $this->putJson("/api/masses/{$this->mass->uuid}", ['date' => '2027-02-30', 'prayer_cycle' => 'D',])
             ->assertUnprocessable()
             ->assertJsonValidationErrors([
                 'date'            => 'La date est invalide.',
@@ -97,17 +97,18 @@ class UpdateMassTest extends TestCase
     {
         Sanctum::actingAs($this->userWithRole(RoleName::Member));
 
-        $this->putJson('/api/masses/999', $this->payload())->assertNotFound();
-        $this->putJson('/api/masses/999', [])->assertNotFound();
+        $this->putJson('/api/masses/0d8a1c2e-5b7f-4e3a-9c6d-2f1e0a9b8c7d', $this->payload())->assertNotFound();
+        $this->putJson('/api/masses/0d8a1c2e-5b7f-4e3a-9c6d-2f1e0a9b8c7d', [])->assertNotFound();
     }
 
-    // `{mass}` est limité à 18 chiffres : 404 plutôt qu'une erreur 500 sur le paramètre entier du contrôleur
-    public function test_a_non_numeric_or_too_long_identifier_is_not_found(): void
+    // `{mass}` est un UUID depuis KAN-105 : toute autre forme, numéro de la messe compris, donne un 404
+    public function test_an_address_that_is_not_a_uuid_is_not_found(): void
     {
         Sanctum::actingAs($this->userWithRole(RoleName::Member));
 
         $this->putJson('/api/masses/abc', $this->payload())->assertNotFound();
         $this->putJson('/api/masses/9999999999999999999', $this->payload())->assertNotFound();
+        $this->putJson("/api/masses/{$this->mass->id}", $this->payload())->assertNotFound();
     }
 
     // Le rôle est contrôlé sur la route, avec la classe : un compte sans rôle reçoit un 403, même pour une messe inconnue
@@ -115,15 +116,15 @@ class UpdateMassTest extends TestCase
     {
         Sanctum::actingAs(User::factory()->create());
 
-        $this->putJson("/api/masses/{$this->mass->id}", $this->payload())->assertForbidden();
-        $this->putJson('/api/masses/999', $this->payload())->assertForbidden();
+        $this->putJson("/api/masses/{$this->mass->uuid}", $this->payload())->assertForbidden();
+        $this->putJson('/api/masses/0d8a1c2e-5b7f-4e3a-9c6d-2f1e0a9b8c7d', $this->payload())->assertForbidden();
 
         $this->assertSame('1er dimanche de l\'Avent', $this->mass->fresh()->liturgical_name);
     }
 
     public function test_a_guest_cannot_update_a_mass(): void
     {
-        $this->putJson("/api/masses/{$this->mass->id}", $this->payload())->assertUnauthorized();
+        $this->putJson("/api/masses/{$this->mass->uuid}", $this->payload())->assertUnauthorized();
     }
 
     /**

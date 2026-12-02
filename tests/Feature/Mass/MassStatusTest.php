@@ -48,60 +48,54 @@ class MassStatusTest extends TestCase
     {
         Sanctum::actingAs($this->member);
 
-        $this->getJson("/api/masses/{$this->mass->id}")->assertOk()->assertJsonPath('data.status', 'draft');
+        $this->getJson("/api/masses/{$this->mass->uuid}")->assertOk()->assertJsonPath('data.status', 'draft');
         $this->assertSame(MassStatus::Draft, $this->mass->fresh()->status);
         $this->assertNull($this->mass->fresh()->share_token);
     }
 
-    // « Prête » : le programme reçoit son lien de partage
-    public function test_a_ready_program_gets_a_share_link(): void
+    // « Prête » : le programme se lit sans connexion à l'adresse de la messe (KAN-105) ; aucun jeton de partage n'est créé
+    public function test_a_ready_program_is_readable_at_the_mass_address(): void
     {
         Sanctum::actingAs($this->member);
 
-        $response = $this->putJson("/api/masses/{$this->mass->id}/status", ['status' => 'ready',])
+        $this->putJson("/api/masses/{$this->mass->uuid}/status", ['status' => 'ready',])
             ->assertOk()
-            ->assertJsonPath('data.id', $this->mass->id)
-            ->assertJsonPath('data.status', 'ready');
+            ->assertExactJson(['data' => ['id' => $this->mass->id, 'uuid' => $this->mass->uuid, 'status' => 'ready',],]);
 
-        $token = $response->json('data.share_token');
-        $this->assertMatchesRegularExpression('/^[A-Za-z0-9]{32}$/', $token);
-        $this->assertSame($token, $this->mass->fresh()->share_token);
+        $this->assertNull($this->mass->fresh()->share_token);
         $this->assertSame(MassStatus::Ready, $this->mass->fresh()->status);
-        $this->getJson("/api/public/masses/{$token}")->assertOk();
+        $this->getJson("/api/public/masses/{$this->mass->uuid}")->assertOk();
     }
 
-    // Repassé en brouillon : le lien ne mène plus nulle part ; prêt de nouveau, le même lien revient
-    public function test_back_to_draft_hides_the_program_and_keeps_its_link(): void
+    // Repassé en brouillon : le programme n'est plus lisible sans connexion ; prêt de nouveau, il l'est à la même adresse
+    public function test_back_to_draft_hides_the_program(): void
     {
         Sanctum::actingAs($this->member);
-        $token = $this->putJson("/api/masses/{$this->mass->id}/status", ['status' => 'ready',])->json('data.share_token');
+        $this->putJson("/api/masses/{$this->mass->uuid}/status", ['status' => 'ready',])->assertOk();
 
-        $this->putJson("/api/masses/{$this->mass->id}/status", ['status' => 'draft',])
+        $this->putJson("/api/masses/{$this->mass->uuid}/status", ['status' => 'draft',])
             ->assertOk()
-            ->assertJsonPath('data.status', 'draft')
-            ->assertJsonPath('data.share_token', null);
-        $this->getJson("/api/public/masses/{$token}")->assertNotFound();
+            ->assertJsonPath('data.status', 'draft');
+        $this->getJson("/api/public/masses/{$this->mass->uuid}")->assertNotFound();
 
-        $this->putJson("/api/masses/{$this->mass->id}/status", ['status' => 'ready',])
-            ->assertOk()
-            ->assertJsonPath('data.share_token', $token);
-        $this->getJson("/api/public/masses/{$token}")->assertOk();
+        $this->putJson("/api/masses/{$this->mass->uuid}/status", ['status' => 'ready',])->assertOk();
+        $this->getJson("/api/public/masses/{$this->mass->uuid}")->assertOk();
     }
 
     // « Terminé » : un programme prêt le devient le lendemain de la messe, à minuit à Antananarivo (UTC+3) ; il reste lisible
     public function test_a_ready_program_is_done_the_day_after_the_mass(): void
     {
         Sanctum::actingAs($this->member);
-        $token = $this->putJson("/api/masses/{$this->mass->id}/status", ['status' => 'ready',])->json('data.share_token');
+        $this->putJson("/api/masses/{$this->mass->uuid}/status", ['status' => 'ready',])->assertOk();
 
         Carbon::setTestNow('2026-11-29 20:59:59');
-        $this->getJson("/api/masses/{$this->mass->id}")->assertJsonPath('data.status', 'ready');
+        $this->getJson("/api/masses/{$this->mass->uuid}")->assertJsonPath('data.status', 'ready');
 
         Carbon::setTestNow('2026-11-29 21:00:00');
-        $this->getJson("/api/masses/{$this->mass->id}")->assertJsonPath('data.status', 'done');
+        $this->getJson("/api/masses/{$this->mass->uuid}")->assertJsonPath('data.status', 'done');
         $this->getJson('/api/masses?period=past')->assertJsonPath('data.0.status', 'done');
-        $this->getJson("/api/masses/{$this->mass->id}/program")->assertJsonPath('data.status', 'done');
-        $this->getJson("/api/public/masses/{$token}")->assertOk();
+        $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertJsonPath('data.status', 'done');
+        $this->getJson("/api/public/masses/{$this->mass->uuid}")->assertOk();
         // Rien n'est écrit : le statut rangé reste « prêt »
         $this->assertSame(MassStatus::Ready, $this->mass->fresh()->status);
     }
@@ -112,25 +106,26 @@ class MassStatusTest extends TestCase
         Sanctum::actingAs($this->member);
         Carbon::setTestNow('2026-12-15 10:00:00');
 
-        $this->getJson("/api/masses/{$this->mass->id}")->assertJsonPath('data.status', 'draft');
+        $this->getJson("/api/masses/{$this->mass->uuid}")->assertJsonPath('data.status', 'draft');
     }
 
-    // La liste et le programme portent le statut ; le programme ne donne le jeton qu'à un programme qui n'est pas un brouillon
+    // La liste et le programme portent le statut ; le programme porte l'UUID de l'adresse, plus de jeton (KAN-105)
     public function test_the_list_and_the_program_carry_the_status(): void
     {
         Sanctum::actingAs($this->member);
         $this->getJson('/api/masses')->assertOk()->assertJsonPath('data.0.status', 'draft');
-        $this->getJson("/api/masses/{$this->mass->id}/program")
+        $this->getJson("/api/masses/{$this->mass->uuid}/program")
             ->assertOk()
             ->assertJsonPath('data.status', 'draft')
-            ->assertJsonPath('data.share_token', null);
+            ->assertJsonPath('data.uuid', $this->mass->uuid)
+            ->assertJsonMissingPath('data.share_token');
 
-        $token = $this->putJson("/api/masses/{$this->mass->id}/status", ['status' => 'ready',])->json('data.share_token');
+        $this->putJson("/api/masses/{$this->mass->uuid}/status", ['status' => 'ready',])->assertOk();
 
         $this->getJson('/api/masses')->assertJsonPath('data.0.status', 'ready');
-        $this->getJson("/api/masses/{$this->mass->id}/program")
+        $this->getJson("/api/masses/{$this->mass->uuid}/program")
             ->assertJsonPath('data.status', 'ready')
-            ->assertJsonPath('data.share_token', $token);
+            ->assertJsonMissingPath('data.share_token');
     }
 
     /**
@@ -153,7 +148,7 @@ class MassStatusTest extends TestCase
     {
         Sanctum::actingAs($this->member);
 
-        $this->putJson("/api/masses/{$this->mass->id}/status", ['status' => $status,])
+        $this->putJson("/api/masses/{$this->mass->uuid}/status", ['status' => $status,])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['status' => $message,]);
         $this->assertSame(MassStatus::Draft, $this->mass->fresh()->status);
@@ -164,8 +159,8 @@ class MassStatusTest extends TestCase
     {
         Sanctum::actingAs($this->member);
 
-        $this->putJson('/api/masses/999/status', ['status' => 'ready',])->assertNotFound();
-        $this->putJson('/api/masses/999/status', ['status' => 'done',])->assertNotFound();
+        $this->putJson('/api/masses/0d8a1c2e-5b7f-4e3a-9c6d-2f1e0a9b8c7d/status', ['status' => 'ready',])->assertNotFound();
+        $this->putJson('/api/masses/0d8a1c2e-5b7f-4e3a-9c6d-2f1e0a9b8c7d/status', ['status' => 'done',])->assertNotFound();
     }
 
     // Décision du cadrage : toute personne qui peut modifier la messe change son statut, même si elle ne l'a pas créée
@@ -174,8 +169,8 @@ class MassStatusTest extends TestCase
     {
         Sanctum::actingAs($this->userWithRole($role));
 
-        $this->putJson("/api/masses/{$this->mass->id}/status", ['status' => 'ready',])->assertOk();
-        $this->putJson("/api/masses/{$this->mass->id}/status", ['status' => 'draft',])->assertOk();
+        $this->putJson("/api/masses/{$this->mass->uuid}/status", ['status' => 'ready',])->assertOk();
+        $this->putJson("/api/masses/{$this->mass->uuid}/status", ['status' => 'draft',])->assertOk();
     }
 
     /**
@@ -194,16 +189,16 @@ class MassStatusTest extends TestCase
     public function test_only_validated_members_set_the_status(): void
     {
         Sanctum::actingAs(User::factory()->create());
-        $this->putJson("/api/masses/{$this->mass->id}/status", ['status' => 'ready',])->assertForbidden();
-        $this->putJson('/api/masses/999/status', ['status' => 'ready',])->assertForbidden();
+        $this->putJson("/api/masses/{$this->mass->uuid}/status", ['status' => 'ready',])->assertForbidden();
+        $this->putJson('/api/masses/0d8a1c2e-5b7f-4e3a-9c6d-2f1e0a9b8c7d/status', ['status' => 'ready',])->assertForbidden();
 
         $pending = User::factory()->pending()->create();
         $pending->assignRole(RoleName::Member->value);
         Sanctum::actingAs($pending);
-        $this->putJson("/api/masses/{$this->mass->id}/status", ['status' => 'ready',])->assertForbidden();
+        $this->putJson("/api/masses/{$this->mass->uuid}/status", ['status' => 'ready',])->assertForbidden();
 
         $this->app['auth']->forgetGuards();
-        $this->putJson("/api/masses/{$this->mass->id}/status", ['status' => 'ready',])->assertUnauthorized();
+        $this->putJson("/api/masses/{$this->mass->uuid}/status", ['status' => 'ready',])->assertUnauthorized();
 
         $this->assertSame(MassStatus::Draft, $this->mass->fresh()->status);
     }
@@ -213,7 +208,7 @@ class MassStatusTest extends TestCase
     {
         Sanctum::actingAs($this->member);
 
-        $this->putJson("/api/masses/{$this->mass->id}", [
+        $this->putJson("/api/masses/{$this->mass->uuid}", [
             'date'            => '2026-11-29',
             'liturgical_name' => '1er dimanche de l\'Avent',
             'prayer_cycle'    => 'B',
@@ -229,9 +224,9 @@ class MassStatusTest extends TestCase
     public function test_a_copy_of_a_ready_program_is_a_draft(): void
     {
         Sanctum::actingAs($this->member);
-        $this->putJson("/api/masses/{$this->mass->id}/status", ['status' => 'ready',])->assertOk();
+        $this->putJson("/api/masses/{$this->mass->uuid}/status", ['status' => 'ready',])->assertOk();
 
-        $id = $this->postJson("/api/masses/{$this->mass->id}/duplicate", [
+        $id = $this->postJson("/api/masses/{$this->mass->uuid}/duplicate", [
             'date'            => '2026-12-06',
             'liturgical_name' => '2e dimanche de l\'Avent',
             'prayer_cycle'    => 'B',
@@ -253,7 +248,7 @@ class MassStatusTest extends TestCase
             $queries[] = strtolower($query->sql);
         });
 
-        $this->putJson("/api/masses/{$this->mass->id}/status", ['status' => 'ready',])->assertOk();
+        $this->putJson("/api/masses/{$this->mass->uuid}/status", ['status' => 'ready',])->assertOk();
 
         $this->assertNotEmpty(array_filter(
             $queries,

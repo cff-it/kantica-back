@@ -42,7 +42,7 @@ class GenerateMassPptxTest extends TestCase
         $this->composeMockupMass();
         Sanctum::actingAs($this->member);
 
-        $response = $this->get("/api/masses/{$this->mass->id}/pptx")->assertOk();
+        $response = $this->get("/api/masses/{$this->mass->uuid}/pptx")->assertOk();
 
         $response->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
         $response->assertHeader('Content-Disposition', 'attachment; filename=2026-11-29-1er-dimanche-de-l-avent.pptx');
@@ -54,9 +54,9 @@ class GenerateMassPptxTest extends TestCase
     {
         $this->composeMockupMass();
         Sanctum::actingAs($this->member);
-        $program = $this->getJson("/api/masses/{$this->mass->id}/program")->assertOk()->json('data.slides');
+        $program = $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertOk()->json('data.slides');
 
-        $slides = $this->slides($this->get("/api/masses/{$this->mass->id}/pptx")->assertOk());
+        $slides = $this->slides($this->get("/api/masses/{$this->mass->uuid}/pptx")->assertOk());
 
         $this->assertSame(
             array_map(fn (array $slide) => [mb_strtoupper($slide['label']), ...$slide['lines'],], $program),
@@ -73,7 +73,7 @@ class GenerateMassPptxTest extends TestCase
         $this->composeMockupMass();
         Sanctum::actingAs($this->member);
 
-        $files = $this->files($this->get("/api/masses/{$this->mass->id}/pptx")->assertOk());
+        $files = $this->files($this->get("/api/masses/{$this->mass->uuid}/pptx")->assertOk());
 
         $this->assertStringContainsString('<p:sldSz cx="12192000" cy="6858000"', $files['ppt/presentation.xml']);
         $slide = $files['ppt/slides/slide1.xml'];
@@ -95,7 +95,7 @@ class GenerateMassPptxTest extends TestCase
         $this->composeMockupMass();
         Sanctum::actingAs($this->member);
 
-        $files = $this->files($this->get("/api/masses/{$this->mass->id}/pptx")->assertOk());
+        $files = $this->files($this->get("/api/masses/{$this->mass->uuid}/pptx")->assertOk());
 
         $this->assertCount(6, array_filter(array_keys($files), fn (string $name) => preg_match('#^ppt/slides/slide\d+\.xml$#', $name) === 1));
         $this->assertCount(1, array_filter(array_keys($files), fn (string $name) => str_starts_with($name, 'ppt/media/')));
@@ -108,7 +108,7 @@ class GenerateMassPptxTest extends TestCase
         $this->assignSong($this->mass, 'Entrée', $this->song('Long cantique', [[SectionType::Verse, $lyrics,],]));
         Sanctum::actingAs($this->member);
 
-        $response = $this->get("/api/masses/{$this->mass->id}/pptx")->assertOk();
+        $response = $this->get("/api/masses/{$this->mass->uuid}/pptx")->assertOk();
 
         $this->assertSame(
             [
@@ -125,7 +125,7 @@ class GenerateMassPptxTest extends TestCase
     {
         Sanctum::actingAs($this->member);
 
-        $this->getJson("/api/masses/{$this->mass->id}/pptx")
+        $this->getJson("/api/masses/{$this->mass->uuid}/pptx")
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['mass' => 'Aucun chant à projeter',]);
 
@@ -133,7 +133,7 @@ class GenerateMassPptxTest extends TestCase
         $this->assignSong($this->mass, 'Offertoire', $song);
         $this->orderSections($this->mass, 'Offertoire', [[$song->sections[0], false,],]);
 
-        $this->getJson("/api/masses/{$this->mass->id}/pptx")->assertUnprocessable();
+        $this->getJson("/api/masses/{$this->mass->uuid}/pptx")->assertUnprocessable();
     }
 
     // Nom du fichier : date puis nom liturgique, l'apostrophe typographique comprise ; la date seule sans nom
@@ -143,12 +143,12 @@ class GenerateMassPptxTest extends TestCase
         $this->mass->update(['liturgical_name' => 'Noël : messe de l’aurore',]);
         Sanctum::actingAs($this->member);
 
-        $this->get("/api/masses/{$this->mass->id}/pptx")
+        $this->get("/api/masses/{$this->mass->uuid}/pptx")
             ->assertHeader('Content-Disposition', 'attachment; filename=2026-11-29-noel-messe-de-l-aurore.pptx');
 
         $this->mass->update(['liturgical_name' => null,]);
 
-        $this->get("/api/masses/{$this->mass->id}/pptx")
+        $this->get("/api/masses/{$this->mass->uuid}/pptx")
             ->assertHeader('Content-Disposition', 'attachment; filename=2026-11-29.pptx');
     }
 
@@ -159,7 +159,7 @@ class GenerateMassPptxTest extends TestCase
         Sanctum::actingAs($this->member);
         $before = glob(sys_get_temp_dir().'/kantica-pptx-*') ?: [];
 
-        $this->get("/api/masses/{$this->mass->id}/pptx")->assertOk();
+        $this->get("/api/masses/{$this->mass->uuid}/pptx")->assertOk();
 
         $this->assertSame($before, glob(sys_get_temp_dir().'/kantica-pptx-*') ?: []);
     }
@@ -170,7 +170,7 @@ class GenerateMassPptxTest extends TestCase
         $this->assignSong($this->mass, 'Entrée', $this->venezDivinMessie());
         Sanctum::actingAs($this->userWithRole($role));
 
-        $this->get("/api/masses/{$this->mass->id}/pptx")->assertOk();
+        $this->get("/api/masses/{$this->mass->uuid}/pptx")->assertOk();
     }
 
     /**
@@ -189,7 +189,7 @@ class GenerateMassPptxTest extends TestCase
     {
         Sanctum::actingAs($this->member);
 
-        $this->getJson('/api/masses/999/pptx')->assertNotFound();
+        $this->getJson('/api/masses/0d8a1c2e-5b7f-4e3a-9c6d-2f1e0a9b8c7d/pptx')->assertNotFound();
         $this->getJson('/api/masses/abc/pptx')->assertNotFound();
     }
 
@@ -197,18 +197,18 @@ class GenerateMassPptxTest extends TestCase
     public function test_only_validated_members_download_the_pptx(): void
     {
         Sanctum::actingAs(User::factory()->create());
-        $this->getJson("/api/masses/{$this->mass->id}/pptx")->assertForbidden();
-        $this->getJson('/api/masses/999/pptx')->assertForbidden();
+        $this->getJson("/api/masses/{$this->mass->uuid}/pptx")->assertForbidden();
+        $this->getJson('/api/masses/0d8a1c2e-5b7f-4e3a-9c6d-2f1e0a9b8c7d/pptx')->assertForbidden();
 
         $pending = User::factory()->pending()->create();
         $pending->assignRole(RoleName::Member->value);
         Sanctum::actingAs($pending);
-        $this->getJson("/api/masses/{$this->mass->id}/pptx")->assertForbidden();
+        $this->getJson("/api/masses/{$this->mass->uuid}/pptx")->assertForbidden();
     }
 
     public function test_a_guest_cannot_download_the_pptx(): void
     {
-        $this->getJson("/api/masses/{$this->mass->id}/pptx")->assertUnauthorized();
+        $this->getJson("/api/masses/{$this->mass->uuid}/pptx")->assertUnauthorized();
     }
 
     // Programme de la maquette : refrain entre les deux premiers couplets, Kyrie d'une seule section, Communion vide

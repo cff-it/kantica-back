@@ -104,7 +104,7 @@ class MassAnimatorsTest extends TestCase
         $reading = MassRole::create(['name' => '1ère lecture',]);
         $other = $this->createMass($this->userWithRole(RoleName::Member), '2026-12-06');
         MassRoleAssignment::create(['mass_id' => $this->mass->id, 'mass_role_id' => $reading->id, 'user_id' => $tojo->id,]);
-        $this->putJson("/api/masses/{$other->id}/animators", ['member_ids' => [$tojo->id,],])->assertOk();
+        $this->putJson("/api/masses/{$other->uuid}/animators", ['member_ids' => [$tojo->id,],])->assertOk();
 
         $this->putJson($this->url(), ['member_ids' => [],])->assertOk();
 
@@ -175,7 +175,7 @@ class MassAnimatorsTest extends TestCase
 
     public function test_an_unknown_mass_gives_a_404(): void
     {
-        $this->putJson('/api/masses/999999/animators', ['member_ids' => [],])->assertNotFound();
+        $this->putJson('/api/masses/0d8a1c2e-5b7f-4e3a-9c6d-2f1e0a9b8c7d/animators', ['member_ids' => [],])->assertNotFound();
         $this->putJson('/api/masses/abc/animators', ['member_ids' => [],])->assertNotFound();
         $this->putJson('/api/masses/99999999999999999999/animators', ['member_ids' => [],])->assertNotFound();
     }
@@ -230,14 +230,14 @@ class MassAnimatorsTest extends TestCase
         $this->putJson($this->url(), ['member_ids' => [$tojo->id,],])->assertOk();
         Sanctum::actingAs($this->userWithRole(RoleName::Member));
 
-        $this->getJson("/api/masses/{$this->mass->id}")
+        $this->getJson("/api/masses/{$this->mass->uuid}")
             ->assertOk()
             ->assertJsonPath('data.animators', [['id' => $tojo->id, 'first_name' => 'Marie Tojo', 'last_name' => 'Randria',],]);
     }
 
     public function test_a_mass_without_animator_has_an_empty_list_and_the_list_of_masses_has_none(): void
     {
-        $this->getJson("/api/masses/{$this->mass->id}")->assertOk()->assertJsonPath('data.animators', []);
+        $this->getJson("/api/masses/{$this->mass->uuid}")->assertOk()->assertJsonPath('data.animators', []);
         $this->getJson('/api/masses')->assertOk()->assertJsonMissingPath('data.0.animators');
     }
 
@@ -247,7 +247,7 @@ class MassAnimatorsTest extends TestCase
         $tojo = $this->member('Randria', 'Tojo');
         $this->putJson($this->url(), ['member_ids' => [$tojo->id,],])->assertOk();
 
-        $this->postJson("/api/masses/{$this->mass->id}/duplicate", [
+        $this->postJson("/api/masses/{$this->mass->uuid}/duplicate", [
             'date'            => '2026-12-06',
             'liturgical_name' => '2e dimanche de l\'Avent',
             'prayer_cycle'    => 'B',
@@ -272,7 +272,7 @@ class MassAnimatorsTest extends TestCase
             Sanctum::actingAs($user);
 
             $this->putJson($this->url(), ['member_ids' => [],])->assertForbidden();
-            $this->putJson('/api/masses/999999/animators', ['member_ids' => [],])->assertForbidden();
+            $this->putJson('/api/masses/0d8a1c2e-5b7f-4e3a-9c6d-2f1e0a9b8c7d/animators', ['member_ids' => [],])->assertForbidden();
         }
     }
 
@@ -294,7 +294,7 @@ class MassAnimatorsTest extends TestCase
 
     private function url(): string
     {
-        return "/api/masses/{$this->mass->id}/animators";
+        return "/api/masses/{$this->mass->uuid}/animators";
     }
 
     /**

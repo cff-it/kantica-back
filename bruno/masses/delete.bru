@@ -5,7 +5,7 @@ meta {
 }
 
 delete {
-  url: {{baseUrl}}/masses/{{massId}}
+  url: {{baseUrl}}/masses/{{massUuid}}
   body: none
   auth: bearer
 }
@@ -26,7 +26,7 @@ tests {
 
 docs {
   Supprime une messe (KAN-21) : son créateur ou l'admin (403 sinon ; une messe sans créateur ne se supprime que par
-  l'admin). Lancer d'abord `create`, qui range l'identifiant dans `massId`.
+  l'admin). Lancer d'abord `create`, qui range l'UUID dans `massUuid`.
 
   - Les parties, leurs cantiques, les ordres de sections et les rôles de la messe partent avec elle ; le répertoire n'est
     pas touché
