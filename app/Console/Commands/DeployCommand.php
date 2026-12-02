@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Actions\Deploy\SyncRolesAction;
 use App\Actions\Deploy\SyncSuperAdminAction;
 use App\Actions\Deploy\SyncVoicesAction;
+use App\Actions\Song\RefreshSongSearchAction;
 use Illuminate\Console\Command;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -26,6 +27,9 @@ class DeployCommand extends Command
         'Rôles'                   => SyncRolesAction::class,
         'Admin originel'          => SyncSuperAdminAction::class,
         'Groupes de voix et voix' => SyncVoicesAction::class,
+        // Recherche du répertoire (KAN-101) : remplit les colonnes créées par la migration, puis rattrape à chaque déploiement
+        // une écriture faite hors de l'application
+        'Texte de recherche des chants' => RefreshSongSearchAction::class,
     ];
 
     public function handle(): int

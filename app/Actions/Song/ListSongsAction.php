@@ -13,6 +13,10 @@ readonly class ListSongsAction
 {
     private const int PER_PAGE = 20;
 
+    // Mots d'une recherche pris en compte : les 10 premiers, sans doublon (revue de la PR : jusqu'à 50 mots tenaient dans les
+    // 100 caractères, chacun cherché dans cinq colonnes)
+    private const int MAX_TERMS = 10;
+
     // Mots d'un extrait des paroles : jusqu'à 5 avant le mot trouvé, 12 en tout
     private const int EXCERPT_BEFORE = 5;
 
@@ -32,7 +36,9 @@ readonly class ListSongsAction
      */
     public function __invoke(ListSongsDTO $dto): SongListResultDTO
     {
-        $terms = filled($dto->search) ? SongSearchText::terms($dto->search) : [];
+        $terms = filled($dto->search)
+            ? array_slice(array_values(array_unique(SongSearchText::terms($dto->search))), 0, self::MAX_TERMS)
+            : [];
         $page = $this->songs->pageForList($terms, $dto->categoryId, $dto->librettoId, $dto->massSettingId, $dto->page, self::PER_PAGE);
 
         if ($terms !== []) {

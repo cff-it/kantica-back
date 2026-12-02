@@ -463,7 +463,8 @@ public function toDTO(): CheckInDTO
 
 - **En SQL** (`SongRepository::pageForList`), filtres, tri et pagination compris : le répertoire n'est plus chargé en mémoire.
   Chaque chant porte son texte de recherche **normalisé** (minuscules, sans accents : `SongSearchText::normalize`,
-  `Str::ascii`), en cinq colonnes de `songs` (migration `2026_12_02_000006`, qui les remplit pour les chants existants) :
+  `Str::ascii`), en cinq colonnes de `songs` (migration `2026_12_02_000006`, qui ne fait que les créer, sans dépendre du code
+  de l'application : `app:deploy` les remplit ensuite, revue de la PR) :
   `search_title` (aussi la clé de tri), `search_aliases`, `search_details` (auteur, cote), `search_related` (noms des
   catégories et des livrets, messe chantée et compositeur), `search_lyrics` (texte des strophes) ; les valeurs d'une colonne
   sont séparées par un retour à la ligne. Les mots cherchés sont normalisés de la même façon et comparés par `LIKE` : même
@@ -474,7 +475,8 @@ public function toDTO(): CheckInDTO
   livret, la messe chantée (nom ou compositeur) ou les paroles ; un mot de 1 à 4 chiffres trouve aussi la **page exacte**
   (« 41 » et non 141, dans le livret choisi, sinon dans tous ; règle de KAN-96, étendue à chaque mot). **Rang**
   (`search_rank`) : 1 quand le titre, les noms usuels ou la page suffisent à tous les mots, 2 avec les autres informations,
-  3 quand il faut les paroles. Tri : rang, page dans le livret choisi, titre, identifiant. 100 caractères au plus (inchangé).
+  3 quand il faut les paroles. Tri : rang, page dans le livret choisi, titre, identifiant. 100 caractères au plus (inchangé),
+  dont seuls les **10 premiers mots distincts** comptent (revue de la PR : chacun est cherché dans cinq colonnes).
 - **Réponse** (`SongListItemResource`) : `match` (null sans recherche) : `found_in`, les champs où les mots ont été trouvés
   (`title`, `alias`, `page`, `author`, `reference`, `category`, `libretto`, `mass_setting`, `lyrics`, dans cet ordre : pour
   chaque mot, le premier groupe qui le contient), et `excerpt`, l'extrait des paroles quand il a fallu les chercher : la ligne
@@ -485,14 +487,18 @@ public function toDTO(): CheckInDTO
   (`SongSearchObserver`, `saving`) ; strophes et ce que le chant cite par `SongRepository::refreshSearch`, appelé par
   `CreateSongAction` et `UpdateSongAction` (dans leur transaction) et par le renommage ou la suppression d'une catégorie,
   d'un livret ou d'une messe chantée (pour ses chants, **après** la transaction : ces actions verrouillent la catégorie puis
-  écriraient les chants, quand l'enregistrement d'un chant les verrouille dans l'ordre inverse). Écrit sans passer par le
-  modèle (ni événement ni `updated_at`). Une écriture faite hors de l'application sur les strophes ou les relations (script,
-  console) se rattrape par `php artisan app:refresh-song-search` (`RefreshSongSearchAction`, tous les chants par lots de
-  200) ; `SongReferenceSeeder` l'appelle après avoir posé ses catégories.
+  écriraient les chants, quand l'enregistrement d'un chant les verrouille dans l'ordre inverse). `refreshSearch` verrouille
+  les chants (par identifiant croissant) avant de les relire : un chant enregistré au même moment passe avant ou après, et son
+  texte n'est jamais écrasé par un calcul fait sur ses anciennes strophes (revue de la PR). Écrit sans passer par le modèle
+  (ni événement ni `updated_at`). `app:deploy` recalcule tous les chants à chaque déploiement (étape « Texte de recherche des
+  chants », `RefreshSongSearchAction`, par lots de 200) : il remplit les colonnes créées par la migration et rattrape une
+  écriture faite hors de l'application ; en local, `php artisan app:refresh-song-search`. `SongReferenceSeeder` l'appelle
+  après avoir posé ses catégories.
 - **Vérifié** : `SongSearchTest` (21 tests : chaque champ et son `found_in`, majuscules et accents, mots répartis, ordre
   titre, nom usuel, auteur, paroles, extrait et ses coupures, page exacte, « % » et « _ », texte suivi après la modification
-  du chant et le renommage puis la suppression d'une catégorie, d'un livret et d'une messe chantée, commande, migration sur
-  des chants existants, nombre de requêtes constant), `ListSongsTest` mis à jour (la cote est cherchée, `match` dans une
+  du chant et le renommage puis la suppression d'une catégorie, d'un livret et d'une messe chantée, commande, colonnes
+  vides après la migration puis remplies par `app:deploy`, 10 mots distincts au plus, verrou des chants sous PostgreSQL,
+  nombre de requêtes constant), `ListSongsTest` mis à jour (la cote est cherchée, `match` dans une
   ligne) ; `tests/Feature/Song` sous SQLite et PostgreSQL (471 réussis) ; migration jouée sur la base de dev, recherches
   réelles (paroles « venite » avec son extrait, auteur, cote, catégorie).
 

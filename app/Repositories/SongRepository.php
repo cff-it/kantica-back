@@ -106,28 +106,33 @@ class SongRepository
 
     // Texte de recherche (KAN-101) des chants donnés, recalculé depuis la base : à appeler après tout enregistrement qui
     // change les strophes d'un chant ou ce qu'il cite (catégories, livrets, messe chantée) ; le titre, les noms usuels,
-    // l'auteur et la cote suivent déjà chaque enregistrement du modèle (SongSearchObserver). Écrit sans passer par le
-    // modèle : ni événement ni `updated_at`
+    // l'auteur et la cote suivent déjà chaque enregistrement du modèle (SongSearchObserver). Les chants sont verrouillés
+    // (par identifiant croissant) avant d'être relus : un chant enregistré au même moment passe avant, et son texte est relu
+    // après lui, ou après, et le relit lui-même ; sans ce verrou, un texte calculé sur des strophes déjà remplacées pouvait
+    // écraser le sien (revue de la PR). Écrit sans passer par le modèle : ni événement ni `updated_at`
     public function refreshSearch(array $songIds): void
     {
         if ($songIds === []) {
             return;
         }
 
-        $this->writeSearch(Song::query()->whereKey($songIds)->with(['categories', 'libretti', 'massSetting', 'sections',])->get());
+        DB::transaction(fn () => $this->writeSearch(
+            Song::query()
+                ->whereKey($songIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->with(['categories', 'libretti', 'massSetting', 'sections',])
+                ->get(),
+        ));
     }
 
     // Tous les chants, par lots de 200 ; renvoie leur nombre
     public function refreshAllSearch(): int
     {
-        $count = 0;
+        $ids = Song::query()->orderBy('id')->pluck('id');
+        $ids->chunk(200)->each(fn ($chunk) => $this->refreshSearch($chunk->values()->all()));
 
-        Song::query()->with(['categories', 'libretti', 'massSetting', 'sections',])->chunkById(200, function (Collection $songs) use (&$count) {
-            $this->writeSearch($songs);
-            $count += $songs->count();
-        });
-
-        return $count;
+        return $ids->count();
     }
 
     /**

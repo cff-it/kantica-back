@@ -199,16 +199,52 @@ class SongSearchTest extends TestCase
         $this->assertFound('pax');
     }
 
-    // La migration remplit le texte des chants déjà là
-    public function test_the_migration_fills_the_search_text_of_existing_songs(): void
+    // La migration ne fait que créer les colonnes, sans dépendre du code de l'application (revue de la PR) : `app:deploy`
+    // les remplit, à chaque déploiement
+    public function test_the_deployment_fills_the_search_text(): void
     {
         $this->song(['title' => 'Gloria', 'sections' => [['type' => 'couplet', 'text' => 'Et in terra pax',],],]);
         $migration = require database_path('migrations/2026_12_02_000006_add_search_columns_to_songs_table.php');
-
         $migration->down();
         $migration->up();
 
+        $this->assertNotFound('pax', 'gloria');
+
+        $this->artisan('app:deploy', ['--skip-migrate' => true,])
+            ->expectsOutputToContain('Texte de recherche des chants')
+            ->assertSuccessful();
+
         $this->assertFound('pax', 'gloria');
+    }
+
+    // Seuls les 10 premiers mots distincts comptent (revue de la PR) : un onzième est ignoré, un mot répété compte une fois
+    public function test_only_the_first_ten_distinct_words_count(): void
+    {
+        $this->song(['title' => 'Gloria in excelsis Deo et in terra pax hominibus bonae voluntatis',]);
+
+        $this->assertFound('gloria in in excelsis deo et terra pax hominibus bonae voluntatis xyz');
+        $this->assertNotFound('xyz gloria');
+    }
+
+    // Sous PostgreSQL, la mise à jour du texte verrouille les chants avant de les relire (revue de la PR) : un chant enregistré
+    // au même moment passe avant ou après, et son texte n'est pas écrasé par un calcul fait sur ses anciennes strophes
+    public function test_the_refresh_locks_the_songs_on_postgresql(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Le verrou FOR UPDATE n\'existe pas sous SQLite : à vérifier sous PostgreSQL (CI).');
+        }
+
+        $category = $this->category('Louange');
+        $this->song(['title' => 'Gloria', 'category_ids' => [$category,],]);
+        $this->signIn($this->admin);
+        $queries = [];
+        DB::listen(function ($query) use (&$queries) {
+            $queries[] = strtolower($query->sql);
+        });
+
+        $this->putJson("/api/song-categories/{$category}", ['name' => 'Gratitude', 'color' => '#6a8fd0', 'family' => 'theme',])->assertOk();
+
+        $this->assertNotEmpty(array_filter($queries, fn (string $sql) => str_contains($sql, 'from "songs"') && str_contains($sql, 'for update')));
     }
 
     // Le nombre de requêtes ne dépend pas du nombre de lignes, même trouvées par leurs paroles
