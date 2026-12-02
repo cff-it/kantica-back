@@ -1244,7 +1244,8 @@ public function toDTO(): CheckInDTO
   envoyée sans `reading`), `MassReadingsMigrationTest`, `MassPartsTest`, `ChoirSettingsTest` (calendrier) ; analyse des vraies
   réponses de l'AELF du 2 décembre, du 6, du 8 et du 25 décembre 2026 et du 28 mars 2027 (relevées hors du dépôt, jamais
   enregistrées) ; suite complète sous SQLite (1668 réussis, 14 ignorés) et sous PostgreSQL (1682 réussis), `pint --test` ;
-  migration jouée sur la base de dev, AELF joint depuis le conteneur du back. **Non vérifié** : l'AELF depuis Railway.
+  migration jouée sur la base de dev, AELF joint depuis le conteneur du back. En préprod (3 décembre 2026) : « Nouvelle
+  messe » propose « 2e dimanche de l'Avent » pour le 6 décembre, nom de l'AELF jointe depuis Railway (rien créé).
 
 ### Suggestions de chants (KAN-108, lot 6)
 
