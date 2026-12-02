@@ -79,6 +79,7 @@ class SongAliasesTest extends TestCase
     {
         return [
             'pas une liste'   => ['Minuit, chrétiens', 'aliases', 'Les noms usuels doivent être envoyés sous forme de liste.',],
+            'objet JSON'      => [['a' => 'Minuit, chrétiens', 'b' => 'Minuit, chrétiens',], 'aliases', 'Les noms usuels doivent être envoyés sous forme de liste.',],
             'trop de noms'    => [array_map(fn (int $n) => 'Nom '.$n, range(1, 11)), 'aliases', 'Un chant ne peut pas avoir plus de 10 noms usuels.',],
             'nom vide'        => [['Minuit, chrétiens', '',], 'aliases.1', 'Un nom usuel ne peut pas être vide.',],
             'nom en espaces'  => [['   ',], 'aliases.0', 'Un nom usuel ne peut pas être vide.',],
@@ -153,6 +154,19 @@ class SongAliasesTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.*.title', ['Cantique de Noël',])
             ->assertJsonPath('data.0.matched_alias', 'Minuit, chrétiens');
+    }
+
+    // Le repli ne prend qu'un nom usuel qui contient au moins un mot cherché : « O Holy Night », placé avant et sans rapport
+    // avec « minuit noel », n'est pas montré (revue de la PR)
+    public function test_an_unrelated_usual_name_is_not_shown(): void
+    {
+        Song::create(['title' => 'Minuit', 'aliases' => ['O Holy Night', 'Noël des enfants',],]);
+        $this->actingAsRole(RoleName::Member);
+
+        $this->getJson('/api/songs?search=minuit noel')
+            ->assertOk()
+            ->assertJsonPath('data.*.title', ['Minuit',])
+            ->assertJsonPath('data.0.matched_alias', 'Noël des enfants');
     }
 
     /**

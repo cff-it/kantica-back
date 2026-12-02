@@ -70,7 +70,8 @@ abstract class SongRequest extends FormRequest
             'reference' => ['nullable', 'string', 'max:50', Rule::unique('songs', 'reference')->ignore($this->route('song')),],
             'notes'     => ['nullable', 'string', 'max:'.self::NOTES_MAX_LENGTH,],
             // Noms usuels (KAN-98) : null ou [] : aucun ; absents d'un PUT : inchangés
-            'aliases'   => ['nullable', 'array', 'max:'.self::ALIASES_MAX_COUNT,],
+            // `list` : la règle anti-doublon lit le rang de chaque nom ; un objet JSON (« {"a": "x"} ») est refusé (revue)
+            'aliases'   => ['nullable', 'array', 'list', 'max:'.self::ALIASES_MAX_COUNT,],
             'aliases.*' => ['required', 'string', 'max:255', $this->distinctAliasRule(),],
             // Catégories (KAN-95) : plusieurs possibles ; null ou [] : aucune ; absentes d'un PUT : inchangées
             'category_ids'   => ['nullable', 'array', 'max:'.self::CATEGORIES_MAX_COUNT,],
@@ -114,6 +115,7 @@ abstract class SongRequest extends FormRequest
             'notes.string'             => 'Les notes doivent être un texte.',
             'notes.max'                => 'Les notes ne peuvent pas dépasser :max caractères.',
             'aliases.array'            => 'Les noms usuels doivent être envoyés sous forme de liste.',
+            'aliases.list'             => 'Les noms usuels doivent être envoyés sous forme de liste.',
             'aliases.max'              => 'Un chant ne peut pas avoir plus de :max noms usuels.',
             'aliases.*.required'       => 'Un nom usuel ne peut pas être vide.',
             'aliases.*.string'         => 'Un nom usuel doit être un texte.',
