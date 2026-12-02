@@ -6,6 +6,7 @@ use App\Models\Song;
 use App\Models\SongCategory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Validation\ValidationException;
 
 class SongRepository
 {
@@ -63,16 +64,25 @@ class SongRepository
     /**
      * Catégories du chant (KAN-95) : la liste remplace les précédentes. À appeler dans une transaction : les catégories
      * sont verrouillées en lecture avant d'être posées, pour qu'une suppression simultanée (DeleteSongCategoryAction, qui
-     * verrouille la catégorie) passe avant ou après ; une catégorie supprimée juste avant n'est simplement pas posée, au
-     * lieu d'une clé étrangère vers une ligne disparue (erreur 500).
+     * verrouille la catégorie) passe avant ou après. Une catégorie supprimée entre la validation et ce verrou donne un 422
+     * sur `category_ids`, et la transaction annule tout l'enregistrement : plutôt qu'une clé étrangère vers une ligne
+     * disparue (erreur 500), ou un chant enregistré sans elle sans que le client le sache (revue de la PR).
      *
      * @param  list<int>  $categoryIds
+     *
+     * @throws ValidationException si une catégorie demandée n'existe plus
      */
     public function setCategories(Song $song, array $categoryIds): void
     {
         $existing = $categoryIds === []
             ? []
             : SongCategory::query()->whereKey($categoryIds)->sharedLock()->pluck('id')->all();
+
+        if (count($existing) !== count($categoryIds)) {
+            throw ValidationException::withMessages([
+                'category_ids' => ['Une catégorie choisie vient d\'être supprimée : rechargez le chant.',],
+            ]);
+        }
 
         $song->categories()->sync($existing);
     }

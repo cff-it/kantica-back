@@ -389,12 +389,14 @@ public function toDTO(): CheckInDTO
   unique que **dans sa famille** (index unique `song_categories_family_name_unique`, contrôle sans casse ni accents dans la
   requête). Couleur : une par catégorie ; les temps ont leur couleur liturgique fixe (violet `#6b3fa0` pour l'Avent et le
   Carême, or `#c9a227` pour Noël et Pâques, vert `#2e7d4f` pour le Temps ordinaire), l'ordinaire de départ le Bleu CFF.
-- **Migration** `2026_12_02_000000` (données conservées) : un thème nommé comme l'un des cinq temps (sans casse ni accents)
-  devient ce temps, avec son identifiant et ses chants ; plusieurs thèmes pour un même temps (« Noël » et « Noel ») se fondent
-  dans le premier, liens des chants reportés sans doublon. Les temps absents sont créés, les autres thèmes restent des thèmes,
-  l'ordinaire de départ est créé. Rejouée, elle ne recrée rien. Son `down()` rend les thèmes (l'ordinaire part avec ses
-  liens) ; il s'arrête avant tout changement, en les listant, si deux familles ont une catégorie du même nom (le nom
-  redeviendrait unique dans toute la table, revue de la PR). Sur la base de dev, « Carême » et « Temps ordinaire » étaient des thèmes (jeu de démonstration) : ils deviennent des
+- **Migration** `2026_12_02_000000` (données conservées) : un thème nommé comme l'un des cinq temps ou comme un moment de
+  l'ordinaire de départ (sans casse ni accents) passe dans cette famille, avec son identifiant et ses chants, sous le nom
+  canonique ; plusieurs thèmes pour une même catégorie (« Noël » et « Noel ») se fondent dans le premier, liens des chants
+  reportés sans doublon. Les catégories de départ absentes sont créées, les autres thèmes restent des thèmes. Rejouée, elle ne
+  recrée rien. Son `down()` ne supprime rien : chaque catégorie, de toute famille (l'ordinaire ajouté ou reclassé par l'admin
+  compris), redevient un thème avec ses chants (revue de la PR) ; il s'arrête avant tout changement, en les listant, si deux
+  familles ont une catégorie du même nom (le nom redeviendrait unique dans toute la table). Rejouée après un `down()`, la
+  migration reprend les thèmes de même nom ; une catégorie de l'ordinaire ajoutée par l'admin reste alors un thème. Sur la base de dev, « Carême » et « Temps ordinaire » étaient des thèmes (jeu de démonstration) : ils deviennent des
   temps, d'où la règle « tout thème nommé comme l'un des cinq temps » plutôt que les seuls Avent, Noël et Pâques du ticket.
 - Ordre partout (`SongCategoryOrder`, expressions SQL valables sous PostgreSQL et SQLite) : temps dans l'ordre de l'année, puis
   ordinaire et thèmes dans l'ordre de leur création (l'ordinaire de départ suit l'ordre de la messe).
@@ -413,16 +415,18 @@ public function toDTO(): CheckInDTO
   : `/api/liturgical-themes`, `theme_ids`, `themes`, `?theme=` (les PR back et front sont fusionnées l'une après l'autre).
 - Course entre une suppression et l'enregistrement d'un chant : `SongRepository::setCategories` verrouille en lecture
   (`FOR SHARE`) les catégories qu'il pose, `DeleteSongCategoryAction` verrouille la catégorie (`FOR UPDATE`) avant de la lire :
-  l'un passe avant l'autre ; une catégorie supprimée juste avant n'est simplement pas posée (au lieu d'une clé étrangère vers
-  une ligne disparue, erreur 500).
+  l'un passe avant l'autre. Une catégorie supprimée entre la validation et ce verrou donne un 422 sur `category_ids` (« Une
+  catégorie choisie vient d'être supprimée : rechargez le chant. ») et rien n'est enregistré, plutôt qu'une clé étrangère
+  vers une ligne disparue (erreur 500) ou un chant enregistré sans elle à l'insu du client (revue de la PR).
 - Requêtes Bruno `songs/song-categories`, `-create`, `-update`, `-delete` (après `list`), et `create`, `update`, `list`.
 - **Vérifié** : `SongCategoriesTest` (ordre par famille, `songs_count`, droits, ajout, temps refusé à l'ajout, à la
   modification et à la suppression, reclassement, nom unique dans la famille sans casse ni accents, même nom dans une autre
-  famille, suppression, champs invalides, 404, course convertie en 422, catégorie supprimée avant l'enregistrement, verrous
-  sous PostgreSQL), `SongCategoryTest` (catégories d'un chant : plusieurs familles et leur ordre, remplacement, retrait,
+  famille, suppression, champs invalides, 404, course convertie en 422, catégorie supprimée avant l'enregistrement refusée,
+  verrous sous PostgreSQL), `SongCategoryTest` (catégories d'un chant : plusieurs familles et leur ordre, remplacement, retrait,
   inchangées sans `category_ids`, filtre, une seule requête, jeu de démonstration), `SongCategoriesMigrationTest` (conversion
-  avec chants conservés et fusion de « Noël » et « Noel », retour arrière, et les deux tests de la migration des couleurs de
-  KAN-23, rejoués après le `down()` de celle-ci), suite complète sous SQLite (1256 réussis, 6 ignorés).
+  avec chants conservés, fusion de « Noël » et « Noel », thème « communion » repris par l'ordinaire, retour arrière sans
+  perte puis migration rejouée, arrêt sur un nom partagé par deux familles, et les deux tests de la migration des couleurs de
+  KAN-23, rejoués après le `down()` de celle-ci), suite complète sous SQLite (1257 réussis, 6 ignorés), `tests/Feature/Song` sous PostgreSQL.
 
 ### Thèmes liturgiques (KAN-23) — remplacés par les catégories (KAN-95)
 

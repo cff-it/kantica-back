@@ -19,6 +19,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -406,16 +407,26 @@ class SongCategoriesTest extends TestCase
         );
     }
 
-    // Une catégorie supprimée entre la validation d'un chant et son enregistrement n'est simplement pas posée
-    public function test_a_category_deleted_before_the_save_is_not_attached(): void
+    // Une catégorie supprimée entre la validation d'un chant et son enregistrement : 422 sur `category_ids`, rien n'est
+    // posé (la transaction de l'enregistrement annule le reste), plutôt qu'un chant enregistré sans elle à l'insu du client
+    public function test_a_category_deleted_before_the_save_is_refused(): void
     {
         $song = Song::create(['title' => 'Gloria',]);
+        $song->categories()->attach($this->categoryId('Noël'));
         $marial = $this->categoryId('Marial');
         SongCategory::whereKey($marial)->delete();
 
-        DB::transaction(fn () => app(SongRepository::class)->setCategories($song, [$marial, $this->categoryId('Avent'),]));
+        try {
+            DB::transaction(fn () => app(SongRepository::class)->setCategories($song, [$marial, $this->categoryId('Avent'),]));
+            $this->fail('La catégorie disparue aurait dû être refusée.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(
+                ['category_ids' => ['Une catégorie choisie vient d\'être supprimée : rechargez le chant.',],],
+                $exception->errors(),
+            );
+        }
 
-        $this->assertSame(['Avent',], $song->fresh()->categories->pluck('name')->all());
+        $this->assertSame(['Noël',], $song->fresh()->categories->pluck('name')->all());
     }
 
     // Sous PostgreSQL, la suppression verrouille la catégorie, et l'enregistrement d'un chant verrouille en lecture celles

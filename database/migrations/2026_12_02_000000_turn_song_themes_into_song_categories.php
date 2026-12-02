@@ -49,11 +49,11 @@ return new class extends Migration
         });
 
         foreach (self::SEASONS as $code => [$name, $color]) {
-            $this->makeSeason($code, $name, $color);
+            $this->claim($name, 'season', $code, $color);
         }
 
         foreach (self::ORDINARY as $name) {
-            $this->insert($name, self::ORDINARY_COLOR, 'ordinary', null);
+            $this->claim($name, 'ordinary', null, null);
         }
 
         Schema::table('song_categories', function (Blueprint $table) {
@@ -62,14 +62,14 @@ return new class extends Migration
         });
     }
 
-    // Retour aux thèmes : les catégories de l'ordinaire n'existaient pas, elles partent avec leurs liens ; les temps
-    // redeviennent des thèmes. Le nom redevient unique dans toute la table : deux catégories de même nom dans deux
-    // familles (un thème « Noël » ajouté à côté du temps) ne peuvent pas redevenir des thèmes. Comme les autres migrations,
-    // on s'arrête avant tout changement et on les liste, pour les corriger à la main (revue de la PR)
+    // Retour aux thèmes, sans rien supprimer : chaque catégorie, de toute famille, redevient un thème avec ses chants (y
+    // compris l'ordinaire créé ou reclassé par l'admin depuis, revue de la PR). Le nom redevient unique dans toute la
+    // table : deux catégories de même nom dans deux familles (un thème « Noël » ajouté à côté du temps) ne peuvent pas
+    // redevenir des thèmes. Comme les autres migrations, on s'arrête avant tout changement et on les liste, pour les
+    // corriger à la main. Rejouée ensuite, la migration reprend les thèmes de même nom (voir `claim`)
     public function down(): void
     {
         $duplicates = DB::table('song_categories')
-            ->where('family', '!=', 'ordinary')
             ->select('name')
             ->groupBy('name')
             ->havingRaw('COUNT(*) > 1')
@@ -81,10 +81,6 @@ return new class extends Migration
                 'Catégories de même nom dans deux familles, à corriger avant le retour aux thèmes : '.$duplicates->implode(', ').'.',
             );
         }
-
-        $ordinary = DB::table('song_categories')->where('family', 'ordinary')->pluck('id');
-        DB::table('song_song_category')->whereIn('song_category_id', $ordinary)->delete();
-        DB::table('song_categories')->whereIn('id', $ordinary)->delete();
 
         Schema::table('song_categories', function (Blueprint $table) {
             $table->dropUnique(['family', 'name',]);
@@ -107,15 +103,22 @@ return new class extends Migration
         Schema::rename('song_categories', 'song_themes');
     }
 
-    // Un thème nommé comme le temps (sans tenir compte de la casse ni des accents) devient ce temps : il garde son
-    // identifiant et ses chants. S'il y en a plusieurs (« Noël » et « Noel »), leurs chants rejoignent le premier, sans
-    // doublon, et les autres disparaissent. Sans thème de ce nom, le temps est créé
-    private function makeSeason(string $code, string $name, string $color): void
+    // Une catégorie de départ (temps ou ordinaire) reprend le thème de même nom (sans tenir compte de la casse ni des
+    // accents) : il passe dans sa famille avec son identifiant et ses chants, sous le nom canonique ; un temps prend en plus
+    // son code et sa couleur liturgique, un moment de l'ordinaire garde la sienne. S'il y en a plusieurs (« Noël » et
+    // « Noel »), leurs chants rejoignent le premier, sans doublon, et les autres disparaissent. Sans thème de ce nom, la
+    // catégorie est créée (couleur liturgique pour un temps, Bleu CFF pour l'ordinaire). Rejouée, la migration ne recrée
+    // donc rien
+    private function claim(string $name, string $family, ?string $code, ?string $color): void
     {
+        if (DB::table('song_categories')->where('family', $family)->where('name', $name)->exists()) {
+            return;
+        }
+
         $matches = $this->themesNamed($name);
 
         if ($matches->isEmpty()) {
-            $this->insert($name, $color, 'season', $code);
+            $this->insert($name, $color ?? self::ORDINARY_COLOR, $family, $code);
 
             return;
         }
@@ -124,9 +127,9 @@ return new class extends Migration
 
         DB::table('song_categories')->where('id', $keptId)->update([
             'name'       => $name,
-            'color'      => $color,
-            'family'     => 'season',
+            'family'     => $family,
             'code'       => $code,
+            ...($color === null ? [] : ['color' => $color,]),
             'updated_at' => now(),
         ]);
 

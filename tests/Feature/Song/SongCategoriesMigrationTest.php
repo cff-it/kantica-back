@@ -27,6 +27,10 @@ class SongCategoriesMigrationTest extends TestCase
         $noelWithoutAccent = $this->insertTheme('noel');
         $eucharistie = $this->insertTheme('Eucharistie');
         $noel = $this->themeId('Noël');
+        // Un thème nommé comme un moment de l'ordinaire, à la casse près, le devient avec ses chants
+        $communion = $this->themeId('Communion');
+        DB::table('song_themes')->where('id', $communion)->update(['name' => 'communion',]);
+        $panis = $this->songWithThemes('Panis angelicus', [$communion,]);
         $adeste = $this->songWithThemes('Adeste fideles', [$noel,]);
         $minuit = $this->songWithThemes('Minuit, chrétiens', [$noelWithoutAccent,]);
         $both = $this->songWithThemes('Il est né', [$noel, $noelWithoutAccent,]);
@@ -54,14 +58,21 @@ class SongCategoriesMigrationTest extends TestCase
         );
         $this->assertSame('#2e7d4f', DB::table('song_categories')->where('code', 'ordinary')->value('color'));
         $this->assertSame(17, DB::table('song_categories')->where('family', 'ordinary')->count());
+        $this->assertSame(['family' => 'ordinary', 'name' => 'Communion',], $this->category($communion, ['family', 'name',]));
+        $this->assertSame([$communion,], $this->categoryIdsOf($panis));
         $this->assertSame(['Pentecôte', 'Marial', 'Eucharistie',], DB::table('song_categories')->where('family', 'theme')->orderBy('id')->pluck('name')->all());
     }
 
-    // Retour aux thèmes : tables et colonne d'origine, les temps redeviennent des thèmes, l'ordinaire part
-    public function test_the_migration_can_be_rolled_back(): void
+    // Retour aux thèmes sans rien perdre : tables et colonne d'origine, chaque catégorie (temps, ordinaire de départ ou
+    // ajouté par l'admin, thème) redevient un thème avec ses chants. Rejouée, la migration reprend les thèmes de même nom
+    public function test_the_migration_can_be_rolled_back_without_losing_anything(): void
     {
+        $kyrie = DB::table('song_categories')->where('name', 'Kyrie')->value('id');
+        $lucernaire = DB::table('song_categories')->insertGetId([
+            'uuid' => (string) Str::uuid(), 'name' => 'Lucernaire', 'color' => '#123456', 'family' => 'ordinary', 'created_at' => now(), 'updated_at' => now(),
+        ]);
         $song = Song::create(['title' => 'Kyrie',]);
-        $song->categories()->attach(DB::table('song_categories')->whereIn('name', ['Kyrie', 'Avent',])->pluck('id'));
+        $song->categories()->attach([$kyrie, $lucernaire, DB::table('song_categories')->where('name', 'Avent')->value('id'),]);
 
         $this->categoriesMigration()->down();
 
@@ -69,12 +80,19 @@ class SongCategoriesMigrationTest extends TestCase
         $this->assertTrue(Schema::hasColumn('song_song_theme', 'song_theme_id'));
         $this->assertFalse(Schema::hasTable('song_categories'));
         $this->assertFalse(Schema::hasColumn('song_themes', 'family'));
-        $this->assertSame(['Avent',], DB::table('song_song_theme')
+        $this->assertSame(25, DB::table('song_themes')->count());
+        $this->assertEqualsCanonicalizing(['Avent', 'Kyrie', 'Lucernaire',], DB::table('song_song_theme')
             ->join('song_themes', 'song_themes.id', '=', 'song_song_theme.song_theme_id')
             ->where('song_id', $song->id)
             ->pluck('name')
             ->all());
-        $this->assertSame(7, DB::table('song_themes')->count());
+
+        $this->categoriesMigration()->up();
+
+        $this->assertSame(['family' => 'ordinary', 'name' => 'Kyrie',], $this->category($kyrie, ['family', 'name',]));
+        $this->assertSame('theme', DB::table('song_categories')->where('id', $lucernaire)->value('family'));
+        $this->assertSame(25, DB::table('song_categories')->count());
+        $this->assertSame(3, DB::table('song_song_category')->where('song_id', $song->id)->count());
     }
 
     // Retour aux thèmes impossible quand deux familles ont une catégorie du même nom (le nom redeviendrait unique) : la
@@ -93,7 +111,7 @@ class SongCategoriesMigrationTest extends TestCase
         }
 
         $this->assertTrue(Schema::hasTable('song_categories'));
-        $this->assertSame(17, DB::table('song_categories')->where('family', 'ordinary')->count());
+        $this->assertSame(25, DB::table('song_categories')->count());
     }
 
     // Migration des couleurs (KAN-23) : elle ne fusionne pas des thèmes en double, elle s'arrête et les liste
@@ -124,7 +142,7 @@ class SongCategoriesMigrationTest extends TestCase
 
         $migration->up();
 
-        $this->assertSame(8, DB::table('song_themes')->count());
+        $this->assertSame(25, DB::table('song_themes')->count());
         $this->assertSame('#c9a227', DB::table('song_themes')->where('name', 'Noël')->value('color'));
         $this->assertSame('#5f6675', DB::table('song_themes')->where('name', 'Toussaint')->value('color'));
     }
