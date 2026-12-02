@@ -10,14 +10,15 @@ use App\Models\MassPart;
 use App\Models\MassSong;
 
 /**
- * Assemblage du programme d'une messe déjà chargée avec sa composition (`parts.type`, `parts.massSong.song.sections`,
- * `parts.massSong.sections`) : les parties dans l'ordre liturgique (US-17), puis, pour chaque cantique, ses sections cochées
+ * Assemblage du programme d'une messe déjà chargée avec sa composition (`parts.massSong.song.sections`,
+ * `parts.massSong.sections`) : les éléments qui acceptent un chant, dans leur ordre (US-17, KAN-107), nommés par leur libellé
+ * (« Chant d'entrée »), puis, pour chaque chant, ses strophes cochées
  * dans l'ordre de chant (US-18), un refrain répété autant de fois qu'il revient. Partagé par le programme des membres et le
  * PPTX (BuildMassProgramAction, KAN-5 et KAN-19) et par le programme public (ShowPublicMassAction, KAN-11), qui charge la
  * messe par son jeton : une seule lecture (revue de la PR de KAN-11).
  *
  * Une partie sans cantique, ou dont aucune section n'est cochée, ne donne aucune diapositive (« partie ignorée »). Le
- * surtitre d'une diapositive est « Partie · Section » (« Entrée · Refrain », « Entrée · Couplet 2 ») ; pour un cantique
+ * surtitre d'une diapositive est « Élément · Strophe » (« Chant d'entrée · Refrain », « Chant d'entrée · Couplet 2 ») ; pour un chant
  * d'une seule section (« Texte complet » : Kyrie, Sanctus), le nom de la partie seul.
  */
 final class MassProgramBuilder
@@ -27,14 +28,16 @@ final class MassProgramBuilder
         $parts = [];
         $slides = [];
 
-        foreach ($mass->parts->values() as $index => $part) {
+        // Les éléments qui n'acceptent pas de chant (lectures, annonces…, KAN-107) n'ont pas encore de diapositive : le
+        // programme et le PPTX les ajouteront avec leur texte (KAN-112)
+        foreach ($mass->parts->filter(fn (MassPart $part) => $part->allows_song)->values() as $index => $part) {
             $massSong = $part->massSong;
             $partSlides = $massSong === null ? [] : self::slides($part, $massSong);
 
             $parts[] = new MassProgramPartDTO(
                 id: $part->id,
                 number: $index + 1,
-                name: $part->type->name,
+                name: $part->label,
                 songId: $massSong?->song->id,
                 songTitle: $massSong?->song->title,
                 summary: $massSong === null
@@ -56,7 +59,7 @@ final class MassProgramBuilder
         $sections = $massSong->song->sections->values();
         $labels = array_combine($sections->pluck('id')->all(), SectionLabels::of($sections));
         $byId = $sections->keyBy('id');
-        $partName = $part->type->name;
+        $partName = $part->label;
         $slides = [];
 
         foreach ($massSong->sections as $item) {
@@ -66,7 +69,7 @@ final class MassProgramBuilder
                 continue;
             }
 
-            // « Entrée · Couplet 2 », « Entrée · Refrain », « Entrée · Pont » (libellé de la strophe, KAN-97) ; le nom de la
+            // « Chant d'entrée · Couplet 2 », « Chant d'entrée · Refrain », « Chant d'entrée · Pont » (libellé de la strophe, KAN-97) ; le nom de la
             // partie seul pour un chant d'une seule strophe
             $label = $sections->count() === 1 ? $partName : $partName.' · '.$labels[$section->id];
             $layout = SlideLyrics::paginate($section->lyrics);

@@ -29,7 +29,7 @@ class SongUsageRepository
             ->orderByDesc('masses.id')
             ->orderBy('mass_songs.id')
             ->limit($limit)
-            ->get(['masses.id as mass_id', 'masses.date', 'masses.liturgical_name', 'mass_part_types.name as part',]);
+            ->get(['masses.id as mass_id', 'masses.date', 'masses.liturgical_name', 'mass_parts.label as part',]);
     }
 
     private function sungUntil(int $songId, CarbonInterface $day): Builder
@@ -37,7 +37,6 @@ class SongUsageRepository
         return DB::table('mass_songs')
             ->join('mass_parts', 'mass_parts.id', '=', 'mass_songs.mass_part_id')
             ->join('masses', 'masses.id', '=', 'mass_parts.mass_id')
-            ->join('mass_part_types', 'mass_part_types.id', '=', 'mass_parts.mass_part_type_id')
             ->where('mass_songs.song_id', $songId)
             ->whereDate('masses.date', '<=', $day);
     }

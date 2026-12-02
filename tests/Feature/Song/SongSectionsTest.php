@@ -860,12 +860,13 @@ class SongSectionsTest extends TestCase
     {
         $massId = DB::table('masses')->insertGetId(['uuid' => (string) Str::uuid(), 'date' => '2026-12-06',]);
         // « Entrée » existe déjà : la migration 2026_11_30_000001 crée les sept types de partie, dont le nom est unique (KAN-21)
-        $typeId = DB::table('mass_part_types')->where('name', 'Entrée')->value('id')
-            ?? DB::table('mass_part_types')->insertGetId(['name' => 'Entrée',]);
+        $typeId = DB::table('mass_part_types')->where('name', 'Chant d\'entrée')->value('id')
+            ?? DB::table('mass_part_types')->insertGetId(['name' => 'Chant d\'entrée',]);
         $partId = DB::table('mass_parts')->insertGetId([
             'uuid'              => (string) Str::uuid(),
             'mass_id'           => $massId,
             'mass_part_type_id' => $typeId,
+            'label'             => 'Chant d\'entrée',
         ]);
         $massSongId = DB::table('mass_songs')->insertGetId(['mass_part_id' => $partId, 'song_id' => $song->id,]);
 

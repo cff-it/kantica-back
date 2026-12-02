@@ -7,6 +7,7 @@ use App\Http\Controllers\EventController;
 use App\Http\Controllers\LibrettoController;
 use App\Http\Controllers\MassController;
 use App\Http\Controllers\MassSettingController;
+use App\Http\Controllers\MassStructureController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MemberProfileController;
 use App\Http\Controllers\PaymentController;
@@ -21,6 +22,7 @@ use App\Http\Controllers\UserImportController;
 use App\Models\Event;
 use App\Models\Libretto;
 use App\Models\Mass;
+use App\Models\MassPartType;
 use App\Models\MassSetting;
 use App\Models\Song;
 use App\Models\SongCategory;
@@ -187,6 +189,14 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
         Route::delete('/{song}', [SongController::class, 'destroy'])
             ->can('delete', Song::class);
     });
+
+    // ── Structure des messes ────────────────────────────────────────────
+    // Structure de la chorale (KAN-107) : ses éléments dans l'ordre, lus par les trois rôles, réglés par l'admin et la
+    // secrétaire (« Réglages des messes »), la liste complète d'un coup. Une nouvelle messe en recopie les éléments
+    Route::get('/mass-structure', [MassStructureController::class, 'index'])
+        ->can('viewAny', MassPartType::class);
+    Route::put('/mass-structure', [MassStructureController::class, 'update'])
+        ->can('update', MassPartType::class);
 
     // ── Liturgie messes ─────────────────────────────────────────────────
     // Messes (KAN-21, US-16) : lecture, création et modification pour les trois rôles (MassPolicy) ; suppression par le

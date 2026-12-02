@@ -36,7 +36,7 @@ class AssignSongToMassPartTest extends TestCase
         $this->seed(RoleSeeder::class);
         $this->member = $this->userWithRole(RoleName::Member);
         $this->mass = $this->createMass($this->member);
-        $this->entry = $this->part($this->mass, 'Entrée');
+        $this->entry = $this->part($this->mass, 'Chant d\'entrée');
     }
 
     public function test_a_song_is_assigned_with_the_repertoire_order(): void
@@ -146,7 +146,7 @@ class AssignSongToMassPartTest extends TestCase
         $song = $this->venezDivinMessie();
         Sanctum::actingAs($this->member);
 
-        $this->putJson("/api/masses/{$this->mass->uuid}/parts/{$this->part($other, 'Entrée')->id}/song", ['song_id' => $song->id,])
+        $this->putJson("/api/masses/{$this->mass->uuid}/parts/{$this->part($other, 'Chant d\'entrée')->id}/song", ['song_id' => $song->id,])
             ->assertNotFound();
         $this->putJson("/api/masses/{$this->mass->uuid}/parts/999/song", ['song_id' => $song->id,])->assertNotFound();
         $this->putJson("/api/masses/0d8a1c2e-5b7f-4e3a-9c6d-2f1e0a9b8c7d/parts/{$this->entry->id}/song", ['song_id' => $song->id,])->assertNotFound();

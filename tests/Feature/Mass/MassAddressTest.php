@@ -107,7 +107,7 @@ class MassAddressTest extends TestCase
     {
         Sanctum::actingAs($this->userWithRole(RoleName::Admin));
         $song = $this->createSong('Venez, divin Messie', [[SectionType::Verse,],]);
-        $part = $this->part($this->mass, 'Entrée');
+        $part = $this->part($this->mass, 'Chant d\'entrée');
         $body = [
             'date'            => '2026-12-06',
             'liturgical_name' => '2e dimanche de l\'Avent',

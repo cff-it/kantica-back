@@ -17,7 +17,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Messe (KAN-21, US-16) : date, nom liturgique et cycle des lectures, saisis à la création ; le temps liturgique se déduit
- * de la date. Ses parties (Entrée … Envoi) sont créées vides avec elle (CreateMassAction).
+ * de la date. Ses éléments, copie de la structure des messes (KAN-107 : Chant d'entrée … Envoi), sont créés vides avec elle
+ * (CreateMassAction).
  *
  * @property int $id
  * @property string $uuid
@@ -57,10 +58,10 @@ class Mass extends Model
         ];
     }
 
-    // Parties dans l'ordre liturgique : créées dans cet ordre, elles se lisent par identifiant
+    // Éléments dans leur ordre (KAN-107) : leur place dans la messe, puis leur identifiant
     public function parts(): HasMany
     {
-        return $this->hasMany(MassPart::class)->orderBy('id');
+        return $this->hasMany(MassPart::class)->orderBy('position')->orderBy('id');
     }
 
     public function roleAssignments(): HasMany

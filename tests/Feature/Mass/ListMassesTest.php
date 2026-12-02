@@ -122,7 +122,8 @@ class ListMassesTest extends TestCase
             ->assertJsonPath('data.0.liturgical_name', '1er dimanche de l\'Avent')
             ->assertJsonPath('data.0.prayer_cycle', 'B')
             ->assertJsonPath('data.0.liturgical_season', 'advent')
-            ->assertJsonPath('data.0.parts_count', 7)
+            // Les éléments qui acceptent un chant (KAN-107 : 18 sur les 21 de la structure), et ceux qui en ont un
+            ->assertJsonPath('data.0.parts_count', 18)
             ->assertJsonPath('data.0.ready_parts_count', 2)
             ->assertJsonMissingPath('data.0.parts');
     }

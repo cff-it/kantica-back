@@ -23,7 +23,8 @@ class MassResource extends JsonResource
             'notes'             => $this->notes,
             // Statut du programme (KAN-110) : `draft`, `ready` ou `done` (prêt et date passée)
             'status'            => $this->effectiveStatus()->value,
-            // Liste des messes (KAN-21, colonne « Chants » : « 5 / 7 parties ») : parties, et celles qui ont un cantique
+            // Liste des messes (KAN-21, colonne « Chants » : « 5 / 18 chants ») : les éléments qui acceptent un chant (KAN-107),
+            // et ceux qui en ont un
             'parts_count'       => $this->whenCounted('parts'),
             'ready_parts_count' => $this->whenCounted('ready_parts'),
             'parts'           => MassPartResource::collection($this->whenLoaded('parts')),

@@ -1,0 +1,61 @@
+meta {
+  name: update
+  type: http
+  seq: 2
+}
+
+put {
+  url: {{baseUrl}}/mass-structure
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "elements": [
+      { "id": null, "label": "Accueil", "kind": "annonce", "category_id": null, "sunday_only": false, "allows_song": false, "allows_text": true }
+    ]
+  }
+}
+
+script:pre-request {
+  // La structure lue par `list`, précédée d'un élément « Accueil » : rien n'est retiré
+  const elements = JSON.parse(bru.getVar("structureElements") || "[]").map((element) => ({
+    id: element.id,
+    label: element.label,
+    kind: element.kind,
+    category_id: element.category ? element.category.id : null,
+    sunday_only: element.sunday_only,
+    allows_song: element.allows_song,
+    allows_text: element.allows_text,
+  }));
+  req.setBody({ elements: [req.getBody().elements[0], ...elements.filter((element) => element.label !== "Accueil")] });
+}
+
+tests {
+  test("structure enregistrée, dans l'ordre envoyé", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data[0].label).to.equal("Accueil");
+  });
+}
+
+docs {
+  Structure des messes (KAN-107) : **admin et secrétaire** (403 sinon). Lancer d'abord `list`, qui range la structure dans
+  `structureElements` : la requête la renvoie, précédée d'un élément « Accueil » (déjà présent : il est remplacé).
+
+  - `elements` : la liste complète, dans l'ordre (1 à 50). Un élément sans `id` est créé ; un élément absent est retiré de la
+    structure (les messes gardent leur copie)
+  - Chaque élément : `label` (obligatoire, 100 caractères, unique sans casse ni accents), `kind`, `category_id` (ordinaire de
+    la liturgie, gardé seulement si l'élément accepte un chant), `sunday_only`, `allows_song`, `allows_text` (ramenés au type :
+    un chant accepte toujours un chant, un autre élément toujours un texte)
+  - Réponse : la structure enregistrée ; 422 pour une liste invalide, un libellé en double, un type inconnu, une catégorie hors
+    de l'ordinaire, un élément retiré entre-temps
+}

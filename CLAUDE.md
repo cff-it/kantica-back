@@ -186,7 +186,7 @@ public function toDTO(): CheckInDTO
 | Module | Actions principales |
 |---|---|
 | **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=` ; KAN-96 : `?libretto=`, tri par page, un nombre seul trouve la page ; KAN-98 : noms usuels cherchés, `matched_alias` ; KAN-99 : `?mass_setting=` ; KAN-101 : recherche en SQL dans tout le chant, `match` ; KAN-102 : `categories[]`, `with_score`, `with_video`), `RefreshSongSearchAction` (`app:refresh-song-search`, KAN-101), `ListMassSettingsAction`, `ShowMassSettingAction`, `CreateMassSettingAction`, `UpdateMassSettingAction`, `DeleteMassSettingAction` (`/api/mass-settings`, KAN-99 : messes chantées), `StoreSongScoreAction`, `UpdateSongScoreAction`, `DeleteSongScoreAction`, `OpenSongScoreAction` (partitions, KAN-100), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ListLibrettiAction`, `CreateLibrettoAction`, `UpdateLibrettoAction`, `DeleteLibrettoAction` (`/api/libretti`, KAN-96 : livrets et page d'un chant dans chacun), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
-| **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `SetMassStatusAction` (`PUT /api/masses/{mass}/status`, KAN-110 : statut du programme, qui remplace le partage de KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{uuid}` et `/parts/{part}`, sans connexion, KAN-11, par UUID depuis KAN-105), `ResolveLegacyMassLinkAction` (`GET /api/public/masses/{token}` : ancien lien de partage vers l'UUID, KAN-105) ; toutes les routes `/api/masses/{mass}` désignent la messe par son UUID (KAN-105), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) |
+| **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `ListMassStructureAction` et `UpdateMassStructureAction` (`GET` et `PUT /api/mass-structure`, KAN-107 : structure des messes de la chorale, recopiée par chaque nouvelle messe), `SetMassStatusAction` (`PUT /api/masses/{mass}/status`, KAN-110 : statut du programme, qui remplace le partage de KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{uuid}` et `/parts/{part}`, sans connexion, KAN-11, par UUID depuis KAN-105), `ResolveLegacyMassLinkAction` (`GET /api/public/masses/{token}` : ancien lien de partage vers l'UUID, KAN-105) ; toutes les routes `/api/masses/{mass}` désignent la messe par son UUID (KAN-105), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) |
 | **Préférences** | `ShowPreferencesAction`, `UpdatePreferencesAction` (`GET` et `PATCH /api/me/preferences`, KAN-103 : informations de la liste du répertoire, thème, taille du texte des paroles) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté) |
@@ -1036,6 +1036,55 @@ public function toDTO(): CheckInDTO
   ancien lien vers l'UUID d'une messe prête, 404 pour celui d'un brouillon, une seule lecture de la messe, limite de 60
   appels), valeur qui n'est pas un UUID jamais cherchée,
   `MassStatusTest` (programme prêt lisible à l'adresse, plus de jeton créé), tous les tests des messes passés aux UUID.
+
+### Structure des messes (KAN-107, lot 6, premier temps)
+
+- Décisions du cadrage du lot 6 (2 décembre 2026) : **une seule structure**, celle de la chorale, réglée par l'admin et la
+  secrétaire (« Réglages des messes ») ; chaque élément a un libellé, un type (`MassElementKind` : `chant`, `lecture`,
+  `priere`, `annonce`, `antienne`, `autre`), la catégorie de l'ordinaire d'un chant (KAN-95, pour les suggestions de KAN-108),
+  « Dimanche seulement » (servira à KAN-106) et ce qu'il accepte en plus de son contenu : un chant facultatif pour un élément
+  non chanté (psaume, prière universelle : `allows_song`), un texte pour un chant (Credo, Pater : `allows_text`). Une nouvelle
+  messe **recopie** la structure (libellés copiés) ; ses éléments vivent ensuite sans elle. Le second temps (ajouter, retirer,
+  déplacer des éléments dans une messe, saisir un texte) suivra.
+- **Modèle** : `mass_part_types` (`MassPartType`, nom gardé) est la structure : `name` (le libellé, unique), `position`,
+  `kind`, `song_category_id` (`nullOnDelete`), `sunday_only`, `allows_song`, `allows_text`. `mass_parts` (`MassPart`) porte la
+  copie : `position`, `label`, `kind`, `song_category_id`, `allows_song`, `allows_text`, `text` ; `mass_part_type_id` devient
+  facultatif (`nullOnDelete` : retirer un élément de la structure laisse les messes intactes). `prayer_id` et `antiphon`,
+  jamais saisis, sont retirés. `Mass::parts()` se lit par `position` puis identifiant.
+- **Migration** `2026_12_02_000011` : la structure de la CFF, 21 éléments (Chant d'entrée, Kyrie, Gloria, 1re lecture, Psaume,
+  2e lecture, Acclamation, Évangile, Credo, Prière universelle, Quête, Offertoire, Sanctus, Anamnèse, Pater noster, Paix,
+  Agnus Dei, Communion (chant 1), Communion (chant 2), Action de grâce, Envoi), catégories reprises par leur nom dans
+  l'ordinaire ; « Entrée » devient « Chant d'entrée » et « Communion », « Communion (chant 1) », sous le même identifiant ; un
+  type hors de cette liste reste un chant, après l'Envoi. Les parties existantes reçoivent la copie de leur élément et leur
+  place (ordre de création, comme avant), chants et ordres de chant gardés. Elle s'arrête, sans rien changer, si une partie a
+  une prière ou une antienne, ou si les deux noms d'un renommage existent. Son `down()` rend les sept parties de KAN-21 et
+  s'arrête s'il existe des éléments sans équivalent (messes créées avec la structure).
+- **Routes** (`MassStructureController`, `MassPartTypePolicy`, rôle contrôlé avec la classe) : `GET /api/mass-structure` (trois
+  rôles, `MassStructureElementResource` : `id`, `label`, `kind`, `category` `{id, name}` ou null, `sunday_only`, `allows_song`,
+  `allows_text`) et `PUT /api/mass-structure` (admin et secrétaire, `UpdateMassStructureRequest`) : `{elements: [...]}`, la
+  liste complète dans l'ordre (1 à 50) ; un élément sans `id` est créé, un élément absent retiré. Libellé obligatoire, 100
+  caractères, unique sans casse ni accents ; catégorie de l'ordinaire seulement ; ce qu'un élément accepte est ramené à son
+  type (un chant accepte toujours un chant, un autre élément toujours un texte), et la catégorie n'est gardée que pour un élément
+  qui accepte un chant. Éléments verrouillés pendant l'enregistrement (`allForUpdate`) ; un élément retiré entre la validation
+  et ce verrou donne un 422. Deux libellés échangés d'un envoi passent (noms provisoires avant l'index unique).
+  **Piège relevé** : `validated()` reconstruit la liste règle par règle, et un élément sans `id` arrive après les autres ;
+  `toDTOs()` trie par rang avant de lire l'ordre.
+- **Réponses** : un élément de messe (`MassPartResource`) porte `position`, `label`, `kind`, `category_id`, `allows_song`,
+  `allows_text`, `text` ; **`type` a disparu** (le libellé copié le remplace). Programme, PPTX, programme public, historique
+  d'un chant (`SongUsageRepository`) et paroles publiques lisent le libellé (« Chant d'entrée · Refrain »). Pour l'instant, le
+  programme (et le PPTX) ne liste que les éléments qui acceptent un chant : les lectures et les annonces y viendront avec leur
+  texte (KAN-112). La liste des messes compte les éléments qui acceptent un chant (`parts_count`, 18 pour la structure de
+  départ) et ceux qui en ont un (`ready_parts_count`). La duplication (KAN-24) recopie place, libellé, type, catégorie, ce
+  qu'accepte l'élément et son texte.
+- Requêtes Bruno `mass-structure/list` (range `structureElements`) et `mass-structure/update`.
+- **Vérifié** : `MassStructureTest` (structure de départ et ses types, trois rôles en lecture, admin et secrétaire en
+  modification, membre refusé, ce qu'un élément accepte ramené à son type, échange de deux libellés, messes existantes
+  inchangées, nouvelle messe copiant la structure du moment, dix listes invalides, catégorie hors de l'ordinaire, élément en
+  double, verrou sous PostgreSQL), `MassStructureMigrationTest` (retour aux sept parties, parties existantes devenues des
+  éléments chantés avec leurs chants, arrêt sur une antienne saisie, retour arrière refusé avec des éléments nouveaux ; la
+  conservation des parties ne se vérifie que sous PostgreSQL : sous SQLite, ajouter une clé étrangère reconstruit la table et,
+  dans la transaction d'un test, la cascade viderait les parties), tous les tests des messes passés aux libellés de la
+  structure.
 
 ### Programme et PPTX d'une messe (KAN-5, KAN-19)
 

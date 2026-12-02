@@ -27,7 +27,7 @@ class MassCompositionMigrationTest extends TestCase
     // Une partie avec plusieurs cantiques n'est pas corrigée à la place de l'utilisateur : la migration s'arrête et la liste
     public function test_the_migration_stops_on_parts_with_several_songs(): void
     {
-        $part = $this->part($this->createMass($this->userWithRole(RoleName::Member)), 'Entrée');
+        $part = $this->part($this->createMass($this->userWithRole(RoleName::Member)), 'Chant d\'entrée');
         $migration = $this->uniquePartMigration();
         $migration->down();
         foreach ([$this->venezDivinMessie(), $this->createSong('Rorate caeli'),] as $song) {
@@ -47,7 +47,7 @@ class MassCompositionMigrationTest extends TestCase
 
     public function test_a_part_has_one_song_at_most(): void
     {
-        $part = $this->part($this->createMass($this->userWithRole(RoleName::Member)), 'Entrée');
+        $part = $this->part($this->createMass($this->userWithRole(RoleName::Member)), 'Chant d\'entrée');
         DB::table('mass_songs')->insert(['mass_part_id' => $part->id, 'song_id' => $this->venezDivinMessie()->id,]);
 
         $this->expectException(UniqueConstraintViolationException::class);
@@ -58,7 +58,7 @@ class MassCompositionMigrationTest extends TestCase
     // Un élément écrit sans la colonne (avant KAN-17, ou par une autre voie) est chanté
     public function test_an_order_item_is_selected_by_default(): void
     {
-        $part = $this->part($this->createMass($this->userWithRole(RoleName::Member)), 'Entrée');
+        $part = $this->part($this->createMass($this->userWithRole(RoleName::Member)), 'Chant d\'entrée');
         $song = $this->venezDivinMessie();
         $massSongId = DB::table('mass_songs')->insertGetId(['mass_part_id' => $part->id, 'song_id' => $song->id,]);
 

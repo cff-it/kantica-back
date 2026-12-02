@@ -1,0 +1,46 @@
+meta {
+  name: list
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/mass-structure
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("structureElements", JSON.stringify(res.body.data));
+  }
+}
+
+tests {
+  test("structure des messes, dans l'ordre", function () {
+    expect(res.status).to.equal(200);
+    res.body.data.forEach((element) => expect(element).to.have.keys([
+      "id", "label", "kind", "category", "sunday_only", "allows_song", "allows_text",
+    ]));
+  });
+}
+
+docs {
+  Structure des messes de la chorale (KAN-107) : tout compte validé qui a un rôle (403 sinon). Range la liste dans
+  `structureElements`, pour `update`.
+
+  - Chaque élément : `id`, `label` (« Chant d'entrée », « 1re lecture »), `kind` (`chant`, `lecture`, `priere`, `annonce`,
+    `antienne`, `autre`), `category` (`{id, name}` de l'ordinaire de la liturgie, ou null), `sunday_only`, `allows_song`
+    (toujours vrai pour un chant ; vrai pour le psaume et la prière universelle de départ), `allows_text` (toujours vrai pour un
+    élément non chanté ; vrai pour le Credo et le Pater de départ)
+  - Structure de départ de la CFF : 21 éléments, de « Chant d'entrée » à « Envoi »
+  - Une nouvelle messe en recopie les éléments (libellés copiés) ; ses éléments vivent ensuite sans elle
+}

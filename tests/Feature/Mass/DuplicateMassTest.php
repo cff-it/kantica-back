@@ -38,8 +38,8 @@ class DuplicateMassTest extends TestCase
         // Source de la maquette : refrain entre les couplets, couplet 3 décoché, Kyrie d'une seule section
         $this->venez = $this->venezDivinMessie();
         [$chorus, $verse1, $verse2, $verse3] = $this->venez->sections->all();
-        $this->assignSong($this->source, 'Entrée', $this->venez);
-        $this->orderSections($this->source, 'Entrée', [
+        $this->assignSong($this->source, 'Chant d\'entrée', $this->venez);
+        $this->orderSections($this->source, 'Chant d\'entrée', [
             [$chorus, true,], [$verse1, true,], [$chorus, true,], [$verse2, true,], [$verse3, false,],
         ]);
         $this->assignSong($this->source, 'Kyrie', $this->createSong('Kyrie XVII', [[SectionType::Verse,],]));
@@ -54,15 +54,12 @@ class DuplicateMassTest extends TestCase
             ->assertJsonPath('data.date', '2026-12-06')
             ->assertJsonPath('data.liturgical_name', '2e dimanche de l\'Avent')
             ->assertJsonPath('data.prayer_cycle', 'B')
-            ->assertJsonCount(7, 'data.parts');
+            ->assertJsonCount(21, 'data.parts');
 
         $copy = Mass::findOrFail($response->json('data.id'));
         $this->assertNotSame($this->source->id, $copy->id);
         $this->assertSame($this->composition($this->source), $this->composition($copy));
-        $this->assertSame(
-            ['Entrée', 'Kyrie', 'Offertoire', 'Sanctus', 'Agnus Dei', 'Communion', 'Envoi',],
-            array_column(array_column($response->json('data.parts'), 'type'), 'name'),
-        );
+        $this->assertSame(self::STRUCTURE_LABELS, array_column($response->json('data.parts'), 'label'));
         // Nouveaux identifiants : aucune partie, aucun cantique de messe partagé avec la source
         $this->assertEmpty(array_intersect(
             $copy->parts()->pluck('id')->all(),
@@ -93,7 +90,7 @@ class DuplicateMassTest extends TestCase
         $sourceBefore = $this->composition($this->source);
 
         [$chorus, $verse1] = $this->venez->sections->all();
-        $this->orderSections($copy, 'Entrée', [
+        $this->orderSections($copy, 'Chant d\'entrée', [
             [$verse1, true,], [$chorus, false,], [$this->venez->sections[2], true,], [$this->venez->sections[3], true,],
         ]);
         $this->deleteJson("/api/masses/{$copy->uuid}/parts/{$this->part($copy, 'Kyrie')->id}/song")->assertOk();
@@ -101,7 +98,7 @@ class DuplicateMassTest extends TestCase
         $this->assertSame($sourceBefore, $this->composition($this->source));
 
         $copyBefore = $this->composition($copy);
-        $this->deleteJson("/api/masses/{$this->source->uuid}/parts/{$this->part($this->source, 'Entrée')->id}/song")->assertOk();
+        $this->deleteJson("/api/masses/{$this->source->uuid}/parts/{$this->part($this->source, 'Chant d\'entrée')->id}/song")->assertOk();
 
         $this->assertSame($copyBefore, $this->composition($copy));
     }
@@ -130,7 +127,7 @@ class DuplicateMassTest extends TestCase
             ->json('data.id');
 
         $copy = Mass::findOrFail($id);
-        $this->assertSame(7, $copy->parts()->count());
+        $this->assertSame(21, $copy->parts()->count());
         $this->assertSame(0, $copy->parts()->has('massSongs')->count());
     }
 
@@ -251,7 +248,7 @@ class DuplicateMassTest extends TestCase
         $id = $this->postJson($this->url(), $this->payload())->assertCreated()->json('data.id');
 
         $copy = Mass::findOrFail($id);
-        $this->assertNull($this->part($copy, 'Entrée')->massSong);
+        $this->assertNull($this->part($copy, 'Chant d\'entrée')->massSong);
         $this->assertNotNull($this->part($copy, 'Kyrie')->massSong);
     }
 
@@ -273,16 +270,20 @@ class DuplicateMassTest extends TestCase
     }
 
     /**
-     * Composition d'une messe, sans identifiants propres à la messe : type de chaque partie, cantique, puis l'ordre de chant
-     * (section, cochée) dans l'ordre.
+     * Composition d'une messe, sans identifiants propres à la messe : place, libellé, type, élément de la structure et texte
+     * de chaque élément (KAN-107), chant, puis l'ordre de chant (strophe, cochée) dans l'ordre.
      *
-     * @return list<array{0: string, 1: int|null, 2: list<array{0: int, 1: bool}>}>
+     * @return list<array{0: int, 1: string, 2: string, 3: int|null, 4: string|null, 5: int|null, 6: list<array{0: int, 1: bool}>}>
      */
     private function composition(Mass $mass): array
     {
-        return $mass->parts()->with(['type', 'massSong.sections',])->get()
+        return $mass->parts()->with(['massSong.sections',])->get()
             ->map(fn (MassPart $part) => [
-                $part->type->name,
+                $part->position,
+                $part->label,
+                $part->kind->value,
+                $part->mass_part_type_id,
+                $part->text,
                 $part->massSong?->song_id,
                 $part->massSong?->sections->map(fn ($item) => [$item->song_section_id, $item->selected,])->all() ?? [],
             ])

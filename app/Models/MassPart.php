@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\MassElementKind;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,12 +12,21 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
+ * Élément d'une messe (KAN-107 ; partie de KAN-21) : sa copie de l'élément de la structure dont il vient (libellé, type,
+ * catégorie de l'ordinaire, ce qu'il accepte), sa place dans la messe, et son contenu : un chant (`massSong`) et, pour un
+ * élément qui l'accepte, un texte (prière, annonce, lecture…). La structure peut ensuite changer sans toucher à la messe.
+ *
  * @property int $id
  * @property string $uuid
  * @property int $mass_id
- * @property int $mass_part_type_id
- * @property int|null $prayer_id
- * @property string|null $antiphon
+ * @property int|null $mass_part_type_id
+ * @property int $position
+ * @property string $label
+ * @property MassElementKind $kind
+ * @property int|null $song_category_id
+ * @property bool $allows_song
+ * @property bool $allows_text
+ * @property string|null $text
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
@@ -24,7 +34,18 @@ class MassPart extends Model
 {
     use HasFactory, HasUuids;
 
-    protected $fillable = ['mass_id', 'mass_part_type_id', 'prayer_id', 'antiphon'];
+    protected $fillable = [
+        'mass_id', 'mass_part_type_id', 'position', 'label', 'kind', 'song_category_id', 'allows_song', 'allows_text', 'text',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'kind'        => MassElementKind::class,
+            'allows_song' => 'boolean',
+            'allows_text' => 'boolean',
+        ];
+    }
 
     // L'UUID est dans la colonne `uuid` ; `id` reste l'entier auto-incrémenté. Sans cette méthode, HasUuids écrivait l'UUID
     // dans `id` (bigint) et la création des parties d'une messe échouait (KAN-21, même correctif que Song et SongTheme)
@@ -38,14 +59,16 @@ class MassPart extends Model
         return $this->belongsTo(Mass::class);
     }
 
+    // Élément de la structure dont il vient (KAN-107), `null` s'il a été retiré de la structure
     public function type(): BelongsTo
     {
         return $this->belongsTo(MassPartType::class, 'mass_part_type_id');
     }
 
-    public function prayer(): BelongsTo
+    // Catégorie de l'ordinaire d'un chant (KAN-95), copiée de la structure : elle guide les suggestions (KAN-108)
+    public function category(): BelongsTo
     {
-        return $this->belongsTo(Prayer::class);
+        return $this->belongsTo(SongCategory::class, 'song_category_id');
     }
 
     public function massSongs(): HasMany
