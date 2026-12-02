@@ -471,7 +471,8 @@ public function toDTO(): CheckInDTO
   hors de l'application, colonne retirée depuis) revient à sa valeur par défaut, sans erreur (revue de la PR).
 - **Routes** (groupe `account.active`, le compte du jeton, aucun identifiant dans l'adresse) : `GET /api/me/preferences`
   (`ShowPreferencesAction`) et `PATCH /api/me/preferences` (`UpdatePreferencesAction`, `UpdatePreferencesRequest`) : seules
-  les clés envoyées changent ; une clé inconnue est refusée (422 « Cette préférence n'existe pas. ») ; colonnes connues et
+  les clés envoyées changent, et seules les clés choisies sont rangées (une valeur par défaut n'est pas figée en base, revue
+  de la PR) ; une clé inconnue est refusée (422 « Cette préférence n'existe pas. ») ; colonnes connues et
   distinctes, thème clair ou sombre, taille de -3 à 4 (rangée en entier même envoyée en chaîne, revue de la PR), messages
   en français. Le compte est verrouillé avant d'être relu
   (`UserRepository::preferencesForUpdate`, `FOR UPDATE`) : deux enregistrements simultanés (le thème depuis la barre
@@ -480,7 +481,8 @@ public function toDTO(): CheckInDTO
   jusqu'au jour de la chorale compris, où le chant a été chanté : sous-requête de `SongRepository::pageForList`, comparée au
   lendemain (sous SQLite, la date est rangée avec une heure). La messe chantée y était déjà (`mass_setting`, KAN-99). Toujours
   renvoyée, que la colonne soit choisie ou non : le front affiche ce que la personne a choisi, et la sous-requête ne coûte
-  qu'une requête pour la page (pas dans le comptage de la pagination).
+  qu'une requête pour la page (pas dans le comptage de la pagination), sur l'index de `mass_songs.song_id` (migration
+  `2026_12_02_000008` : PostgreSQL n'en crée pas pour une clé étrangère, revue de la PR).
 - **Vérifié** : `PreferencesTest` (valeurs par défaut, enregistrement clé par clé, chacun les siennes, huit saisies
   invalides dont une clé inconnue, thème et taille remis à null, invité et compte en attente, verrou sous PostgreSQL),
   `SongLastSungTest` (dernière messe jusqu'au jour compris, messe à venir ignorée, requêtes constantes), `ListSongsTest`

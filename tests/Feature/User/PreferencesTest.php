@@ -68,7 +68,8 @@ class PreferencesTest extends TestCase
         Sanctum::actingAs($other);
 
         $this->getJson('/api/me/preferences')->assertOk()->assertJsonPath('data.theme', null);
-        $this->assertEquals(['song_list_columns' => ['author', 'categories',], 'theme' => 'light', 'lyrics_size' => null,], $this->member->fresh()->preferences);
+        // Seule la clé choisie est rangée : les valeurs par défaut ne sont pas figées en base (revue de la PR)
+        $this->assertSame(['theme' => 'light',], $this->member->fresh()->preferences);
     }
 
     /**
