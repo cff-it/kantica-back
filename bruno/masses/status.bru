@@ -1,0 +1,49 @@
+meta {
+  name: status
+  type: http
+  seq: 9
+}
+
+put {
+  url: {{baseUrl}}/masses/{{massId}}/status
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "status": "ready"
+  }
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("shareToken", res.body.data.share_token);
+    bru.setVar("publicPartId", bru.getVar("partId"));
+  }
+}
+
+tests {
+  test("programme prêt, avec le jeton de son lien", function () {
+    expect(res.status).to.equal(200);
+    expect(["ready", "done"]).to.include(res.body.data.status);
+    expect(res.body.data.share_token).to.match(/^[A-Za-z0-9]{32}$/);
+  });
+}
+
+docs {
+  Statut du programme d'une messe (KAN-110) : `draft` (brouillon) ou `ready` (prêt), par tout compte validé qui a un rôle
+  (403 sinon). « Terminé » (`done`) ne se choisit pas : un programme prêt le devient le lendemain de la messe. Un programme
+  prêt reçoit le jeton de son lien (`/public/masses/{jeton}` côté front), le même d'un statut à l'autre ; repassé en
+  brouillon, son lien ne mène plus nulle part (404) et la réponse donne `share_token: null`. Range le jeton dans
+  `shareToken`, pour `public/mass` et `public/mass-lyrics`. Remplace `publish` et `unpublish` (KAN-11). Messe inconnue :
+  404 ; statut invalide : 422.
+}

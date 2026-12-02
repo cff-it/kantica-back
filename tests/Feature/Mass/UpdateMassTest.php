@@ -5,6 +5,7 @@ namespace Tests\Feature\Mass;
 use App\Actions\Mass\CreateMassAction;
 use App\DTOs\Mass\MassDTO;
 use App\Enums\LiturgicalCycle;
+use App\Enums\MassStatus;
 use App\Enums\RoleName;
 use App\Models\Mass;
 use App\Models\User;
@@ -32,7 +33,8 @@ class UpdateMassTest extends TestCase
             new MassDTO(CarbonImmutable::parse('2026-11-29'), '1er dimanche de l\'Avent', LiturgicalCycle::B),
             $this->userWithRole(RoleName::Member),
         );
-        $this->mass->update(['notes' => 'Chorale au complet', 'is_public' => true,]);
+        $this->mass->update(['notes' => 'Chorale au complet',]);
+        $this->mass->forceFill(['status' => MassStatus::Ready,])->save();
     }
 
     #[DataProvider('roles')]
@@ -55,10 +57,10 @@ class UpdateMassTest extends TestCase
         $this->assertSame('2027-03-28', $mass->date->toDateString());
         $this->assertSame('Dimanche de Pâques', $mass->liturgical_name);
         $this->assertSame(LiturgicalCycle::A, $mass->prayer_cycle);
-        // Créateur, notes, visibilité et parties ne changent pas
+        // Créateur, notes, statut du programme (KAN-110) et parties ne changent pas
         $this->assertSame($this->mass->created_by, $mass->created_by);
         $this->assertSame('Chorale au complet', $mass->notes);
-        $this->assertTrue($mass->is_public);
+        $this->assertSame(MassStatus::Ready, $mass->status);
         $this->assertSame(7, $mass->parts()->count());
     }
 

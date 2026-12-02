@@ -9,12 +9,11 @@ use App\Actions\Mass\DeleteMassAction;
 use App\Actions\Mass\DuplicateMassAction;
 use App\Actions\Mass\GenerateMassPptxAction;
 use App\Actions\Mass\ListMassesAction;
-use App\Actions\Mass\PublishMassAction;
 use App\Actions\Mass\RemoveSongFromMassPartAction;
 use App\Actions\Mass\SetMassAnimatorsAction;
 use App\Actions\Mass\SetMassPartSectionOrderAction;
+use App\Actions\Mass\SetMassStatusAction;
 use App\Actions\Mass\ShowMassAction;
-use App\Actions\Mass\UnpublishMassAction;
 use App\Actions\Mass\UpdateMassAction;
 use App\Http\Requests\Mass\AssignSongToMassPartRequest;
 use App\Http\Requests\Mass\CreateMassRequest;
@@ -24,6 +23,7 @@ use App\Http\Requests\Mass\ListMassesRequest;
 use App\Http\Requests\Mass\SetMassAnimatorsRequest;
 use App\Http\Requests\Mass\SetMassPartSectionOrderRequest;
 use App\Http\Requests\Mass\UpdateMassRequest;
+use App\Http\Requests\Mass\UpdateMassStatusRequest;
 use App\Http\Resources\MassProgramResource;
 use App\Http\Resources\MassResource;
 use App\Http\Resources\MassShareResource;
@@ -99,16 +99,10 @@ class MassController extends Controller
         return MassResource::make($action($request->toDTO()));
     }
 
-    // Partage du programme (KAN-11) : la messe devient publique ; la réponse porte le jeton de son lien
-    public function publish(int $mass, PublishMassAction $action): MassShareResource
+    // Statut du programme (KAN-110) : brouillon ou prêt ; la réponse porte le statut affiché et le jeton du lien
+    public function setStatus(int $mass, UpdateMassStatusRequest $request, SetMassStatusAction $action): MassShareResource
     {
-        return MassShareResource::make($action($mass));
-    }
-
-    // Partage arrêté (KAN-11) : la messe redevient privée, son lien ne mène plus nulle part
-    public function unpublish(int $mass, UnpublishMassAction $action): MassShareResource
-    {
-        return MassShareResource::make($action($mass));
+        return MassShareResource::make($action($mass, $request->status()));
     }
 
     // Programme de la messe (KAN-5) : parties numérotées et diapositives du PPTX, pour l'écran « Programme »

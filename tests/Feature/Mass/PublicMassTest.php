@@ -51,7 +51,7 @@ class PublicMassTest extends TestCase
         $this->orderSections($this->mass, 'Offertoire', [[$rorate->sections[0], false,],]);
 
         Sanctum::actingAs($member);
-        $this->token = $this->postJson("/api/masses/{$this->mass->id}/publish")->json('data.share_token');
+        $this->token = $this->putJson("/api/masses/{$this->mass->id}/status", ['status' => 'ready',])->json('data.share_token');
         $this->app['auth']->forgetGuards();
     }
 
@@ -87,7 +87,7 @@ class PublicMassTest extends TestCase
         );
         DB::disableQueryLog();
         $this->assertCount(1, $massReads);
-        $this->assertStringContainsString('"is_public"', array_values($massReads)[0]['query']);
+        $this->assertStringContainsString('"status"', array_values($massReads)[0]['query']);
     }
 
     // Paroles dans l'ordre de chant de la messe : refrain répété, couplet décoché absent, numéros des pastilles
@@ -121,11 +121,11 @@ class PublicMassTest extends TestCase
         $this->getJson("/api/public/masses/{$this->token}/parts/abc")->assertNotFound();
     }
 
-    // Une messe privée, un jeton inconnu ou mal formé donnent le même 404, sans dire si la messe existe
-    public function test_a_private_mass_or_an_unknown_token_is_not_found(): void
+    // Un brouillon (KAN-110), un jeton inconnu ou mal formé donnent le même 404, sans dire si la messe existe
+    public function test_a_draft_or_an_unknown_token_is_not_found(): void
     {
         $private = $this->createMass($this->userWithRole(RoleName::Member), '2026-12-06');
-        $private->forceFill(['share_token' => str_repeat('b', 32), 'is_public' => false,])->save();
+        $private->forceFill(['share_token' => str_repeat('b', 32),])->save();
 
         $this->getJson('/api/public/masses/'.str_repeat('b', 32))->assertNotFound();
         $this->getJson('/api/public/masses/'.str_repeat('c', 32))->assertNotFound();
@@ -134,10 +134,10 @@ class PublicMassTest extends TestCase
         $this->getJson("/api/public/masses/{$private->id}")->assertNotFound();
     }
 
-    // Partage arrêté : le lien ne mène plus nulle part, paroles comprises
-    public function test_an_unpublished_mass_is_not_found(): void
+    // Programme repassé en brouillon (KAN-110) : le lien ne mène plus nulle part, paroles comprises
+    public function test_a_program_back_to_draft_is_not_found(): void
     {
-        $this->mass->refresh()->forceFill(['is_public' => false,])->save();
+        $this->mass->refresh()->forceFill(['status' => 'draft',])->save();
 
         $this->getJson("/api/public/masses/{$this->token}")->assertNotFound();
         $this->getJson("/api/public/masses/{$this->token}/parts/{$this->part($this->mass, 'Entrée')->id}")->assertNotFound();

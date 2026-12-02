@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Enums\LiturgicalCycle;
 use App\Enums\LiturgicalSeason;
 use App\Enums\MassRoleName;
+use App\Enums\MassStatus;
+use App\Support\ChoirTime;
 use App\Support\LiturgicalCalendar;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -21,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $liturgical_name
  * @property LiturgicalCycle|null $prayer_cycle
  * @property string|null $notes
+ * @property MassStatus $status
  * @property bool $is_public
  * @property string|null $share_token
  * @property int|null $created_by
@@ -31,14 +34,16 @@ class Mass extends Model
 {
     use HasFactory;
 
-    // `share_token` (KAN-11) n'est pas remplissable en masse : seul MassRepository::share le pose, jamais une saisie
-    protected $fillable = ['date', 'liturgical_name', 'prayer_cycle', 'notes', 'is_public', 'created_by'];
+    // `share_token` (KAN-11) et `status` (KAN-110) ne sont pas remplissables en masse : seul MassRepository::setStatus les
+    // pose, jamais une saisie. `is_public` (KAN-11) n'est plus lu depuis KAN-110 : le statut le remplace
+    protected $fillable = ['date', 'liturgical_name', 'prayer_cycle', 'notes', 'created_by'];
 
     protected function casts(): array
     {
         return [
             'date'         => 'date',
             'prayer_cycle' => LiturgicalCycle::class,
+            'status'       => MassStatus::class,
             'is_public'    => 'boolean',
         ];
     }
@@ -71,5 +76,12 @@ class Mass extends Model
     public function liturgicalSeason(): LiturgicalSeason
     {
         return LiturgicalCalendar::seasonOf($this->date);
+    }
+
+    // Statut affiché du programme (KAN-110) : « Terminé » pour un programme prêt dont la date est passée, à l'heure de la
+    // chorale ; sinon le statut rangé
+    public function effectiveStatus(): MassStatus
+    {
+        return MassStatus::effective($this->status ?? MassStatus::Draft, $this->date, ChoirTime::today());
     }
 }

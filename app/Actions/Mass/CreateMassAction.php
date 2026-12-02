@@ -9,7 +9,8 @@ use App\Repositories\MassRepository;
 use Illuminate\Support\Facades\DB;
 
 // Nouvelle messe (KAN-21, US-16) : créée avec ses parties vides, dans l'ordre liturgique (Entrée … Envoi), prêtes pour la
-// composition (KAN-7). Son créateur est gardé : lui et l'admin peuvent la supprimer (MassPolicy::delete)
+// composition (KAN-7), et son programme en brouillon (KAN-110, valeur par défaut de la base). Son créateur est gardé : lui et
+// l'admin peuvent la supprimer (MassPolicy::delete)
 readonly class CreateMassAction
 {
     public function __construct(private MassRepository $masses) {}
@@ -26,7 +27,7 @@ readonly class CreateMassAction
 
             $this->masses->createParts($mass);
 
-            // Relue pour la réponse : valeurs par défaut de la base (`is_public`) et parties dans l'ordre
+            // Relue pour la réponse : valeurs par défaut de la base (`status`) et parties dans l'ordre
             return $this->masses->findWithParts($mass->id);
         });
     }
