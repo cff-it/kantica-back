@@ -686,6 +686,22 @@ class SongSectionsTest extends TestCase
             ->assertExactJson(['data' => ['Élévation', 'Pont', 'Coda',],]);
     }
 
+    // 50 suggestions au plus, coupées après le regroupement et le tri : le libellé le plus utilisé passe d'abord, même
+    // saisi sous deux orthographes (revue de la PR)
+    public function test_at_most_fifty_labels_are_suggested(): void
+    {
+        $sections = array_map(fn (int $n) => [SectionType::Other, "t{$n}", null, sprintf('Libellé %02d', $n),], range(1, 55));
+        $sections[] = [SectionType::Other, 'bis', null, 'libellé 55',];
+        $this->song($sections, 'Un');
+        $this->actingAsAdmin();
+
+        $labels = $this->getJson('/api/songs/section-labels')->assertOk()->json('data');
+
+        $this->assertCount(50, $labels);
+        $this->assertSame(['Libellé 55', 'Libellé 01', 'Libellé 02',], array_slice($labels, 0, 3));
+        $this->assertSame('Libellé 49', $labels[49]);
+    }
+
     public function test_only_the_admin_reads_the_labels_already_used(): void
     {
         $member = User::factory()->create();
