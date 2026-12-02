@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\DTOs\Song\ListSongsDTO;
 use App\Enums\SongLinkKind;
 use App\Models\Libretto;
 use App\Models\LinkType;
@@ -39,27 +40,30 @@ class SongRepository
      * une catégorie, un livret, la messe chantée ou les paroles ; un nombre de 1 à 4 chiffres trouve aussi la page exacte
      * (« 41 » et non 141, dans le livret choisi, sinon dans tous, KAN-96). Rang de chaque ligne (`search_rank`) : 1 quand le
      * titre, les noms usuels ou la page suffisent à tous les mots, 2 avec les autres informations, 3 quand il faut les
-     * paroles. Tri : rang, page dans le livret choisi, titre (sans casse ni accents), identifiant
+     * paroles. Tri : rang, page dans le livret choisi, titre (sans casse ni accents), identifiant. Filtres (KAN-102) :
+     * catégories (« ou » dans une famille, « et » entre familles), livret, messe chantée, avec une partition visible, avec un
+     * lien YouTube
      *
      * @param  list<string>  $terms  mots de la recherche, normalisés (SongSearchText::terms) ; vide sans recherche
      */
-    public function pageForList(
-        array $terms,
-        ?int $categoryId,
-        ?int $librettoId,
-        ?int $massSettingId,
-        int $page,
-        int $perPage,
-    ): LengthAwarePaginator {
+    public function pageForList(array $terms, ListSongsDTO $filters, int $perPage): LengthAwarePaginator
+    {
+        $librettoId = $filters->librettoId;
         $query = Song::query()
             ->select(self::LIST_COLUMNS)
             ->with(self::listRelations())
-            ->when($categoryId !== null, fn (Builder $songs) => $songs->whereExists(
-                fn ($pivot) => $pivot->selectRaw('1')->from('song_song_category')
-                    ->whereColumn('song_song_category.song_id', 'songs.id')
-                    ->where('song_song_category.song_category_id', $categoryId),
+            ->when($filters->massSettingId !== null, fn (Builder $songs) => $songs->where('songs.mass_setting_id', $filters->massSettingId))
+            ->when($filters->withScore, fn (Builder $songs) => $songs->whereExists(
+                fn ($scores) => $scores->selectRaw('1')->from('song_scores')
+                    ->whereColumn('song_scores.song_id', 'songs.id')
+                    ->where('song_scores.is_masked', false),
             ))
-            ->when($massSettingId !== null, fn (Builder $songs) => $songs->where('songs.mass_setting_id', $massSettingId))
+            ->when($filters->withVideo, fn (Builder $songs) => $songs->whereExists(
+                fn ($links) => $links->selectRaw('1')->from('song_links')
+                    ->join('link_types', 'link_types.id', '=', 'song_links.link_id')
+                    ->whereColumn('song_links.song_id', 'songs.id')
+                    ->where('link_types.name', SongLinkKind::YouTube->typeName()),
+            ))
             // Livret choisi (KAN-96) : ses chants seulement, triés par page
             ->when($librettoId !== null, fn (Builder $songs) => $songs->join(
                 'song_libretti as chosen',
@@ -88,11 +92,30 @@ class SongRepository
             )->orderBy('search_rank');
         }
 
+        // Catégories (KAN-102) : une condition par famille, chacune satisfaite par l'une de ses catégories ; aucune requête
+        // sans catégorie choisie. Une catégorie supprimée entre la validation et cette lecture ne trouve aucun chant : la
+        // liste est vide, plutôt que tout le répertoire si elle était seule de sa famille (revue de la PR)
+        if ($filters->categoryIds !== []) {
+            $categories = SongCategory::query()->whereKey($filters->categoryIds)->get(['id', 'family',]);
+
+            if ($categories->count() !== count($filters->categoryIds)) {
+                $query->whereRaw('1 = 0');
+            }
+
+            $categories
+                ->groupBy(fn (SongCategory $category) => $category->family->value)
+                ->each(fn ($family) => $query->whereExists(
+                    fn ($pivot) => $pivot->selectRaw('1')->from('song_song_category')
+                        ->whereColumn('song_song_category.song_id', 'songs.id')
+                        ->whereIn('song_song_category.song_category_id', $family->pluck('id')->all()),
+                ));
+        }
+
         return $query
             ->when($librettoId !== null, fn (Builder $songs) => $songs->orderBy('chosen.page'))
             ->orderByRaw($this->titleOrder())
             ->orderBy('songs.id')
-            ->paginate($perPage, ['*',], 'page', $page);
+            ->paginate($perPage, ['*',], 'page', $filters->page);
     }
 
     public function count(): int

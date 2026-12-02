@@ -185,7 +185,7 @@ public function toDTO(): CheckInDTO
 
 | Module | Actions principales |
 |---|---|
-| **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=` ; KAN-96 : `?libretto=`, tri par page, un nombre seul trouve la page ; KAN-98 : noms usuels cherchés, `matched_alias` ; KAN-99 : `?mass_setting=` ; KAN-101 : recherche en SQL dans tout le chant, `match`), `RefreshSongSearchAction` (`app:refresh-song-search`, KAN-101), `ListMassSettingsAction`, `ShowMassSettingAction`, `CreateMassSettingAction`, `UpdateMassSettingAction`, `DeleteMassSettingAction` (`/api/mass-settings`, KAN-99 : messes chantées), `StoreSongScoreAction`, `UpdateSongScoreAction`, `DeleteSongScoreAction`, `OpenSongScoreAction` (partitions, KAN-100), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ListLibrettiAction`, `CreateLibrettoAction`, `UpdateLibrettoAction`, `DeleteLibrettoAction` (`/api/libretti`, KAN-96 : livrets et page d'un chant dans chacun), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
+| **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=` ; KAN-96 : `?libretto=`, tri par page, un nombre seul trouve la page ; KAN-98 : noms usuels cherchés, `matched_alias` ; KAN-99 : `?mass_setting=` ; KAN-101 : recherche en SQL dans tout le chant, `match` ; KAN-102 : `categories[]`, `with_score`, `with_video`), `RefreshSongSearchAction` (`app:refresh-song-search`, KAN-101), `ListMassSettingsAction`, `ShowMassSettingAction`, `CreateMassSettingAction`, `UpdateMassSettingAction`, `DeleteMassSettingAction` (`/api/mass-settings`, KAN-99 : messes chantées), `StoreSongScoreAction`, `UpdateSongScoreAction`, `DeleteSongScoreAction`, `OpenSongScoreAction` (partitions, KAN-100), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ListLibrettiAction`, `CreateLibrettoAction`, `UpdateLibrettoAction`, `DeleteLibrettoAction` (`/api/libretti`, KAN-96 : livrets et page d'un chant dans chacun), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
 | **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `PublishMassAction` et `UnpublishMassAction` (`POST` et `DELETE /api/masses/{mass}/publish`, KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{token}` et `/parts/{part}`, sans connexion, KAN-11), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté) |
@@ -458,6 +458,28 @@ public function toDTO(): CheckInDTO
   avec chants conservés, fusion de « Noël » et « Noel », thème « communion » repris par l'ordinaire, retour arrière sans
   perte puis migration rejouée, arrêt sur un nom partagé par deux familles, et les deux tests de la migration des couleurs de
   KAN-23, rejoués après le `down()` de celle-ci), suite complète sous SQLite (1257 réussis, 6 ignorés), `tests/Feature/Song` sous PostgreSQL.
+
+### Filtres du répertoire (KAN-102, lot 5)
+
+- `GET /api/songs` reçoit, en plus de la recherche (KAN-101), du livret (`libretto`, KAN-96) et de la messe chantée
+  (`mass_setting`, KAN-99) :
+  - `categories[]` : plusieurs catégories, 20 au plus, distinctes et existantes (identifiants de 18 chiffres au plus) ;
+    **« ou » dans une famille, « et » entre familles** (décision du cadrage) : Noël et Avent donnent les chants de l'un ou de
+    l'autre, Noël et Entrée les chants qui ont les deux. Une condition `EXISTS` par famille, sur le pivot
+    `song_song_category`, aucune requête sans catégorie choisie. L'existence est vérifiée en une requête
+    (`SongCategoryRepository::countExisting`), et non une par identifiant ; une catégorie supprimée entre la validation et la
+    lecture vide la liste plutôt que de laisser passer tout le répertoire (revue de la PR). L'ancien `category` (un seul
+    identifiant, KAN-95) reste lu et s'ajoute à la liste, 20 au plus en tout : un écran d'avant KAN-102 encore en cache
+    continue de filtrer ;
+  - `with_score` (« Avec partition ») : au moins une partition visible, une partition masquée ne compte pas ;
+  - `with_video` (« Avec vidéo ») : au moins un lien YouTube (type « YouTube » de `link_types`), un autre lien ne compte pas.
+  Booléens `0` ou `1` (règle `boolean`). Tous les filtres se cumulent entre eux et avec la recherche. Messages en français
+  (« On ne peut pas filtrer sur plus de 20 catégories. », « Une catégorie choisie n'existe pas. », « Une catégorie est
+  choisie deux fois. »…).
+- `ListSongsDTO` porte `categoryIds`, `withScore`, `withVideo` ; `SongRepository::pageForList` reçoit le DTO.
+- **Vérifié** : `SongFiltersTest` (16 tests : catégories d'une famille et de familles différentes, ancien paramètre, avec
+  partition visible ou masquée, avec lien YouTube ou autre, cumul avec la recherche et le livret, huit filtres invalides
+  dont 20 catégories plus l'ancien paramètre, catégorie supprimée entre-temps, nombre de requêtes constant) ; `tests/Feature/Song` sous SQLite et PostgreSQL, `pint --test`.
 
 ### Recherche du répertoire (KAN-101, lot 5)
 

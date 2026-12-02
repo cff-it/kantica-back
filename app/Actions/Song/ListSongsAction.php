@@ -31,8 +31,9 @@ readonly class ListSongsAction
 
     /*
      * Répertoire (US-04) : filtres, recherche, tri et pagination en SQL (KAN-101, SongRepository::pageForList), sur le texte
-     * normalisé de chaque chant ; le résultat est le même sous PostgreSQL et SQLite. Les filtres par catégorie (KAN-95), par
-     * livret (KAN-96) et par messe chantée (KAN-99) et la recherche se cumulent ; `songsCount` compte tout le répertoire.
+     * normalisé de chaque chant ; le résultat est le même sous PostgreSQL et SQLite. Les filtres (catégories, KAN-95 puis
+     * plusieurs avec KAN-102 ; livret, KAN-96 ; messe chantée, KAN-99 ; avec partition, avec vidéo, KAN-102) et la recherche
+     * se cumulent ; `songsCount` compte tout le répertoire.
      * Pour chaque ligne trouvée par une recherche, PHP précise où ses mots ont été trouvés et, s'il a fallu les paroles,
      * l'extrait qui les contient (20 lignes au plus)
      */
@@ -52,7 +53,7 @@ readonly class ListSongsAction
             );
         }
 
-        $page = $this->songs->pageForList($terms, $dto->categoryId, $dto->librettoId, $dto->massSettingId, $dto->page, self::PER_PAGE);
+        $page = $this->songs->pageForList($terms, $dto, self::PER_PAGE);
 
         if ($terms !== []) {
             $rows = $page->getCollection();
