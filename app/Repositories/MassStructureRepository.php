@@ -61,8 +61,15 @@ class MassStructureRepository
                 'sunday_only'      => $element->sundayOnly,
                 'allows_song'      => $element->allowsSong,
                 'allows_text'      => $element->allowsText,
+                'reading'          => $element->reading,
             ];
             $existing = $element->id === null ? null : $byId->get($element->id);
+
+            // Sans `reading` dans la requête (écran d'avant KAN-109), un élément existant garde sa lecture du jour
+            if (!$element->setsReading && $existing !== null) {
+                $attributes['reading'] = $existing->reading;
+                $attributes['allows_text'] = $element->allowsText || $existing->reading !== null;
+            }
 
             if ($existing === null) {
                 MassPartType::query()->create($attributes);

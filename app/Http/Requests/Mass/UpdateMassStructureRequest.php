@@ -4,6 +4,7 @@ namespace App\Http\Requests\Mass;
 
 use App\DTOs\Mass\MassStructureElementDTO;
 use App\Enums\MassElementKind;
+use App\Enums\MassReading;
 use App\Models\MassPartType;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
@@ -59,6 +60,8 @@ class UpdateMassStructureRequest extends FormRequest
             'elements.*.sunday_only' => ['required', 'boolean',],
             'elements.*.allows_song' => ['required', 'boolean',],
             'elements.*.allows_text' => ['required', 'boolean',],
+            // Lecture du jour reçue de l'AELF (KAN-109) : une seule fois dans la structure. Absente : aucune
+            'elements.*.reading'     => ['nullable', Rule::enum(MassReading::class), 'distinct',],
         ];
     }
 
@@ -85,6 +88,8 @@ class UpdateMassStructureRequest extends FormRequest
             'elements.*.sunday_only.*'      => '« Dimanche seulement » est invalide.',
             'elements.*.allows_song.*'      => '« Avec un chant » est invalide.',
             'elements.*.allows_text.*'      => '« Avec un texte » est invalide.',
+            'elements.*.reading.enum'       => 'La lecture doit être la 1re lecture, le psaume, la 2e lecture, l\'acclamation ou l\'Évangile.',
+            'elements.*.reading.distinct'   => 'Cette lecture est déjà reçue par un autre élément.',
         ];
     }
 
@@ -104,6 +109,7 @@ class UpdateMassStructureRequest extends FormRequest
         return array_map(function (array $element) {
             $kind = MassElementKind::from($element['kind']);
             $allowsSong = $kind->alwaysAcceptsSong() || (bool) $element['allows_song'];
+            $reading = isset($element['reading']) ? MassReading::from($element['reading']) : null;
 
             return new MassStructureElementDTO(
                 id: isset($element['id']) ? (int) $element['id'] : null,
@@ -112,7 +118,10 @@ class UpdateMassStructureRequest extends FormRequest
                 categoryId: $allowsSong && isset($element['category_id']) ? (int) $element['category_id'] : null,
                 sundayOnly: (bool) $element['sunday_only'],
                 allowsSong: $allowsSong,
-                allowsText: $kind->alwaysAcceptsText() || (bool) $element['allows_text'],
+                // Un élément qui reçoit une lecture porte son texte
+                allowsText: $kind->alwaysAcceptsText() || (bool) $element['allows_text'] || $reading !== null,
+                reading: $reading,
+                setsReading: array_key_exists('reading', $element),
             );
         }, array_values($elements));
     }

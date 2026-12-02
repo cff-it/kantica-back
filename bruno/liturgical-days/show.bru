@@ -1,0 +1,36 @@
+meta {
+  name: show
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/liturgical-days/2026-12-05?is_sunday_mass=1
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("nom du dimanche pour une messe dominicale du samedi", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.date).to.equal("2026-12-06");
+    expect(res.body.data.name).to.equal("2e dimanche de l'Avent");
+  });
+}
+
+docs {
+  Jour liturgique d'une date selon l'AELF (KAN-109) : tout compte validé qui a un rôle. Le nom que « Nouvelle messe » propose.
+
+  - `{date}` : `AAAA-MM-JJ`, entre 2000 et 2100 (422 sinon ; une autre forme donne un 404)
+  - `?is_sunday_mass=1` : une messe dominicale du samedi prend le dimanche
+  - Réponse : `date` (celle des lectures) et `name` (« 2e dimanche de l'Avent », « Mercredi de la 1re semaine de l'Avent »,
+    ou null) ; 503 `AELF_UNAVAILABLE` si l'AELF ne répond pas
+}

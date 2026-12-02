@@ -40,7 +40,7 @@ class DeleteMassTest extends TestCase
         $this->mass = app(CreateMassAction::class)(
             new MassDTO(CarbonImmutable::parse('2026-11-29'), '1er dimanche de l\'Avent', LiturgicalCycle::B),
             $this->creator,
-        );
+        )->mass;
     }
 
     public function test_the_creator_deletes_the_mass_with_its_composition(): void
@@ -98,7 +98,7 @@ class DeleteMassTest extends TestCase
         $mass = app(CreateMassAction::class)(
             new MassDTO(CarbonImmutable::parse('2026-12-06'), '2e dimanche de l\'Avent', LiturgicalCycle::B),
             $secretary,
-        );
+        )->mass;
         Sanctum::actingAs($secretary);
 
         $this->deleteJson("/api/masses/{$mass->uuid}")->assertNoContent();

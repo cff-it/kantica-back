@@ -33,6 +33,25 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Lectures du jour (KAN-109)
+    |--------------------------------------------------------------------------
+    |
+    | API publique de l'AELF (sans clé) : lectures et nom du jour liturgique, par date et par calendrier (réglage de la
+    | chorale, `afrique` par défaut). Appel côté serveur, avec un délai maximal ; chaque réponse est gardée en cache par date
+    | et calendrier. `enabled` à faux coupe tout appel (les tests, ou l'AELF en panne durable) : les lectures sont alors
+    | « indisponibles », la messe se crée quand même.
+    |
+    */
+
+    'aelf' => [
+        'enabled'     => (bool) env('KANTICA_AELF_ENABLED', true),
+        'url'         => env('KANTICA_AELF_URL', 'https://api.aelf.org/v1'),
+        'timeout'     => (int) env('KANTICA_AELF_TIMEOUT', 6),
+        'cache_hours' => (int) env('KANTICA_AELF_CACHE_HOURS', 24),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Partitions des chants
     |--------------------------------------------------------------------------
     |

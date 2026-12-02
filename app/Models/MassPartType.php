@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\MassElementKind;
+use App\Enums\MassReading;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -25,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $sunday_only
  * @property bool $allows_song
  * @property bool $allows_text
+ * @property MassReading|null $reading
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
@@ -32,14 +34,16 @@ class MassPartType extends Model
 {
     use HasFactory;
 
+    // `reading` (KAN-109) : la lecture du jour que reçoit l'élément, recopiée par chaque nouvelle messe
     protected $fillable = [
-        'name', 'description', 'position', 'kind', 'song_category_id', 'sunday_only', 'allows_song', 'allows_text',
+        'name', 'description', 'position', 'kind', 'song_category_id', 'sunday_only', 'allows_song', 'allows_text', 'reading',
     ];
 
     protected function casts(): array
     {
         return [
             'kind'        => MassElementKind::class,
+            'reading'     => MassReading::class,
             'sunday_only' => 'boolean',
             'allows_song' => 'boolean',
             'allows_text' => 'boolean',

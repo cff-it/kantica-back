@@ -21,7 +21,7 @@ headers {
 tests {
   test("réglages de la chorale", function () {
     expect(res.status).to.equal(200);
-    expect(res.body.data).to.have.keys(["mass_time"]);
+    expect(res.body.data).to.have.keys(["mass_time", "aelf_zone"]);
   });
 }
 
@@ -30,4 +30,6 @@ docs {
 
   - `mass_time` : l'heure habituelle des messes (« 10:00 »), ou null tant qu'elle n'est pas réglée. Une nouvelle messe la
     reçoit quand sa création n'envoie pas `time`
+  - `aelf_zone` (KAN-109) : le calendrier liturgique des lectures du jour (`afrique` par défaut ; `belgique`, `canada`,
+    `france`, `luxembourg`, `monaco`, `romain`, `suisse`)
 }

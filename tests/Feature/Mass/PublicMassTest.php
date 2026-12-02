@@ -70,8 +70,8 @@ class PublicMassTest extends TestCase
             'prayer_cycle'      => 'B',
             'liturgical_season' => 'advent',
             'parts'             => [
-                ['id' => $this->part($this->mass, 'Chant d\'entrée')->id, 'name' => 'Chant d\'entrée', 'title' => 'Venez, divin Messie',],
-                ['id' => $this->part($this->mass, 'Kyrie')->id, 'name' => 'Kyrie', 'title' => 'Kyrie XVII',],
+                ['id' => $this->part($this->mass, 'Chant d\'entrée')->id, 'name' => 'Chant d\'entrée', 'title' => 'Venez, divin Messie', 'reference' => null, 'reading_title' => null,],
+                ['id' => $this->part($this->mass, 'Kyrie')->id, 'name' => 'Kyrie', 'title' => 'Kyrie XVII', 'reference' => null, 'reading_title' => null,],
             ],
         ],]);
     }

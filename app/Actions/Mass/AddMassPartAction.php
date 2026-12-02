@@ -34,6 +34,7 @@ readonly class AddMassPartAction
                 'song_category_id' => $dto->categoryId,
                 'allows_song'      => $dto->allowsSong,
                 'allows_text'      => $dto->allowsText,
+                'reading'          => $dto->reading,
             ]);
         });
 

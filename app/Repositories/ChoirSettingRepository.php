@@ -8,9 +8,9 @@ use App\Support\ChoirSettings;
 class ChoirSettingRepository
 {
     /**
-     * Réglages de la chorale (KAN-106), complétés par les valeurs par défaut
+     * Réglages de la chorale (KAN-106, KAN-109), complétés par les valeurs par défaut
      *
-     * @return array{mass_time: string|null}
+     * @return array{mass_time: string|null, aelf_zone: string}
      */
     public function all(): array
     {
@@ -23,6 +23,12 @@ class ChoirSettingRepository
     public function massTime(): ?string
     {
         return $this->all()['mass_time'];
+    }
+
+    // Calendrier liturgique des lectures du jour (KAN-109) : `afrique` par défaut
+    public function aelfZone(): string
+    {
+        return $this->all()['aelf_zone'];
     }
 
     /**

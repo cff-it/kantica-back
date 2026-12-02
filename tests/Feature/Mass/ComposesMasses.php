@@ -50,7 +50,7 @@ trait ComposesMasses
         return app(CreateMassAction::class)(
             new MassDTO(CarbonImmutable::parse($date), '1er dimanche de l\'Avent', LiturgicalCycle::B),
             $creator,
-        );
+        )->mass;
     }
 
     // Élément de la messe par son libellé (« Chant d'entrée », « Kyrie »… : structure de la CFF, KAN-107)

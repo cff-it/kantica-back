@@ -212,7 +212,7 @@ class ListMassesTest extends TestCase
 
     private function createMass(string $date, string $name = 'Messe', LiturgicalCycle $cycle = LiturgicalCycle::A): Mass
     {
-        return app(CreateMassAction::class)(new MassDTO(CarbonImmutable::parse($date), $name, $cycle), $this->member);
+        return app(CreateMassAction::class)(new MassDTO(CarbonImmutable::parse($date), $name, $cycle), $this->member)->mass;
     }
 
     /**

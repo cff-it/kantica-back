@@ -1,0 +1,40 @@
+meta {
+  name: readings
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{baseUrl}}/masses/{{massUuid}}/readings
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("lectures du jour copiées dans les éléments", function () {
+    expect(res.status).to.equal(200);
+    const gospel = res.body.data.parts.find((part) => part.reading === "evangile");
+    expect(gospel.reference).to.be.a("string");
+    expect(gospel.text).to.be.a("string");
+  });
+}
+
+docs {
+  Lectures du jour d'une messe (KAN-109) : les trois rôles, comme sa modification. Lancer d'abord `create`.
+
+  - Récupérées de l'AELF (`api.aelf.org/v1/messes/{date}/{calendrier}`, calendrier de la chorale, `afrique` par défaut) et
+    copiées dans les éléments qui les reçoivent (`reading` : `lecture_1`, `psaume`, `lecture_2`, `acclamation`, `evangile`) :
+    `reference`, `title` (le refrain pour le psaume) et `text`. Une nouvelle récupération remplace celles déjà là ; une
+    lecture absente ce jour-là vide son élément
+  - Le jour des lectures est celui de la messe, ou le dimanche pour une messe dominicale du samedi
+  - 503 `AELF_UNAVAILABLE` si l'AELF ne répond pas (rien ne change) ; 422 sur `readings` sans lecture ce jour-là, ou sans
+    élément qui en reçoive. Réponse : la messe composée
+}

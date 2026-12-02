@@ -8,6 +8,7 @@ use App\Actions\Mass\BuildMassProgramAction;
 use App\Actions\Mass\CreateMassAction;
 use App\Actions\Mass\DeleteMassAction;
 use App\Actions\Mass\DuplicateMassAction;
+use App\Actions\Mass\FetchMassReadingsAction;
 use App\Actions\Mass\GenerateMassPptxAction;
 use App\Actions\Mass\ListMassesAction;
 use App\Actions\Mass\RemoveMassPartAction;
@@ -24,6 +25,7 @@ use App\Http\Requests\Mass\AssignSongToMassPartRequest;
 use App\Http\Requests\Mass\CreateMassRequest;
 use App\Http\Requests\Mass\DeleteMassRequest;
 use App\Http\Requests\Mass\DuplicateMassRequest;
+use App\Http\Requests\Mass\FetchMassReadingsRequest;
 use App\Http\Requests\Mass\ListMassesRequest;
 use App\Http\Requests\Mass\SetMassAnimatorsRequest;
 use App\Http\Requests\Mass\SetMassPartOrderRequest;
@@ -56,9 +58,13 @@ class MassController extends Controller
     // Nouvelle messe (KAN-21) : 201, avec ses parties vides ; le front ouvre ensuite sa composition
     public function store(CreateMassRequest $request, CreateMassAction $action): JsonResponse
     {
-        $mass = $action($request->toDTO(), $request->user());
+        $created = $action($request->toDTO(), $request->user());
 
-        return MassResource::make($mass)->response()->setStatusCode(201);
+        // `meta.readings` (KAN-109) : issue de la récupération des lectures du jour
+        return MassResource::make($created->mass)
+            ->additional(['meta' => ['readings' => $created->readings->value,],])
+            ->response()
+            ->setStatusCode(201);
     }
 
     // Copie d'une messe (KAN-24) : 201, avec ses parties ; le front ouvre ensuite la composition de la copie
@@ -66,7 +72,17 @@ class MassController extends Controller
     {
         $copy = $action($mass, $request->toDTO(), $request->user());
 
-        return MassResource::make($copy)->response()->setStatusCode(201);
+        return MassResource::make($copy->mass)
+            ->additional(['meta' => ['readings' => $copy->readings->value,],])
+            ->response()
+            ->setStatusCode(201);
+    }
+
+    // Lectures du jour (KAN-109) : récupérées de l'AELF et copiées dans les éléments ; la réponse est la messe composée.
+    // 503 (`AELF_UNAVAILABLE`) si l'AELF ne répond pas, 422 sans lecture ce jour-là ou sans élément qui en reçoive
+    public function readings(FetchMassReadingsRequest $request, int $mass, FetchMassReadingsAction $action): MassResource
+    {
+        return MassResource::make($action($mass));
     }
 
     public function update(UpdateMassRequest $request, int $mass, UpdateMassAction $action): MassResource

@@ -3,6 +3,7 @@
 namespace App\DTOs\Mass;
 
 use App\Enums\MassElementKind;
+use App\Enums\MassReading;
 
 // Élément ajouté à une messe (KAN-107) : en dernier, avec ce qu'il accepte déjà ramené à son type
 final readonly class AddMassPartDTO
@@ -14,5 +15,6 @@ final readonly class AddMassPartDTO
         public ?int $categoryId,
         public bool $allowsSong,
         public bool $allowsText,
+        public ?MassReading $reading = null,
     ) {}
 }

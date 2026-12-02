@@ -32,7 +32,7 @@ class UpdateMassTest extends TestCase
         $this->mass = app(CreateMassAction::class)(
             new MassDTO(CarbonImmutable::parse('2026-11-29'), '1er dimanche de l\'Avent', LiturgicalCycle::B),
             $this->userWithRole(RoleName::Member),
-        );
+        )->mass;
         $this->mass->update(['notes' => 'Chorale au complet',]);
         $this->mass->forceFill(['status' => MassStatus::Ready,])->save();
     }

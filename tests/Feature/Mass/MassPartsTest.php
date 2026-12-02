@@ -56,6 +56,28 @@ class MassPartsTest extends TestCase
             ->assertJsonPath('data.parts.21.text', null);
     }
 
+    // Un élément repris de la structure garde sa lecture du jour (KAN-109), et accepte alors un texte
+    public function test_an_added_element_keeps_its_reading(): void
+    {
+        Sanctum::actingAs($this->member);
+
+        $this->postJson($this->url('/parts'), [
+            'label'       => 'Évangile (forme brève)',
+            'kind'        => 'chant',
+            'category_id' => null,
+            'allows_song' => true,
+            'allows_text' => false,
+            'reading'     => 'evangile',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.parts.21.reading', 'evangile')
+            ->assertJsonPath('data.parts.21.allows_text', true)
+            ->assertJsonPath('data.parts.21.reference', null);
+        $this->postJson($this->url('/parts'), ['label' => 'Autre', 'kind' => 'autre', 'allows_song' => false, 'allows_text' => true, 'reading' => 'lecture_9',])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['reading' => 'La lecture doit être la 1re lecture, le psaume, la 2e lecture, l\'acclamation ou l\'Évangile.',]);
+    }
+
     // Un chant ajouté accepte un chant ; sa catégorie de l'ordinaire est gardée
     public function test_an_added_song_keeps_its_category(): void
     {
