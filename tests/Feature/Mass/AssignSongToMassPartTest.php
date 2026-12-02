@@ -146,10 +146,10 @@ class AssignSongToMassPartTest extends TestCase
         $song = $this->venezDivinMessie();
         Sanctum::actingAs($this->member);
 
-        $this->putJson("/api/masses/{$this->mass->id}/parts/{$this->part($other, 'Entrée')->id}/song", ['song_id' => $song->id,])
+        $this->putJson("/api/masses/{$this->mass->uuid}/parts/{$this->part($other, 'Entrée')->id}/song", ['song_id' => $song->id,])
             ->assertNotFound();
-        $this->putJson("/api/masses/{$this->mass->id}/parts/999/song", ['song_id' => $song->id,])->assertNotFound();
-        $this->putJson("/api/masses/999/parts/{$this->entry->id}/song", ['song_id' => $song->id,])->assertNotFound();
+        $this->putJson("/api/masses/{$this->mass->uuid}/parts/999/song", ['song_id' => $song->id,])->assertNotFound();
+        $this->putJson("/api/masses/0d8a1c2e-5b7f-4e3a-9c6d-2f1e0a9b8c7d/parts/{$this->entry->id}/song", ['song_id' => $song->id,])->assertNotFound();
 
         $this->assertDatabaseCount('mass_songs', 0);
     }
@@ -181,7 +181,7 @@ class AssignSongToMassPartTest extends TestCase
         Sanctum::actingAs(User::factory()->create());
 
         $this->putJson($this->url(), ['song_id' => $song->id,])->assertForbidden();
-        $this->putJson("/api/masses/{$this->mass->id}/parts/999/song", ['song_id' => $song->id,])->assertForbidden();
+        $this->putJson("/api/masses/{$this->mass->uuid}/parts/999/song", ['song_id' => $song->id,])->assertForbidden();
 
         $this->assertDatabaseCount('mass_songs', 0);
     }
@@ -204,6 +204,6 @@ class AssignSongToMassPartTest extends TestCase
 
     private function url(string $suffix = 'song'): string
     {
-        return "/api/masses/{$this->mass->id}/parts/{$this->entry->id}/{$suffix}";
+        return "/api/masses/{$this->mass->uuid}/parts/{$this->entry->id}/{$suffix}";
     }
 }

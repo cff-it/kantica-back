@@ -6,6 +6,7 @@ use App\DTOs\Mass\MassSectionOrderItemDTO;
 use App\Enums\MassPeriod;
 use App\Enums\MassRoleName;
 use App\Enums\MassStatus;
+use App\Exceptions\MassNotPublishedException;
 use App\Models\Mass;
 use App\Models\MassPart;
 use App\Models\MassPartType;
@@ -47,6 +48,21 @@ class MassRepository
     public function findById(int $id): Mass
     {
         return Mass::findOrFail($id);
+    }
+
+    // Identifiant de la messe dont l'adresse porte cet UUID (KAN-105), `null` si aucune ne le porte. Les UUID sont rangés en
+    // minuscules : une adresse en majuscules désigne la même messe. Une valeur qui n'est pas un UUID donne `null` sans
+    // requête : comparée à la colonne `uuid` de PostgreSQL, elle finirait en erreur 500 (revue de la PR : une route future
+    // qui nommerait `{mass}` sans la contrainte de forme du groupe)
+    public function idForUuid(string $uuid): ?int
+    {
+        if (!Str::isUuid($uuid)) {
+            return null;
+        }
+
+        $id = Mass::query()->where('uuid', Str::lower($uuid))->value('id');
+
+        return $id === null ? null : (int) $id;
     }
 
     // Messe verrouillée jusqu'à la fin de la transaction (duplication, KAN-24) : sa suppression attend la fin de la copie
@@ -187,31 +203,42 @@ class MassRepository
             ->delete();
     }
 
-    /**
-     * Statut du programme (KAN-110). Un programme prêt a toujours un lien de partage : son jeton est gardé s'il existe (même
-     * lien d'un statut à l'autre), créé sinon : 32 caractères aléatoires (`Str::random`, générateur cryptographique),
-     * impossibles à deviner. Repassé en brouillon, il garde son jeton, mais le lien ne mène plus nulle part (404).
-     */
+    // Statut du programme (KAN-110). Depuis KAN-105, le lien d'un programme est l'adresse de la messe (son UUID) : le statut
+    // ne crée plus de jeton de partage
     public function setStatus(Mass $mass, MassStatus $status): void
     {
-        $mass->forceFill([
-            'status'      => $status,
-            'share_token' => $status === MassStatus::Ready ? ($mass->share_token ?? Str::random(32)) : $mass->share_token,
-        ])->save();
+        $mass->forceFill(['status' => $status,])->save();
     }
 
-    // Messe d'un lien de partage (KAN-11), seulement si son programme n'est pas un brouillon (KAN-110) : 404 sinon, sans dire
-    // si la messe existe. Avec ses parties, leur chant et son ordre de chant (paroles publiques)
-    public function findPublicByToken(string $token): Mass
+    // Messe lue sans connexion par l'UUID de son adresse (KAN-105), avec ses parties, leur chant et son ordre de chant
+    // (programme et paroles publiques). 404 si aucune ne le porte ; un brouillon (KAN-110) lève MassNotPublishedException
+    // (404 avec son code, rien de la messe). Le contrôle n'existe qu'ici, pour toutes les lectures publiques (revue de la PR)
+    public function findPublishedByUuid(string $uuid): Mass
+    {
+        $mass = Mass::query()->where('uuid', Str::lower($uuid))->firstOrFail();
+
+        // Statut rangé : « prêt » couvre aussi un programme terminé (prêt, date passée), toujours lisible. La composition n'est
+        // chargée qu'ensuite : rien n'est lu d'un brouillon (revue de la PR)
+        if ($mass->status !== MassStatus::Ready) {
+            throw new MassNotPublishedException();
+        }
+
+        return $mass->load([
+            'parts.type',
+            'parts.massSong.song.sections',
+            'parts.massSong.sections',
+        ]);
+    }
+
+    // Messe d'un ancien lien de partage (KAN-11, `/public/masses/{jeton}`), réduite à son UUID : le lien mène à la nouvelle
+    // adresse (KAN-105). Seulement pour un programme prêt ou terminé, comme avant (KAN-110) : 404 pour un brouillon, sans
+    // donner son UUID (revue de la PR), et pour un jeton inconnu
+    public function findPublishedByShareToken(string $token): Mass
     {
         return Mass::query()
+            ->select(['id', 'uuid',])
             ->where('share_token', $token)
             ->where('status', MassStatus::Ready)
-            ->with([
-                'parts.type',
-                'parts.massSong.song.sections',
-                'parts.massSong.sections',
-            ])
             ->firstOrFail();
     }
 

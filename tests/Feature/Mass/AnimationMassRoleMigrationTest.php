@@ -8,6 +8,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -67,7 +68,7 @@ class AnimationMassRoleMigrationTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
-        $massId = DB::table('masses')->insertGetId(['date' => '2026-11-29', 'created_at' => now(), 'updated_at' => now(),]);
+        $massId = DB::table('masses')->insertGetId(['uuid' => (string) Str::uuid(), 'date' => '2026-11-29', 'created_at' => now(), 'updated_at' => now(),]);
         $assignment = ['mass_id' => $massId, 'mass_role_id' => $roleId, 'user_id' => $userId, 'created_at' => now(), 'updated_at' => now(),];
         DB::table('mass_role_assignments')->insert([[...$assignment, 'notes' => null,], [...$assignment, 'notes' => 'Avec la guitare',],]);
 

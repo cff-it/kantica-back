@@ -26,7 +26,7 @@ use App\Http\Requests\Mass\UpdateMassRequest;
 use App\Http\Requests\Mass\UpdateMassStatusRequest;
 use App\Http\Resources\MassProgramResource;
 use App\Http\Resources\MassResource;
-use App\Http\Resources\MassShareResource;
+use App\Http\Resources\MassStatusResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
@@ -99,10 +99,10 @@ class MassController extends Controller
         return MassResource::make($action($request->toDTO()));
     }
 
-    // Statut du programme (KAN-110) : brouillon ou prêt ; la réponse porte le statut affiché et le jeton du lien
-    public function setStatus(int $mass, UpdateMassStatusRequest $request, SetMassStatusAction $action): MassShareResource
+    // Statut du programme (KAN-110) : brouillon ou prêt ; la réponse porte le statut affiché
+    public function setStatus(int $mass, UpdateMassStatusRequest $request, SetMassStatusAction $action): MassStatusResource
     {
-        return MassShareResource::make($action($mass, $request->status()));
+        return MassStatusResource::make($action($mass, $request->status()));
     }
 
     // Programme de la messe (KAN-5) : parties numérotées et diapositives du PPTX, pour l'écran « Programme »

@@ -5,7 +5,7 @@ meta {
 }
 
 get {
-  url: {{baseUrl}}/masses/{{massId}}
+  url: {{baseUrl}}/masses/{{massUuid}}
   body: none
   auth: bearer
 }
@@ -36,7 +36,7 @@ tests {
 
 docs {
   Messe composée (KAN-7, KAN-17) : tout compte validé qui a un rôle (403 sinon). Lancer d'abord `create`, qui range
-  l'identifiant dans `massId`. Enregistre l'identifiant de l'Entrée dans `partId`, pour `assign-song`, `section-order` et
+  l'UUID dans `massUuid`. Enregistre l'identifiant de l'Entrée dans `partId`, pour `assign-song`, `section-order` et
   `remove-song`.
 
   - `parts[]`, dans l'ordre liturgique : `id`, `type` (`{id, name}`), `song` (au format de `SongResource`, avec ses

@@ -8,6 +8,7 @@ use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -73,6 +74,7 @@ class SongLastSungTest extends TestCase
     private function sing(int $songId, string $date): void
     {
         $massId = DB::table('masses')->insertGetId([
+            'uuid'            => (string) Str::uuid(),
             'date'            => $date,
             'liturgical_name' => 'Messe du '.$date,
             'prayer_cycle'    => 'A',

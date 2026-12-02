@@ -28,13 +28,14 @@ body:json {
 
 script:post-response {
   if (res.status === 201) {
-    bru.setVar("massId", res.body.data.id);
+    bru.setVar("massUuid", res.body.data.uuid);
   }
 }
 
 tests {
   test("messe créée avec ses sept parties vides", function () {
     expect(res.status).to.equal(201);
+    expect(res.body.data.uuid).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
     expect(res.body.data.liturgical_season).to.equal("advent");
     expect(res.body.data.parts.map((part) => part.type.name)).to.deep.equal([
       "Entrée", "Kyrie", "Offertoire", "Sanctus", "Agnus Dei", "Communion", "Envoi",
@@ -43,8 +44,8 @@ tests {
 }
 
 docs {
-  Crée une messe (KAN-21, US-16) : tout compte validé qui a un rôle (403 sinon). Enregistre `massId` pour `update` et
-  `delete`.
+  Crée une messe (KAN-21, US-16) : tout compte validé qui a un rôle (403 sinon). Enregistre son UUID dans `massUuid` : depuis
+  KAN-105, toutes les routes `/masses/{mass}` désignent la messe par son UUID (son numéro donne un 404).
 
   - `date` : obligatoire, `AAAA-MM-JJ`, entre 2000 et 2100 ; plusieurs messes le même jour sont permises
   - `liturgical_name` : obligatoire, 255 caractères au plus

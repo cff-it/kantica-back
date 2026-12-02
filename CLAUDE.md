@@ -186,7 +186,7 @@ public function toDTO(): CheckInDTO
 | Module | Actions principales |
 |---|---|
 | **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=` ; KAN-96 : `?libretto=`, tri par page, un nombre seul trouve la page ; KAN-98 : noms usuels cherchés, `matched_alias` ; KAN-99 : `?mass_setting=` ; KAN-101 : recherche en SQL dans tout le chant, `match` ; KAN-102 : `categories[]`, `with_score`, `with_video`), `RefreshSongSearchAction` (`app:refresh-song-search`, KAN-101), `ListMassSettingsAction`, `ShowMassSettingAction`, `CreateMassSettingAction`, `UpdateMassSettingAction`, `DeleteMassSettingAction` (`/api/mass-settings`, KAN-99 : messes chantées), `StoreSongScoreAction`, `UpdateSongScoreAction`, `DeleteSongScoreAction`, `OpenSongScoreAction` (partitions, KAN-100), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ListLibrettiAction`, `CreateLibrettoAction`, `UpdateLibrettoAction`, `DeleteLibrettoAction` (`/api/libretti`, KAN-96 : livrets et page d'un chant dans chacun), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
-| **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `SetMassStatusAction` (`PUT /api/masses/{mass}/status`, KAN-110 : statut du programme, qui remplace le partage de KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{token}` et `/parts/{part}`, sans connexion, KAN-11), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) |
+| **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `SetMassStatusAction` (`PUT /api/masses/{mass}/status`, KAN-110 : statut du programme, qui remplace le partage de KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{uuid}` et `/parts/{part}`, sans connexion, KAN-11, par UUID depuis KAN-105), `ResolveLegacyMassLinkAction` (`GET /api/public/masses/{token}` : ancien lien de partage vers l'UUID, KAN-105) ; toutes les routes `/api/masses/{mass}` désignent la messe par son UUID (KAN-105), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) |
 | **Préférences** | `ShowPreferencesAction`, `UpdatePreferencesAction` (`GET` et `PATCH /api/me/preferences`, KAN-103 : informations de la liste du répertoire, thème, taille du texte des paroles) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté) |
@@ -945,7 +945,9 @@ public function toDTO(): CheckInDTO
     (`title`, `author`) et `sections` (`type`, `number` : numéro de la pastille de la fiche, `text`) dans l'ordre de chant de la
     messe, refrain répété compris ;
   - messe privée, partage arrêté, jeton inconnu, partie d'une autre messe ou partie non montrée : le même 404, sans dire si la
-    messe existe (`findPublicByToken`).
+    messe existe (`findPublicByToken`). **Depuis KAN-105**, un brouillon répond 404 avec le code `MASS_NOT_PUBLISHED` : la page
+    publique dit « pas encore publié » plutôt que « introuvable ». Cela révèle qu'un brouillon existe à cet UUID, choix assumé :
+    l'UUID ne se devine pas, et seul qui a reçu l'adresse le voit (voir « Adresses des messes »).
 - Requêtes Bruno `masses/publish` (range `shareToken`), `masses/unpublish`, `public/mass` et `public/mass-lyrics` (dossier `public`,
   sans authentification) ; `remove-song`, `update` et `delete` passent en 11, 12 et 13.
 - Arrêter le partage est ouvert à tout membre, même pour la messe d'un autre (décision du cadrage « tout membre », comme la
@@ -974,7 +976,9 @@ public function toDTO(): CheckInDTO
   `PublishMassAction` et `UnpublishMassAction`), `is_public` n'est plus lu ni écrit (colonne gardée, retirée de `$fillable`).
   Un programme prêt a toujours un lien : `MassRepository::setStatus` crée le jeton s'il n'existe pas et le garde d'un statut à
   l'autre ; repassé en brouillon, le lien ne mène plus nulle part (404). La lecture publique par le jeton
-  (`findPublicByToken`) exige un statut rangé `ready` (donc prêt ou terminé). Les adresses par UUID viendront avec KAN-105.
+  (`findPublicByToken`) exigeait un statut rangé `ready` (donc prêt ou terminé). **Depuis KAN-105** (voir « Adresses des
+  messes ») : le programme public se lit par l'UUID de la messe, `setStatus` ne crée plus de jeton, et ni `MassStatusResource`
+  (ancien `MassShareResource`) ni le programme ne renvoient `share_token`.
 - Réponses : `status` (statut affiché) dans `MassResource` (liste, fiche, création, modification, duplication) et dans le
   programme (`MassProgramResource`, avec `share_token`, `null` pour un brouillon) ; `MassShareResource` (`id`, `status`,
   `share_token`) pour le changement de statut. `is_public` a disparu des réponses.
@@ -987,6 +991,51 @@ public function toDTO(): CheckInDTO
   sans rôle, en attente, invité, statut jamais repris de la modification, copie en brouillon, verrou sous PostgreSQL,
   migration des messes existantes), `PublicMassTest`, `CreateMassTest` et `UpdateMassTest` mis à jour ; `tests/Feature/Mass`
   sous SQLite ; `pint --test` ; migration jouée sur la base de dev.
+
+### Adresses des messes (KAN-105, lot 6)
+
+- Décisions de l'utilisateur (1er décembre 2026) et du cadrage du lot 6 (2 décembre 2026) : une messe est désignée par un
+  **UUID** dans toutes les adresses, du front comme de l'API (son numéro se devine en comptant) ; un chant garde son numéro.
+  `/masses/{uuid}` (front) est la page de lecture du programme, ouverte sans connexion ; un brouillon n'y montre rien.
+- **Modèle** : colonne `masses.uuid` (migration `2026_12_02_000010` : chaque messe existante en reçoit un, `Str::uuid()`,
+  puis la colonne devient obligatoire et unique). `Mass` utilise `HasUuids` avec `uniqueIds()` = `['uuid']` : une nouvelle
+  messe, ou une copie (KAN-24), reçoit le sien à la création (UUID v7 de Laravel) ; `id` reste la clé interne et les clés
+  étrangères. **Une insertion hors du modèle** (`DB::table('masses')->insert`, tests compris) doit fournir `uuid`.
+- **Routes `/api/masses/{mass}`** : `{mass}` est l'UUID (contrainte de forme sur le groupe : 404 pour toute autre forme, le
+  numéro compris ; majuscules acceptées, comparées en minuscules). `Route::bind('mass', …)` (`AppServiceProvider`) le traduit
+  en identifiant avant le contrôleur, par `MassRepository::idForUuid` ; contrôleurs, requêtes et actions travaillent
+  toujours sur l'identifiant, sans changement. La traduction ne lève jamais d'erreur : un UUID inconnu donne 0, que les
+  actions refusent ensuite (404). Une valeur qui n'est pas un UUID donne 0 sans requête (sous PostgreSQL, la comparaison avec
+  la colonne `uuid` finirait en erreur 500). **Le `Route::bind` vaut pour toute route qui nomme un paramètre `{mass}`** : une
+  nouvelle route doit garder la contrainte de forme du groupe, et son action lire la messe (`findOrFail`), sinon elle
+  travaillerait sur 0 au lieu de répondre 404 (revue de la PR). `SubstituteBindings` passe avant le `can` de la route (ordre de priorité de Laravel) : ne
+  pas lever de 404 dans cette traduction, sinon un compte sans rôle saurait si la messe existe (403 avant tout 404, testé).
+  Une requête de plus par appel (index unique).
+- **Réponses** : `uuid` dans `MassResource` (liste, fiche, création, modification, duplication), dans le programme
+  (`MassProgramResource`, qui ne renvoie plus `share_token`) et dans `MassStatusResource` (`id`, `uuid`, `status` ; ancien
+  `MassShareResource`, sans `share_token`).
+- **Lecture sans connexion** (`PublicMassController`, `throttle:60,1`) : `GET /api/public/masses/{uuid}` et
+  `/{uuid}/parts/{part}` (programme et paroles de KAN-11, mêmes réponses : rien sur les membres, ni identifiant, ni note).
+  UUID inconnu : 404 ; **brouillon : 404 avec `code: "MASS_NOT_PUBLISHED"`** (« Ce programme n'est pas encore publié. »,
+  `MassNotPublishedException`, sans rien de la messe), pour que la page publique le dise au lieu de « introuvable ». Le
+  statut (rangé `ready`, qui couvre « terminé ») n'est contrôlé qu'à un endroit, `MassRepository::findPublishedByUuid`, qui
+  sert les deux lectures publiques (revue de la PR) ; la messe n'est lue qu'une fois, et sa composition seulement après ce
+  contrôle : rien n'est chargé d'un brouillon (revue de la PR). Ce code révèle qu'un brouillon existe à
+  cet UUID, ce que KAN-11 taisait : choix assumé, l'UUID ne se devine pas (revue de la PR).
+- **Anciens liens** (KAN-11, `/public/masses/{jeton}` déjà envoyés) : `GET /api/public/masses/{token}` (jeton de 32
+  caractères alphanumériques) renvoie `{data: {uuid}}` (`PublicMassLinkResource`) pour un programme prêt ou terminé. Le lien
+  d'un brouillon ne mène nulle part, comme depuis KAN-110 : 404, sans son UUID (`findPublishedByShareToken`, revue de la PR) ;
+  jeton inconnu : 404. `share_token` et `is_public` ne servent plus qu'à cela : aucun jeton n'est plus créé
+  (`MassRepository::setStatus` ne pose que le statut).
+- Requêtes Bruno : `masses/*` par `{{massUuid}}` (rangé par `masses/create`), `public/mass` et `public/mass-lyrics` par
+  `massUuid`, `public/legacy-link` (jeton à mettre dans `legacyShareToken`).
+- **Vérifié** : `MassAddressTest` (UUID à la création et dans la liste, routes par UUID et en majuscules, numéro refusé, UUID
+  inconnu en 404 pour un membre et en 403 pour un compte sans rôle, 404 de toutes les routes qui nomment `{mass}`, lues dans le
+  routeur (une route future y entre d'elle-même), pour un UUID inconnu avec un corps valide, copie avec son propre UUID, unicité, migration des messes
+  existantes), `PublicMassTest` (lecture par UUID et en majuscules, brouillon en 404 avec son code, UUID inconnu ou mal formé,
+  ancien lien vers l'UUID d'une messe prête, 404 pour celui d'un brouillon, une seule lecture de la messe, limite de 60
+  appels), valeur qui n'est pas un UUID jamais cherchée,
+  `MassStatusTest` (programme prêt lisible à l'adresse, plus de jeton créé), tous les tests des messes passés aux UUID.
 
 ### Programme et PPTX d'une messe (KAN-5, KAN-19)
 

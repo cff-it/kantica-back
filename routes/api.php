@@ -42,14 +42,16 @@ Route::prefix('auth')->group(function () {
 Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
 
 // ── Programme public d'une messe (KAN-11) ───────────────────────────────
-// Sans connexion, par le jeton du lien de partage (32 caractères alphanumériques ; autre forme : 404), limité à 60 appels
-// par minute et par adresse. Une messe privée ou un jeton inconnu donnent le même 404
+// Sans connexion, par l'UUID de l'adresse de la messe (KAN-105 ; autre forme : 404), limité à 60 appels par minute et par
+// adresse. UUID inconnu : 404 ; brouillon : 404 avec le code `MASS_NOT_PUBLISHED`, sans rien de la messe. Un ancien lien de
+// partage (KAN-11, jeton de 32 caractères alphanumériques) donne l'UUID de la messe, pour aller à sa nouvelle adresse
 Route::prefix('public/masses')
     ->middleware('throttle:60,1')
-    ->where(['token' => '[A-Za-z0-9]{32}', 'part' => '[0-9]{1,18}',])
+    ->where(['uuid' => '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}', 'token' => '[A-Za-z0-9]{32}', 'part' => '[0-9]{1,18}',])
     ->group(function () {
-        Route::get('/{token}', [PublicMassController::class, 'show']);
-        Route::get('/{token}/parts/{part}', [PublicMassController::class, 'lyrics']);
+        Route::get('/{uuid}', [PublicMassController::class, 'show']);
+        Route::get('/{uuid}/parts/{part}', [PublicMassController::class, 'lyrics']);
+        Route::get('/{token}', [PublicMassController::class, 'legacy']);
     });
 
 // ── Partition d'un chant (KAN-100) ─────────────────────────────────────
@@ -189,9 +191,10 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
     // ── Liturgie messes ─────────────────────────────────────────────────
     // Messes (KAN-21, US-16) : lecture, création et modification pour les trois rôles (MassPolicy) ; suppression par le
     // créateur de la messe ou l'admin, contrôlée avec la messe par DeleteMassRequest. Chaque route contrôle le rôle avec la
-    // classe : 403 avant tout 404. Avant KAN-21, aucune route des messes ne contrôlait le rôle. `{mass}` et `{part}` sont
-    // limités à 18 chiffres, comme `{song}` : un identifiant non numérique ou trop grand donne un 404
-    Route::prefix('masses')->where(['mass' => '[0-9]{1,18}', 'part' => '[0-9]{1,18}',])->group(function () {
+    // classe : 403 avant tout 404. Avant KAN-21, aucune route des messes ne contrôlait le rôle. `{mass}` est l'UUID de la messe
+    // (KAN-105), traduit en identifiant avant le contrôleur (`Route::bind`, AppServiceProvider) ; `{part}` est limité à 18
+    // chiffres, comme `{song}`. Une autre forme donne un 404
+    Route::prefix('masses')->where(['mass' => '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}', 'part' => '[0-9]{1,18}',])->group(function () {
         // `?period=upcoming|past` (« À venir » par défaut) et `?page=`
         Route::get('/', [MassController::class, 'index'])
             ->can('viewAny', Mass::class);

@@ -68,7 +68,7 @@ class DuplicateMassTest extends TestCase
             $copy->parts()->pluck('id')->all(),
             $this->source->parts()->pluck('id')->all(),
         ));
-        $this->getJson("/api/masses/{$copy->id}")
+        $this->getJson("/api/masses/{$copy->uuid}")
             ->assertOk()
             ->assertJsonPath('data.parts.0.summary', 'R · C1 · R · C2')
             ->assertJsonPath('data.parts.1.summary', 'Texte complet');
@@ -79,10 +79,10 @@ class DuplicateMassTest extends TestCase
     {
         Sanctum::actingAs($this->member);
 
-        $id = $this->postJson($this->url(), $this->payload())->assertCreated()->json('data.id');
+        $copy = $this->postJson($this->url(), $this->payload())->assertCreated()->json('data');
 
-        $this->assertSame($this->member->id, Mass::findOrFail($id)->created_by);
-        $this->deleteJson("/api/masses/{$id}")->assertNoContent();
+        $this->assertSame($this->member->id, Mass::findOrFail($copy['id'])->created_by);
+        $this->deleteJson("/api/masses/{$copy['uuid']}")->assertNoContent();
     }
 
     // Modifier la copie ne touche pas la source, ni l'inverse
@@ -96,12 +96,12 @@ class DuplicateMassTest extends TestCase
         $this->orderSections($copy, 'Entrée', [
             [$verse1, true,], [$chorus, false,], [$this->venez->sections[2], true,], [$this->venez->sections[3], true,],
         ]);
-        $this->deleteJson("/api/masses/{$copy->id}/parts/{$this->part($copy, 'Kyrie')->id}/song")->assertOk();
+        $this->deleteJson("/api/masses/{$copy->uuid}/parts/{$this->part($copy, 'Kyrie')->id}/song")->assertOk();
 
         $this->assertSame($sourceBefore, $this->composition($this->source));
 
         $copyBefore = $this->composition($copy);
-        $this->deleteJson("/api/masses/{$this->source->id}/parts/{$this->part($this->source, 'Entrée')->id}/song")->assertOk();
+        $this->deleteJson("/api/masses/{$this->source->uuid}/parts/{$this->part($this->source, 'Entrée')->id}/song")->assertOk();
 
         $this->assertSame($copyBefore, $this->composition($copy));
     }
@@ -124,7 +124,7 @@ class DuplicateMassTest extends TestCase
         $empty->update(['notes' => 'Note de la source',]);
         Sanctum::actingAs($this->member);
 
-        $id = $this->postJson("/api/masses/{$empty->id}/duplicate", $this->payload())
+        $id = $this->postJson("/api/masses/{$empty->uuid}/duplicate", $this->payload())
             ->assertCreated()
             ->assertJsonPath('data.notes', null)
             ->json('data.id');
@@ -171,8 +171,8 @@ class DuplicateMassTest extends TestCase
     {
         Sanctum::actingAs($this->member);
 
-        $this->postJson('/api/masses/999/duplicate', $this->payload())->assertNotFound();
-        $this->postJson('/api/masses/999/duplicate', [])->assertNotFound();
+        $this->postJson('/api/masses/0d8a1c2e-5b7f-4e3a-9c6d-2f1e0a9b8c7d/duplicate', $this->payload())->assertNotFound();
+        $this->postJson('/api/masses/0d8a1c2e-5b7f-4e3a-9c6d-2f1e0a9b8c7d/duplicate', [])->assertNotFound();
         $this->postJson('/api/masses/abc/duplicate', $this->payload())->assertNotFound();
     }
 
@@ -202,7 +202,7 @@ class DuplicateMassTest extends TestCase
         $count = Mass::count();
         Sanctum::actingAs(User::factory()->create());
         $this->postJson($this->url(), $this->payload())->assertForbidden();
-        $this->postJson('/api/masses/999/duplicate', $this->payload())->assertForbidden();
+        $this->postJson('/api/masses/0d8a1c2e-5b7f-4e3a-9c6d-2f1e0a9b8c7d/duplicate', $this->payload())->assertForbidden();
 
         $pending = User::factory()->pending()->create();
         $pending->assignRole(RoleName::Member->value);
@@ -257,7 +257,7 @@ class DuplicateMassTest extends TestCase
 
     private function url(): string
     {
-        return "/api/masses/{$this->source->id}/duplicate";
+        return "/api/masses/{$this->source->uuid}/duplicate";
     }
 
     /**

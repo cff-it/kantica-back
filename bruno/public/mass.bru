@@ -5,7 +5,7 @@ meta {
 }
 
 get {
-  url: {{baseUrl}}/public/masses/{{shareToken}}
+  url: {{baseUrl}}/public/masses/{{massUuid}}
   body: none
   auth: none
 }
@@ -23,10 +23,12 @@ tests {
 }
 
 docs {
-  Programme public d'une messe (KAN-11) : **sans connexion**, par le jeton de son lien (lancer d'abord `masses/status`, qui
-  range `shareToken` ; un brouillon donne un 404). 60 appels par minute et par adresse (429 au-delà).
+  Programme public d'une messe (KAN-11) : **sans connexion**, par l'UUID de l'adresse de la messe depuis KAN-105 (lancer
+  d'abord `masses/create`, qui range `massUuid`, puis `masses/status`). 60 appels par minute et par adresse (429 au-delà).
 
   - `date`, `liturgical_name`, `prayer_cycle`, `liturgical_season`, puis `parts[]` (`id`, `name`, `title`) : les parties que
-    le PPTX projette, dans l'ordre (une partie sans cantique, ou sans section cochée, n'y est pas)
-  - Messe privée (partage arrêté), jeton inconnu ou mal formé : 404, sans dire si la messe existe
+    le PPTX projette, dans l'ordre (une partie sans cantique, ou sans section cochée, n'y est pas). Rien d'autre : ni
+    identifiant, ni créateur, ni animateur, ni note
+  - Brouillon : 404 avec `code: "MASS_NOT_PUBLISHED"` (« Ce programme n'est pas encore publié. »), sans rien de la messe
+  - UUID inconnu ou mal formé : 404
 }

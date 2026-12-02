@@ -5,7 +5,7 @@ meta {
 }
 
 put {
-  url: {{baseUrl}}/masses/{{massId}}
+  url: {{baseUrl}}/masses/{{massUuid}}
   body: json
   auth: bearer
 }
@@ -36,7 +36,7 @@ tests {
 
 docs {
   Modifie la date, le nom liturgique et le cycle d'une messe (KAN-21) : les trois rôles, quel que soit le créateur. Lancer
-  d'abord `create`, qui range l'identifiant dans `massId`.
+  d'abord `create`, qui range l'UUID dans `massUuid`.
 
   - Mêmes champs et mêmes règles que `create`, tous obligatoires
   - Les parties, les notes et la visibilité publique ne changent pas

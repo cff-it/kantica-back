@@ -53,7 +53,7 @@ class MassProgramTest extends TestCase
         $this->assignSong($this->mass, 'Kyrie', $this->song('Kyrie XVII', [[SectionType::Verse, "Kyrie eleison.\nChriste eleison.",],]));
         Sanctum::actingAs($this->member);
 
-        $response = $this->getJson("/api/masses/{$this->mass->id}/program")->assertOk();
+        $response = $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertOk();
 
         $response->assertJsonPath('data.id', $this->mass->id)
             ->assertJsonPath('data.date', '2026-11-29')
@@ -101,7 +101,7 @@ class MassProgramTest extends TestCase
         $this->orderSections($this->mass, 'Offertoire', [[$song->sections[0], false,], [$song->sections[1], false,],]);
         Sanctum::actingAs($this->member);
 
-        $this->getJson("/api/masses/{$this->mass->id}/program")
+        $this->getJson("/api/masses/{$this->mass->uuid}/program")
             ->assertOk()
             ->assertJsonPath('data.parts.2.song.title', 'Rorate caeli')
             ->assertJsonPath('data.parts.2.summary', '')
@@ -120,7 +120,7 @@ class MassProgramTest extends TestCase
         $this->assignSong($this->mass, 'Envoi', $song);
         Sanctum::actingAs($this->member);
 
-        $response = $this->getJson("/api/masses/{$this->mass->id}/program")->assertOk();
+        $response = $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertOk();
 
         $this->assertSame(['Envoi · Couplet 3', 'Envoi · Pont', 'Envoi · Couplet 4',], array_column($response->json('data.slides'), 'label'));
         $response->assertJsonPath('data.parts.6.summary', 'C3 · Pont · C4');
@@ -137,7 +137,7 @@ class MassProgramTest extends TestCase
         $this->assignSong($this->mass, 'Envoi', $song);
         Sanctum::actingAs($this->member);
 
-        $response = $this->getJson("/api/masses/{$this->mass->id}/program")->assertOk();
+        $response = $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertOk();
 
         $this->assertSame(['Envoi · Refrain 1', 'Envoi · Couplet 1', 'Envoi · Refrain 2',], array_column($response->json('data.slides'), 'label'));
         $response->assertJsonPath('data.parts.6.summary', 'R1 · C1 · R2');
@@ -150,7 +150,7 @@ class MassProgramTest extends TestCase
         $this->assignSong($this->mass, 'Communion', $this->song('Long cantique', [[SectionType::Verse, $lyrics,], [SectionType::Chorus, 'Alléluia !',],]));
         Sanctum::actingAs($this->member);
 
-        $response = $this->getJson("/api/masses/{$this->mass->id}/program")->assertOk();
+        $response = $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertOk();
 
         $this->assertSame(
             [
@@ -168,7 +168,7 @@ class MassProgramTest extends TestCase
     {
         Sanctum::actingAs($this->member);
 
-        $response = $this->getJson("/api/masses/{$this->mass->id}/program")->assertOk()->assertJsonPath('data.slides', []);
+        $response = $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertOk()->assertJsonPath('data.slides', []);
 
         $this->assertSame([0, 0, 0, 0, 0, 0, 0,], array_column($response->json('data.parts'), 'slides_count'));
         $this->assertSame([1, 2, 3, 4, 5, 6, 7,], array_column($response->json('data.parts'), 'number'));
@@ -181,7 +181,7 @@ class MassProgramTest extends TestCase
         Sanctum::actingAs($this->member);
         DB::enableQueryLog();
 
-        $this->getJson("/api/masses/{$this->mass->id}/program")->assertOk();
+        $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertOk();
 
         $writes = array_filter(
             DB::getQueryLog(),
@@ -196,13 +196,13 @@ class MassProgramTest extends TestCase
     {
         $this->assignSong($this->mass, 'Entrée', $this->venezDivinMessie());
         Sanctum::actingAs($this->member);
-        $this->getJson("/api/masses/{$this->mass->id}/program")->assertOk();
-        $few = $this->countQueries(fn () => $this->getJson("/api/masses/{$this->mass->id}/program")->assertOk());
+        $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertOk();
+        $few = $this->countQueries(fn () => $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertOk());
 
         foreach (['Kyrie', 'Offertoire', 'Sanctus', 'Agnus Dei', 'Communion', 'Envoi',] as $name) {
             $this->assignSong($this->mass, $name, $this->venezDivinMessie());
         }
-        $many = $this->countQueries(fn () => $this->getJson("/api/masses/{$this->mass->id}/program")->assertOk());
+        $many = $this->countQueries(fn () => $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertOk());
 
         $this->assertSame($few, $many);
     }
@@ -212,7 +212,7 @@ class MassProgramTest extends TestCase
     {
         Sanctum::actingAs($this->userWithRole($role));
 
-        $this->getJson("/api/masses/{$this->mass->id}/program")->assertOk()->assertJsonCount(7, 'data.parts');
+        $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertOk()->assertJsonCount(7, 'data.parts');
     }
 
     /**
@@ -231,7 +231,7 @@ class MassProgramTest extends TestCase
     {
         Sanctum::actingAs($this->member);
 
-        $this->getJson('/api/masses/999/program')->assertNotFound();
+        $this->getJson('/api/masses/0d8a1c2e-5b7f-4e3a-9c6d-2f1e0a9b8c7d/program')->assertNotFound();
         $this->getJson('/api/masses/abc/program')->assertNotFound();
         $this->getJson('/api/masses/9999999999999999999/program')->assertNotFound();
     }
@@ -241,8 +241,8 @@ class MassProgramTest extends TestCase
     {
         Sanctum::actingAs(User::factory()->create());
 
-        $this->getJson("/api/masses/{$this->mass->id}/program")->assertForbidden();
-        $this->getJson('/api/masses/999/program')->assertForbidden();
+        $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertForbidden();
+        $this->getJson('/api/masses/0d8a1c2e-5b7f-4e3a-9c6d-2f1e0a9b8c7d/program')->assertForbidden();
     }
 
     public function test_a_pending_member_cannot_read_the_program(): void
@@ -251,12 +251,12 @@ class MassProgramTest extends TestCase
         $pending->assignRole(RoleName::Member->value);
         Sanctum::actingAs($pending);
 
-        $this->getJson("/api/masses/{$this->mass->id}/program")->assertForbidden();
+        $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertForbidden();
     }
 
     public function test_a_guest_cannot_read_the_program(): void
     {
-        $this->getJson("/api/masses/{$this->mass->id}/program")->assertUnauthorized();
+        $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertUnauthorized();
     }
 
     /**

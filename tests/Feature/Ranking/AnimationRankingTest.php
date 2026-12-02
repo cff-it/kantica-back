@@ -151,7 +151,7 @@ class AnimationRankingTest extends TestCase
         $mialy = $this->member('Rabe', 'Mialy');
         Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
 
-        $this->putJson("/api/masses/{$mass->id}/animators", ['member_ids' => [$mialy->id,],])->assertOk();
+        $this->putJson("/api/masses/{$mass->uuid}/animators", ['member_ids' => [$mialy->id,],])->assertOk();
 
         $this->getJson('/api/rankings/animation')->assertOk()->assertJsonPath('data.0.id', $mialy->id);
     }

@@ -59,7 +59,7 @@ class DeleteMassTest extends TestCase
         MassRoleAssignment::create(['user_id' => $this->creator->id, 'mass_id' => $this->mass->id, 'mass_role_id' => $role->id,]);
         Sanctum::actingAs($this->creator);
 
-        $this->deleteJson("/api/masses/{$this->mass->id}")->assertNoContent();
+        $this->deleteJson("/api/masses/{$this->mass->uuid}")->assertNoContent();
 
         $this->assertModelMissing($this->mass);
         $this->assertDatabaseCount('mass_parts', 0);
@@ -77,7 +77,7 @@ class DeleteMassTest extends TestCase
     {
         Sanctum::actingAs($this->userWithRole(RoleName::Member));
 
-        $this->deleteJson("/api/masses/{$this->mass->id}")->assertForbidden();
+        $this->deleteJson("/api/masses/{$this->mass->uuid}")->assertForbidden();
 
         $this->assertModelExists($this->mass);
         $this->assertDatabaseCount('mass_parts', 7);
@@ -87,7 +87,7 @@ class DeleteMassTest extends TestCase
     {
         Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
 
-        $this->deleteJson("/api/masses/{$this->mass->id}")->assertForbidden();
+        $this->deleteJson("/api/masses/{$this->mass->uuid}")->assertForbidden();
 
         $this->assertModelExists($this->mass);
     }
@@ -101,7 +101,7 @@ class DeleteMassTest extends TestCase
         );
         Sanctum::actingAs($secretary);
 
-        $this->deleteJson("/api/masses/{$mass->id}")->assertNoContent();
+        $this->deleteJson("/api/masses/{$mass->uuid}")->assertNoContent();
 
         $this->assertModelMissing($mass);
         $this->assertModelExists($this->mass);
@@ -111,7 +111,7 @@ class DeleteMassTest extends TestCase
     {
         Sanctum::actingAs($this->userWithRole(RoleName::Admin));
 
-        $this->deleteJson("/api/masses/{$this->mass->id}")->assertNoContent();
+        $this->deleteJson("/api/masses/{$this->mass->uuid}")->assertNoContent();
 
         $this->assertModelMissing($this->mass);
     }
@@ -122,10 +122,10 @@ class DeleteMassTest extends TestCase
         $this->mass->update(['created_by' => null,]);
 
         Sanctum::actingAs($this->creator);
-        $this->deleteJson("/api/masses/{$this->mass->id}")->assertForbidden();
+        $this->deleteJson("/api/masses/{$this->mass->uuid}")->assertForbidden();
 
         Sanctum::actingAs($this->userWithRole(RoleName::Admin));
-        $this->deleteJson("/api/masses/{$this->mass->id}")->assertNoContent();
+        $this->deleteJson("/api/masses/{$this->mass->uuid}")->assertNoContent();
     }
 
     // Le compte du créateur supprimé : la messe reste, sans créateur
@@ -143,7 +143,7 @@ class DeleteMassTest extends TestCase
         $this->creator->syncRoles([]);
         Sanctum::actingAs($this->creator);
 
-        $this->deleteJson("/api/masses/{$this->mass->id}")->assertForbidden();
+        $this->deleteJson("/api/masses/{$this->mass->uuid}")->assertForbidden();
 
         $this->assertModelExists($this->mass);
     }
@@ -151,11 +151,11 @@ class DeleteMassTest extends TestCase
     public function test_an_unknown_mass_is_not_found(): void
     {
         Sanctum::actingAs($this->creator);
-        $this->deleteJson('/api/masses/999')->assertNotFound();
+        $this->deleteJson('/api/masses/0d8a1c2e-5b7f-4e3a-9c6d-2f1e0a9b8c7d')->assertNotFound();
         $this->deleteJson('/api/masses/abc')->assertNotFound();
 
         Sanctum::actingAs($this->userWithRole(RoleName::Admin));
-        $this->deleteJson('/api/masses/999')->assertNotFound();
+        $this->deleteJson('/api/masses/0d8a1c2e-5b7f-4e3a-9c6d-2f1e0a9b8c7d')->assertNotFound();
     }
 
     // Le rôle est contrôlé sur la route, avec la classe : un compte sans rôle reçoit un 403, même pour une messe inconnue
@@ -163,13 +163,13 @@ class DeleteMassTest extends TestCase
     {
         Sanctum::actingAs(User::factory()->create());
 
-        $this->deleteJson("/api/masses/{$this->mass->id}")->assertForbidden();
-        $this->deleteJson('/api/masses/999')->assertForbidden();
+        $this->deleteJson("/api/masses/{$this->mass->uuid}")->assertForbidden();
+        $this->deleteJson('/api/masses/0d8a1c2e-5b7f-4e3a-9c6d-2f1e0a9b8c7d')->assertForbidden();
     }
 
     public function test_a_guest_cannot_delete_a_mass(): void
     {
-        $this->deleteJson("/api/masses/{$this->mass->id}")->assertUnauthorized();
+        $this->deleteJson("/api/masses/{$this->mass->uuid}")->assertUnauthorized();
 
         $this->assertModelExists($this->mass);
     }
