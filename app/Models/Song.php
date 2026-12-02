@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $author
  * @property string|null $reference
  * @property string|null $notes
+ * @property list<string>|null $aliases noms usuels (KAN-98), liste vide par défaut
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
@@ -24,7 +25,12 @@ class Song extends Model
 {
     use HasFactory, HasUuids;
 
-    protected $fillable = ['title', 'author', 'reference', 'notes'];
+    protected $fillable = ['title', 'author', 'reference', 'notes', 'aliases',];
+
+    // Un chant créé sans noms usuels en a une liste vide, comme ceux d'avant la colonne (migration de KAN-98)
+    protected $attributes = ['aliases' => '[]',];
+
+    protected $casts = ['aliases' => 'array',];
 
     // L'UUID est dans la colonne `uuid` ; `id` reste l'entier auto-incrémenté (par défaut, HasUuids cible la clé primaire)
     public function uniqueIds(): array

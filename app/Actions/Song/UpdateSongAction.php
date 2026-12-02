@@ -29,6 +29,8 @@ readonly class UpdateSongAction
                     'author'    => $dto->author,
                     'reference' => $dto->reference,
                     'notes'     => $dto->notes,
+                    // Sans `aliases` dans la requête, les noms usuels restent ceux du chant (KAN-98)
+                    ...($dto->aliases === null ? [] : ['aliases' => $dto->aliases,]),
                 ]);
 
                 if ($dto->sections !== null) {

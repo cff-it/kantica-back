@@ -19,6 +19,8 @@ class SongResource extends JsonResource
             'author'     => $this->author,
             'reference'  => $this->reference,
             'notes'      => $this->notes,
+            // Noms usuels (KAN-98), dans l'ordre de saisie : « Aussi appelé » sur la fiche, relus par le formulaire
+            'aliases'    => $this->aliases ?? [],
             // Catégories (KAN-95) : `[{id, name, color, family, code}]`, dans l'ordre de l'écran « Catégories »
             'categories' => SongCategoryResource::collection($this->whenLoaded('categories')),
             // Livrets (KAN-96) : `[{id, name, color, page}]`, dans l'ordre de l'écran « Livrets »

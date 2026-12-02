@@ -44,8 +44,16 @@ readonly class ListSongsAction
             ->sortBy(fn (Song $song) => $this->sortKey($song, $dto->librettoId))
             ->values();
 
+        // Nom usuel qui a fait trouver chaque chant de la page (KAN-98), posé sur le modèle pour SongListItemResource
+        $rows = $matching->forPage($dto->page, self::PER_PAGE)->values()->each(
+            fn (Song $song) => $song->setAttribute(
+                'matched_alias',
+                filled($dto->search) ? $this->matchedAlias($song, $dto->search) : null,
+            ),
+        );
+
         $page = new LengthAwarePaginator(
-            $matching->forPage($dto->page, self::PER_PAGE)->values(),
+            $rows,
             $matching->count(),
             self::PER_PAGE,
             $dto->page,
@@ -58,18 +66,49 @@ readonly class ListSongsAction
         );
     }
 
-    // Tous les termes saisis doivent se retrouver dans le titre ou l'auteur (« adeste wade » fonctionne) : ni la cote ni
-    // les paroles (recherche étendue par KAN-101). L'auteur peut être absent. Un nombre seul trouve aussi la page (KAN-96)
+    // Tous les termes saisis doivent se retrouver dans le titre, l'auteur ou les noms usuels (KAN-98) : « adeste wade » ou
+    // « minuit chretiens » fonctionnent. Ni la cote ni les paroles (recherche étendue par KAN-101). L'auteur peut être absent.
+    // Un nombre seul trouve aussi la page (KAN-96)
     private function matches(Song $song, string $search, ?int $librettoId): bool
     {
         if ($this->isOnPage($song, $search, $librettoId)) {
             return true;
         }
 
-        $haystack = $this->normalize(trim($song->title.' '.$song->author));
-        $terms = preg_split('/\s+/', $this->normalize($search), -1, PREG_SPLIT_NO_EMPTY);
+        return $this->containsAll($song->title.' '.$song->author.' '.implode(' ', $song->aliases ?? []), $search);
+    }
 
-        return collect($terms)->every(fn (string $term) => str_contains($haystack, $term));
+    // Nom usuel qui a fait trouver le chant (KAN-98, décision du cadrage : la liste l'affiche sous le titre). Rien quand le
+    // titre et l'auteur contiennent déjà tous les termes ; sinon le premier nom usuel qui les contient tous, à défaut le
+    // premier qui en contient un (les termes répartis entre un nom usuel et l'auteur)
+    private function matchedAlias(Song $song, string $search): ?string
+    {
+        if ($this->containsAll($song->title.' '.$song->author, $search)) {
+            return null;
+        }
+
+        $aliases = collect($song->aliases ?? []);
+        $terms = $this->terms($search);
+
+        return $aliases->first(fn (string $alias) => $this->containsAll($alias, $search))
+            ?? $aliases->first(fn (string $alias) => collect($terms)->contains(
+                fn (string $term) => str_contains($this->normalize($alias), $term),
+            ));
+    }
+
+    private function containsAll(string $text, string $search): bool
+    {
+        $haystack = $this->normalize(trim($text));
+
+        return collect($this->terms($search))->every(fn (string $term) => str_contains($haystack, $term));
+    }
+
+    /**
+     * @return list<string> termes de la recherche, sans casse ni accents
+     */
+    private function terms(string $search): array
+    {
+        return preg_split('/\s+/', $this->normalize($search), -1, PREG_SPLIT_NO_EMPTY);
     }
 
     // Un nombre seul (« 41 ») trouve les chants de cette page, exactement (41 et non 141, décision du cadrage) : dans le

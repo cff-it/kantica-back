@@ -4,7 +4,9 @@ namespace App\Http\Requests\Song;
 
 use App\DTOs\Song\SongSectionDTO;
 use App\Enums\SectionType;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 /**
@@ -23,6 +25,9 @@ use Illuminate\Validation\Rule;
  * plusieurs familles, choisies parmi les catégories existantes. `null` ou `[]` : aucune catégorie. Absent : aucune à l'ajout,
  * et catégories inchangées à la modification, comme les strophes (revue de la PR de KAN-23 : un client qui ne connaît pas
  * les catégories ne doit pas les effacer).
+ *
+ * Les noms usuels (`aliases`, KAN-98) : 10 au plus, 255 caractères chacun, sans doublon (sans tenir compte de la casse ni des
+ * accents) ni vide. `null` ou `[]` : aucun. Absents : aucun à l'ajout, inchangés à la modification.
  *
  * Les livrets (`libretti: [{libretto_id, page}]`, KAN-96) : la page du chant dans chaque livret, de 1 à 9999, une fois par
  * livret ; plusieurs chants peuvent partager une page. `null` ou `[]` : aucun livret. Absents : aucun à l'ajout, inchangés à
@@ -43,6 +48,9 @@ abstract class SongRequest extends FormRequest
     // Un chant se range sous quelques catégories (Noël, Kyrie, Marial…), pas sous toutes
     private const CATEGORIES_MAX_COUNT = 20;
 
+    // Quelques noms sous lesquels un chant est connu (décision du cadrage)
+    private const ALIASES_MAX_COUNT = 10;
+
     // Une chorale a quelques livrets, pas des dizaines
     private const LIBRETTI_MAX_COUNT = 20;
 
@@ -61,6 +69,9 @@ abstract class SongRequest extends FormRequest
             // `ignore` : à la modification, le cantique garde sa propre référence ; absent de la route à l'ajout (aucune exclusion)
             'reference' => ['nullable', 'string', 'max:50', Rule::unique('songs', 'reference')->ignore($this->route('song')),],
             'notes'     => ['nullable', 'string', 'max:'.self::NOTES_MAX_LENGTH,],
+            // Noms usuels (KAN-98) : null ou [] : aucun ; absents d'un PUT : inchangés
+            'aliases'   => ['nullable', 'array', 'max:'.self::ALIASES_MAX_COUNT,],
+            'aliases.*' => ['required', 'string', 'max:255', $this->distinctAliasRule(),],
             // Catégories (KAN-95) : plusieurs possibles ; null ou [] : aucune ; absentes d'un PUT : inchangées
             'category_ids'   => ['nullable', 'array', 'max:'.self::CATEGORIES_MAX_COUNT,],
             'category_ids.*' => ['integer', 'min:1', 'max:'.self::MAX_ID, 'distinct', Rule::exists('song_categories', 'id'),],
@@ -102,6 +113,11 @@ abstract class SongRequest extends FormRequest
             'reference.max'            => 'La cote ne peut pas dépasser :max caractères.',
             'notes.string'             => 'Les notes doivent être un texte.',
             'notes.max'                => 'Les notes ne peuvent pas dépasser :max caractères.',
+            'aliases.array'            => 'Les noms usuels doivent être envoyés sous forme de liste.',
+            'aliases.max'              => 'Un chant ne peut pas avoir plus de :max noms usuels.',
+            'aliases.*.required'       => 'Un nom usuel ne peut pas être vide.',
+            'aliases.*.string'         => 'Un nom usuel doit être un texte.',
+            'aliases.*.max'            => 'Un nom usuel ne peut pas dépasser :max caractères.',
             'category_ids.array'       => 'Les catégories doivent être envoyées sous forme de liste.',
             'category_ids.max'         => 'Un chant ne peut pas avoir plus de :max catégories.',
             'category_ids.*.integer'   => 'Une catégorie est invalide.',
@@ -167,6 +183,29 @@ abstract class SongRequest extends FormRequest
     protected function categoryIds(): array
     {
         return array_map(fn (mixed $id) => (int) $id, array_values($this->input('category_ids') ?? []));
+    }
+
+    /**
+     * @return list<string> noms usuels (KAN-98), dans l'ordre de saisie, espaces autour retirés (aucun : liste vide)
+     */
+    protected function aliases(): array
+    {
+        return array_map(fn (mixed $alias) => trim((string) $alias), array_values($this->input('aliases') ?? []));
+    }
+
+    // Un nom usuel en double, sans tenir compte de la casse ni des accents (« Minuit chrétiens » et « minuit chretiens »),
+    // est refusé sur sa seconde occurrence. Comparaison en PHP (`Str::ascii`), comme la recherche du répertoire
+    private function distinctAliasRule(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            $index = (int) Str::afterLast($attribute, '.');
+            $earlier = array_slice(array_values($this->input('aliases') ?? []), 0, $index);
+            $key = fn (mixed $alias) => is_string($alias) ? Str::ascii(Str::lower(trim($alias))) : null;
+
+            if (is_string($value) && in_array($key($value), array_map($key, $earlier), true)) {
+                $fail('Ce nom usuel est déjà dans la liste.');
+            }
+        };
     }
 
     /**

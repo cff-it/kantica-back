@@ -20,12 +20,13 @@ class SongRepository
         return Song::orderBy('title')->get();
     }
 
-    // Répertoire (US-04) : les seules colonnes affichées par la liste, sans tri SQL (ListSongsAction trie en PHP, sans
-    // casse ni accents), et les catégories (KAN-95) de tous les chants en une seule requête
+    // Répertoire (US-04) : les seules colonnes affichées ou cherchées par la liste (les noms usuels de KAN-98), sans tri SQL
+    // (ListSongsAction trie en PHP, sans casse ni accents), et les catégories (KAN-95) de tous les chants en une seule
+    // requête
     public function allForList(): Collection
     {
         return Song::query()
-            ->select(['id', 'title', 'author', 'reference',])
+            ->select(['id', 'title', 'author', 'reference', 'aliases',])
             ->with(['categories' => fn ($categories) => $categories->select([
                 'song_categories.id',
                 'song_categories.name',
