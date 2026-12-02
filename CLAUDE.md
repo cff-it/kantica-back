@@ -186,7 +186,7 @@ public function toDTO(): CheckInDTO
 | Module | Actions principales |
 |---|---|
 | **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=` ; KAN-96 : `?libretto=`, tri par page, un nombre seul trouve la page ; KAN-98 : noms usuels cherchés, `matched_alias` ; KAN-99 : `?mass_setting=` ; KAN-101 : recherche en SQL dans tout le chant, `match` ; KAN-102 : `categories[]`, `with_score`, `with_video`), `RefreshSongSearchAction` (`app:refresh-song-search`, KAN-101), `ListMassSettingsAction`, `ShowMassSettingAction`, `CreateMassSettingAction`, `UpdateMassSettingAction`, `DeleteMassSettingAction` (`/api/mass-settings`, KAN-99 : messes chantées), `StoreSongScoreAction`, `UpdateSongScoreAction`, `DeleteSongScoreAction`, `OpenSongScoreAction` (partitions, KAN-100), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ListLibrettiAction`, `CreateLibrettoAction`, `UpdateLibrettoAction`, `DeleteLibrettoAction` (`/api/libretti`, KAN-96 : livrets et page d'un chant dans chacun), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
-| **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `ListMassStructureAction` et `UpdateMassStructureAction` (`GET` et `PUT /api/mass-structure`, KAN-107 : structure des messes de la chorale, recopiée par chaque nouvelle messe), `ShowChoirSettingsAction` et `UpdateChoirSettingsAction` (`GET` et `PATCH /api/choir-settings`, KAN-106 : heure habituelle des messes ; création et duplication reçoivent aussi l'heure et « Messe dominicale »), éléments d'une messe : `AddMassPartAction`, `UpdateMassPartAction`, `RemoveMassPartAction`, `SetMassPartOrderAction` (`POST /api/masses/{mass}/parts`, `PUT` et `DELETE …/parts/{part}`, `PUT …/parts/order`, KAN-107), `SetMassStatusAction` (`PUT /api/masses/{mass}/status`, KAN-110 : statut du programme, qui remplace le partage de KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{uuid}` et `/parts/{part}`, sans connexion, KAN-11, par UUID depuis KAN-105), `ResolveLegacyMassLinkAction` (`GET /api/public/masses/{token}` : ancien lien de partage vers l'UUID, KAN-105) ; toutes les routes `/api/masses/{mass}` désignent la messe par son UUID (KAN-105), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) |
+| **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `ListMassStructureAction` et `UpdateMassStructureAction` (`GET` et `PUT /api/mass-structure`, KAN-107 : structure des messes de la chorale, recopiée par chaque nouvelle messe), `ShowChoirSettingsAction` et `UpdateChoirSettingsAction` (`GET` et `PATCH /api/choir-settings`, KAN-106 : heure habituelle des messes ; création et duplication reçoivent aussi l'heure et « Messe dominicale »), `FetchMassReadingsAction` (`POST /api/masses/{mass}/readings`, KAN-109 : lectures du jour de l'AELF, aussi récupérées à la création et à la duplication) et `ShowLiturgicalDayAction` (`GET /api/liturgical-days/{date}`, KAN-109 : nom du jour proposé), éléments d'une messe : `AddMassPartAction`, `UpdateMassPartAction`, `RemoveMassPartAction`, `SetMassPartOrderAction` (`POST /api/masses/{mass}/parts`, `PUT` et `DELETE …/parts/{part}`, `PUT …/parts/order`, KAN-107), `SetMassStatusAction` (`PUT /api/masses/{mass}/status`, KAN-110 : statut du programme, qui remplace le partage de KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{uuid}` et `/parts/{part}`, sans connexion, KAN-11, par UUID depuis KAN-105), `ResolveLegacyMassLinkAction` (`GET /api/public/masses/{token}` : ancien lien de partage vers l'UUID, KAN-105) ; toutes les routes `/api/masses/{mass}` désignent la messe par son UUID (KAN-105), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) |
 | **Préférences** | `ShowPreferencesAction`, `UpdatePreferencesAction` (`GET` et `PATCH /api/me/preferences`, KAN-103 : informations de la liste du répertoire, thème, taille du texte des paroles) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté) |
@@ -1157,6 +1157,94 @@ public function toDTO(): CheckInDTO
   clé inconnue, messes existantes inchangées, dates de l'enregistrement, valeur rangée invalide, sans rôle, en attente, invité),
   `LiturgicalCalendarTest` (huit cas de messe dominicale proposée), `PublicMassTest` mis à jour ; suite complète sous SQLite
   (1637 réussis, 14 ignorés) et sous PostgreSQL (1637 réussis), `pint --test` ; migrations jouées sur la base de dev.
+
+### Lectures du jour de l'AELF (KAN-109, lot 6)
+
+- Décisions du cadrage du lot 6 (2 décembre 2026) : calendrier `afrique` par défaut, réglable ; lectures récupérées à la
+  création et à la demande, **copiées** dans la messe (le programme ne dépend plus de l'AELF ensuite) ; la messe se crée même
+  si l'AELF ne répond pas ; une messe anticipée du samedi soir prend les lectures du dimanche ; le nom du jour est proposé à
+  la création ; le texte complet reste aux membres, le public voit la référence et le titre.
+- **API de l'AELF** (vérifiée le 2 décembre 2026, sans clé) : `GET https://api.aelf.org/v1/messes/{AAAA-MM-JJ}/{calendrier}`,
+  qui donne `informations` (nom du jour, semaine, jour) et `messes` (une ou plusieurs, chacune avec ses `lectures` :
+  `type`, `ref`, `titre`, `intro_lue`, `contenu` en HTML, `refrain_psalmique`, `verset_evangile`, `ref_verset`). Calendriers
+  acceptés : `afrique`, `belgique`, `canada`, `france`, `luxembourg`, `monaco`, `romain`, `suisse` (un autre : 404). Les
+  conditions de réutilisation des textes n'ont pas été trouvées (point du ticket) : d'où le texte réservé aux membres.
+- **Client** (`App\Services\AelfService`) : appel côté serveur, délai maximal `kantica.aelf.timeout` (6 s, connexion 3 s),
+  jour lu (nom et lectures nettoyées, `AelfDayDTO::toArray`, pas la réponse brute en HTML) gardé en cache par date et
+  calendrier (`kantica.aelf.cache_hours`, 24 h ; une erreur ou un jour sans lecture jamais, l'AELF pouvant publier ses lectures
+  plus tard ; des tableaux, le cache ne relisant pas d'objets) ; **coupe-circuit** : après un échec, l'AELF n'est plus
+  appelée pendant une minute (clé `aelf:pause`, les jours en cache restent servis), pour qu'une panne ne retienne pas un
+  worker PHP-FPM par appel jusqu'au délai maximal (pool commun ; revue de la PR) ; toute
+  erreur (délai, réseau, statut, réponse illisible) lève `AelfUnavailableException` (503, `code: AELF_UNAVAILABLE`, « L'AELF
+  ne répond pas pour l'instant : réessayez dans un moment. »). `kantica.aelf.enabled` (`KANTICA_AELF_ENABLED`) coupe tout
+  appel : **faux dans `phpunit.xml`** ; les tests qui l'allument simulent l'AELF (`Http::fake`), et `Tests\TestCase`
+  interdit désormais tout appel réseau non simulé (`Http::preventStrayRequests`). Variables dans `.env.example`.
+- **Lecture d'une réponse** (`App\Support\AelfDay`, `AelfText`) : la « Messe du jour » quand le jour en a plusieurs (Noël,
+  Pâques), sinon la première qui a des lectures ; la première lecture de chaque type (`lecture_1`, `psaume` ou un `cantique`
+  qui en tient lieu, `lecture_2`, `evangile`) ; l'acclamation est le verset de l'Évangile. Texte HTML rendu en texte simple
+  (un retour à la ligne du code HTML n'est qu'un espace, `<br />` une ligne, `</p>` une ligne vide, espaces insécables
+  intérieurs gardés) ; une lecture et l'Évangile commencent par leur introduction (« Lecture du livre du prophète Isaïe ») ;
+  le psaume porte son refrain en titre et « Ps » devant sa référence ; une référence est coupée à 255 caractères, la taille
+  de sa colonne (revue de la PR). Nom proposé : « 2ème Dimanche de l'Avent (semaine II
+  du Psautier) » devient « 2e dimanche de l'Avent », un jour de semaine sans fête « Mercredi de la 1re semaine de l'Avent ».
+- **Modèle** (migration `2026_12_02_000014`) : `mass_part_types.reading` et `mass_parts.reading` (énumération
+  `MassReading` : `lecture_1`, `psaume`, `lecture_2`, `acclamation`, `evangile`), `mass_parts.reference` et `mass_parts.title`.
+  Les éléments de départ sont reconnus par leur libellé (sans casse ni accents) et les parties des messes existantes reçoivent
+  la lecture de leur élément ; l'acclamation accepte désormais un texte (le verset). Une nouvelle messe recopie la lecture de
+  chaque élément ; un élément ajouté depuis la structure aussi (`reading` de `POST …/parts`).
+- **Structure** : `reading` dans `MassStructureElementResource` et `PUT /api/mass-structure` (une lecture une seule fois,
+  422 « Cette lecture est déjà reçue par un autre élément. » ; un élément qui en reçoit une accepte un texte). Absent de la
+  requête (écran d'avant KAN-109), chaque élément existant garde la sienne.
+- **Remplissage** (`App\Services\MassReadingsService`) : jour des lectures `LiturgicalCalendar::readingsDate` (celui de la
+  messe, le dimanche pour une messe dominicale du samedi), calendrier de la chorale ; appel à l'AELF hors transaction, puis
+  la messe est relue sous verrou (`findByIdForUpdate`) : si sa date ou sa case ont changé pendant l'appel au point de
+  changer le jour des lectures, rien n'est écrit (`outdated`, revue de la PR) ; sinon les éléments qui reçoivent une lecture,
+  verrouillés, prennent sa référence, son titre et son texte (`setReading`) ; une lecture absente ce jour-là vide son
+  élément. `fill` lève l'indisponibilité, `tryFill` la rend en statut
+  (`MassReadingsStatus` : `fetched`, `unavailable`, `missing`, `not_needed`, `outdated`).
+- **Routes** :
+  - `POST /api/masses/{mass}/readings` (`FetchMassReadingsAction`, `FetchMassReadingsRequest`, comme la modification : trois
+    rôles, 403 avant 404) : remplace les lectures, réponse la messe composée ; 503 si l'AELF ne répond pas (rien ne change) ;
+    422 sur `readings` sans lecture ce jour-là (« L'AELF ne donne pas de lectures pour ce jour. »), sans élément qui en
+    reçoive (sans appeler l'AELF), ou quand la date a changé pendant l'appel (« La date de la messe a changé pendant la
+    récupération des lectures : réessayez. ») ;
+  - **création et duplication** (`CreateMassAction`, `DuplicateMassAction`, qui rendent maintenant `CreatedMassDTO`) :
+    lectures récupérées après l'enregistrement, hors transaction, `tryFill` ; `meta.readings` de la réponse dit l'issue. La
+    copie ne reprend pas les lectures de la source (`copyPart` vide référence, titre et texte d'un élément de lecture).
+    `tryFill` rend `unavailable` pour toute erreur, journalisée (`report`) : la messe est déjà enregistrée, une erreur 500
+    ferait réessayer le client et créer un doublon (revue de la PR). La réponse attend la récupération (6 s au plus, aussitôt
+    pendant le coupe-circuit) : choix du cadrage, pour que la messe s'ouvre avec ses lectures ; une file de tâches viendra si
+    la préprod montre des créations lentes. `KANTICA_AELF_ENABLED=false` (tests) donne aussi `unavailable` ;
+  - **modification** (`UpdateMassAction`, `PUT /api/masses/{mass}`) : quand la date ou la case changent le jour des
+    lectures, celles de l'ancien jour sont vidées dans la transaction de la modification (messe verrouillée), puis
+    récupérées pour le nouveau jour (`tryFill`), et la réponse en donne l'issue (`meta.readings`, absent si le jour n'a pas
+    changé ; `UpdatedMassDTO`) ; si l'AELF ne répond pas, les éléments restent vides plutôt que de montrer, jusque sur le
+    programme public, les lectures d'un autre jour (revue de la PR) ;
+  - `GET /api/liturgical-days/{date}?is_sunday_mass=` (`ShowLiturgicalDayAction`, `LiturgicalDayResource`, trois rôles) :
+    `{date, name}`, le nom proposé par l'AELF (le dimanche pour une messe dominicale du samedi) ; 503 si l'AELF ne répond pas ;
+    une date à moins de deux ans du jour de la chorale (422 « La date doit être à moins de deux ans d'aujourd'hui. » :
+    chaque date nouvelle appelle l'AELF et prend une place en cache, revue de la PR).
+  - **Limite d'appels** (revue de la PR) : les routes qui appellent l'AELF (jour liturgique, récupération des lectures,
+    création, duplication et modification d'une messe) partagent un compteur par compte, 30 appels par minute en tout
+    (`throttle:30,1,aelf` : sans le préfixe, toutes les routes en `throttle:30,1` partageraient le même compteur).
+  - Réglages de la chorale : `aelf_zone` (`afrique` par défaut, un des huit calendriers, 422 « Ce calendrier liturgique
+    n'existe pas. »).
+- **Réponses** : un élément de messe porte `reading`, `reference`, `title`. Le **programme public** (`ShowPublicMassAction`,
+  `PublicMassPartDTO`) donne, dans l'ordre, les éléments chantés projetés et les lectures du jour, chacun `{id, name, title,
+  reference, reading_title}` (`title` : le chant ; `reading_title` : le titre de la lecture, le refrain du psaume), **jamais
+  leur texte**. Le programme des membres et le PPTX ne changent pas encore (KAN-112).
+- Requêtes Bruno `masses/readings`, `liturgical-days/show` ; `choir-settings/show` et `update`, `masses/create` documentés.
+- **Vérifié** : `MassReadingsTest` (24 tests : remplissage et texte nettoyé, jour sans 2e lecture, nouvelle récupération et
+  cache du jour lu, jour sans lecture non gardé, date changée pendant l'appel puis nouvel essai, compteur commun de 30 appels,
+  lectures remplacées ou vidées quand la date de la messe change, erreur inattendue journalisée sans faire échouer la création, samedi dominical, calendrier de la chorale, messe du jour parmi plusieurs, trois pannes de l'AELF dont le délai
+  dépassé sans mise en cache de l'échec puis coupe-circuit d'une minute, appels coupés, jour sans lecture, messe sans élément de lecture, création et
+  duplication avec `meta.readings`, programme public sans texte, droits), `LiturgicalDayTest` (nom proposé, samedi
+  dominical, panne, dates invalides, fenêtre de deux ans, limite de 30 appels, droits), `AelfDayTest` (neuf noms, lectures retenues, messe retenue, nettoyage),
+  `MassStructureTest` (lectures de la structure de départ, déplacement d'une lecture, lecture en double refusée, structure
+  envoyée sans `reading`), `MassReadingsMigrationTest`, `MassPartsTest`, `ChoirSettingsTest` (calendrier) ; analyse des vraies
+  réponses de l'AELF du 2 décembre, du 6, du 8 et du 25 décembre 2026 et du 28 mars 2027 (relevées hors du dépôt, jamais
+  enregistrées) ; suite complète sous SQLite (1668 réussis, 14 ignorés) et sous PostgreSQL (1682 réussis), `pint --test` ;
+  migration jouée sur la base de dev, AELF joint depuis le conteneur du back. **Non vérifié** : l'AELF depuis Railway.
 
 ### Programme et PPTX d'une messe (KAN-5, KAN-19)
 

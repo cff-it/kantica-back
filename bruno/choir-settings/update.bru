@@ -36,5 +36,7 @@ docs {
 
   - Seules les clés envoyées changent ; une clé inconnue donne un 422 (« Ce réglage n'existe pas. »)
   - `mass_time` : `HH:MM` (de 00:00 à 23:59), ou null pour la retirer
+  - `aelf_zone` (KAN-109) : un calendrier de l'AELF (`afrique`, `belgique`, `canada`, `france`, `luxembourg`, `monaco`,
+    `romain`, `suisse`) ; 422 « Ce calendrier liturgique n'existe pas. » sinon
   - Les messes déjà créées gardent leur heure. Réponse : tous les réglages, comme `show`
 }

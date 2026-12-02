@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\DTOs\Aelf\AelfReadingDTO;
 use App\DTOs\Mass\MassSectionOrderItemDTO;
 use App\Enums\MassElementKind;
 use App\Enums\MassPeriod;
@@ -108,9 +109,11 @@ class MassRepository
     }
 
     // Copie d'un élément dans une autre messe (KAN-24) : même place, même libellé, même type, même catégorie, même texte
-    // (KAN-107) ; son chant et son ordre de chant, cases comprises, avec de nouveaux identifiants
+    // (KAN-107) ; son chant et son ordre de chant, cases comprises, avec de nouveaux identifiants. Un élément qui reçoit une
+    // lecture du jour (KAN-109) garde laquelle, mais pas son contenu : la copie a une autre date, ses lectures seront les siennes
     public function copyPart(MassPart $source, Mass $target): void
     {
+        $isReading = $source->reading !== null;
         $part = $target->parts()->create([
             'mass_part_type_id' => $source->mass_part_type_id,
             'position'          => $source->position,
@@ -119,7 +122,8 @@ class MassRepository
             'song_category_id'  => $source->song_category_id,
             'allows_song'       => $source->allows_song,
             'allows_text'       => $source->allows_text,
-            'text'              => $source->text,
+            'text'              => $isReading ? null : $source->text,
+            'reading'           => $source->reading,
         ]);
 
         if ($source->massSong === null) {
@@ -414,12 +418,42 @@ class MassRepository
                 'song_category_id'  => $element->song_category_id,
                 'allows_song'       => $element->allows_song,
                 'allows_text'       => $element->allows_text,
+                'reading'           => $element->reading,
             ]));
     }
 
     public function update(Mass $mass, array $data): void
     {
         $mass->update($data);
+    }
+
+    // La messe a-t-elle un élément qui reçoit une lecture du jour (KAN-109) ?
+    public function hasReadingParts(int $massId): bool
+    {
+        return MassPart::query()->where('mass_id', $massId)->whereNotNull('reading')->exists();
+    }
+
+    /**
+     * Éléments d'une messe qui reçoivent une lecture du jour (KAN-109), verrouillés jusqu'à la fin de la transaction : une
+     * modification de l'élément (texte, libellé) passe avant ou après leur remplissage.
+     *
+     * @return Collection<int, MassPart>
+     */
+    public function readingPartsForUpdate(int $massId): Collection
+    {
+        return MassPart::query()->where('mass_id', $massId)->whereNotNull('reading')->orderBy('id')->lockForUpdate()->get();
+    }
+
+    // Lecture du jour d'un élément (KAN-109) : sa référence, son titre et son texte, remplacés ; sans lecture ce jour-là, vidés.
+    // Un élément qui reçoit un texte l'accepte désormais (une acclamation dont on aurait décoché le texte)
+    public function setReading(MassPart $part, ?AelfReadingDTO $reading): void
+    {
+        $part->forceFill([
+            'reference'   => $reading?->reference,
+            'title'       => $reading?->title,
+            'text'        => $reading?->text,
+            'allows_text' => $part->allows_text || $reading?->text !== null,
+        ])->save();
     }
 
     // Les parties, leurs cantiques, les ordres de sections et les rôles de la messe partent avec elle (cascades de la base)

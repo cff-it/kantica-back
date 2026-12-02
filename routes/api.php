@@ -6,6 +6,7 @@ use App\Http\Controllers\ChoirSettingsController;
 use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\LibrettoController;
+use App\Http\Controllers\LiturgicalDayController;
 use App\Http\Controllers\MassController;
 use App\Http\Controllers\MassSettingController;
 use App\Http\Controllers\MassStructureController;
@@ -208,6 +209,17 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
     Route::patch('/choir-settings', [ChoirSettingsController::class, 'update'])
         ->can('update', ChoirSetting::class);
 
+    // ── Jour liturgique ─────────────────────────────────────────────────
+    // Nom du jour selon l'AELF (KAN-109), proposé par « Nouvelle messe » : les trois rôles. `?is_sunday_mass=1` pour une
+    // messe dominicale du samedi (le dimanche). Une autre forme de date donne un 404
+    // Chaque date nouvelle appelle l'AELF (jusqu'à 6 s) : 30 appels par minute et par compte, en tout, pour les routes qui
+    // l'appellent (compteur commun « aelf » : jour liturgique, lectures, création, duplication et modification d'une messe ;
+    // revue de la PR)
+    Route::get('/liturgical-days/{date}', [LiturgicalDayController::class, 'show'])
+        ->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        ->middleware('throttle:30,1,aelf')
+        ->can('viewAny', Mass::class);
+
     // ── Liturgie messes ─────────────────────────────────────────────────
     // Messes (KAN-21, US-16) : lecture, création et modification pour les trois rôles (MassPolicy) ; suppression par le
     // créateur de la messe ou l'admin, contrôlée avec la messe par DeleteMassRequest. Chaque route contrôle le rôle avec la
@@ -218,14 +230,24 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
         // `?period=upcoming|past` (« À venir » par défaut) et `?page=`
         Route::get('/', [MassController::class, 'index'])
             ->can('viewAny', Mass::class);
+        // Création et duplication récupèrent les lectures du jour (KAN-109) : même compteur que le jour liturgique
         Route::post('/', [MassController::class, 'store'])
+            ->middleware('throttle:30,1,aelf')
             ->can('create', Mass::class);
         // Duplication (KAN-24) : une nouvelle messe, copie de la composition de `{mass}`
         Route::post('/{mass}/duplicate', [MassController::class, 'duplicate'])
+            ->middleware('throttle:30,1,aelf')
             ->can('create', Mass::class);
+        // Lectures du jour (KAN-109) : récupérées de l'AELF et copiées dans les éléments, comme une modification de la messe ;
+        // même compteur que le jour liturgique
+        Route::post('/{mass}/readings', [MassController::class, 'readings'])
+            ->middleware('throttle:30,1,aelf')
+            ->can('update', Mass::class);
         Route::get('/{mass}', [MassController::class, 'show'])
             ->can('view', Mass::class);
+        // Un changement de jour des lectures les récupère de nouveau (KAN-109) : même compteur que le jour liturgique
         Route::put('/{mass}', [MassController::class, 'update'])
+            ->middleware('throttle:30,1,aelf')
             ->can('update', Mass::class);
         Route::delete('/{mass}', [MassController::class, 'destroy'])
             ->can('viewAny', Mass::class);

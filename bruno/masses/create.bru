@@ -59,4 +59,8 @@ docs {
     messe dominicale reçoit les éléments « Dimanche seulement » de la structure (Gloria, 2e lecture, Credo)
   - Réponse 201 : la messe et ses éléments (`parts[]`), vides, copie de la structure des messes (KAN-107), dans son ordre. Le
     compte connecté en devient le créateur : lui et l'admin pourront la supprimer
+  - Lectures du jour (KAN-109) : récupérées de l'AELF après l'enregistrement ; `meta.readings` dit l'issue (`fetched`,
+    `unavailable` quand l'AELF ne répond pas : la messe existe quand même, `missing`, `not_needed`)
+  - 30 appels par minute et par compte, en tout avec la duplication, le jour liturgique et la récupération des lectures (429
+    au-delà)
 }

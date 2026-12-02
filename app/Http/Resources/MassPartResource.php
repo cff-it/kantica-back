@@ -26,6 +26,11 @@ class MassPartResource extends JsonResource
             'allows_song' => $this->allows_song,
             'allows_text' => $this->allows_text,
             'text'        => $this->text,
+            // Lecture du jour (KAN-109) : laquelle l'élément reçoit de l'AELF (`lecture_1`, `psaume`, `lecture_2`,
+            // `acclamation`, `evangile`, ou null), sa référence (« Is 40, 1-5.9-11 ») et son titre (le refrain pour le psaume)
+            'reading'     => $this->reading?->value,
+            'reference'   => $this->reference,
+            'title'       => $this->title,
             // `when` plutôt que `whenLoaded` : celui-ci renvoie `null` pour une partie vide, sans appeler la fonction, alors que
             // l'ordre d'une partie vide est une liste vide
             'song'    => $this->when($this->relationLoaded('massSong'), fn () => $this->massSong === null

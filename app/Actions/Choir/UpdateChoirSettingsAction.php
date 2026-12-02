@@ -12,7 +12,7 @@ readonly class UpdateChoirSettingsAction
 
     /**
      * @param  array<string, mixed>  $changes
-     * @return array{mass_time: string|null}
+     * @return array{mass_time: string|null, aelf_zone: string}
      */
     public function __invoke(array $changes): array
     {

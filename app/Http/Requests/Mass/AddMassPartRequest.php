@@ -4,6 +4,7 @@ namespace App\Http\Requests\Mass;
 
 use App\DTOs\Mass\AddMassPartDTO;
 use App\Enums\MassElementKind;
+use App\Enums\MassReading;
 use App\Models\Mass;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -39,6 +40,8 @@ class AddMassPartRequest extends FormRequest
             ],
             'allows_song' => ['required', 'boolean',],
             'allows_text' => ['required', 'boolean',],
+            // Lecture du jour (KAN-109) : celle de l'élément de la structure repris, ou aucune
+            'reading'     => ['nullable', Rule::enum(MassReading::class),],
         ];
     }
 
@@ -53,6 +56,7 @@ class AddMassPartRequest extends FormRequest
             'category_id.*'   => 'Cette catégorie n\'existe pas dans l\'ordinaire de la liturgie.',
             'allows_song.*'   => '« Avec un chant » est invalide.',
             'allows_text.*'   => '« Avec un texte » est invalide.',
+            'reading.enum'    => 'La lecture doit être la 1re lecture, le psaume, la 2e lecture, l\'acclamation ou l\'Évangile.',
         ];
     }
 
@@ -62,6 +66,7 @@ class AddMassPartRequest extends FormRequest
     {
         $kind = MassElementKind::from($this->input('kind'));
         $allowsSong = $kind->alwaysAcceptsSong() || $this->boolean('allows_song');
+        $reading = $this->filled('reading') ? MassReading::from($this->input('reading')) : null;
 
         return new AddMassPartDTO(
             massId: (int) $this->route('mass'),
@@ -69,7 +74,8 @@ class AddMassPartRequest extends FormRequest
             kind: $kind,
             categoryId: $allowsSong && $this->filled('category_id') ? $this->integer('category_id') : null,
             allowsSong: $allowsSong,
-            allowsText: $kind->alwaysAcceptsText() || $this->boolean('allows_text'),
+            allowsText: $kind->alwaysAcceptsText() || $this->boolean('allows_text') || $reading !== null,
+            reading: $reading,
         );
     }
 }

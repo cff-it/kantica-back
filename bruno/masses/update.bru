@@ -41,5 +41,8 @@ docs {
   - Mêmes champs et mêmes règles que `create` : date, nom et cycle obligatoires ; `time` et `is_sunday_mass` (KAN-106)
     facultatifs, inchangés quand ils manquent (`time: null` retire l'heure)
   - Les éléments, les notes et la visibilité publique ne changent pas, même quand la case « Messe dominicale » change
+  - Lectures du jour (KAN-109) : quand la date ou la case changent le jour des lectures, celles de l'ancien jour sont vidées
+    puis récupérées de l'AELF pour le nouveau jour (vides si l'AELF ne répond pas) ; `meta.readings` en dit alors l'issue
+  - 30 appels par minute et par compte, en tout avec les autres routes qui appellent l'AELF (429 au-delà)
   - Messe inconnue : 404, même avec des champs invalides ; compte sans rôle : 403, même pour une messe inconnue
 }

@@ -22,6 +22,15 @@ final class LiturgicalCalendar
         return $date->isSunday() || ($date->isSaturday() && $time !== null && $time >= self::SATURDAY_EVENING);
     }
 
+    // Jour dont une messe prend les lectures (KAN-109) : le sien, ou le dimanche pour une messe dominicale du samedi (messe
+    // anticipée du samedi soir, décision du cadrage du lot 6)
+    public static function readingsDate(CarbonInterface $date, bool $isSundayMass): CarbonImmutable
+    {
+        $day = CarbonImmutable::create($date->year, $date->month, $date->day);
+
+        return $isSundayMass && $day->isSaturday() ? $day->addDay() : $day;
+    }
+
     public static function seasonOf(CarbonInterface $date): LiturgicalSeason
     {
         // Seul le jour compte : ni l'heure ni le fuseau de la date reçue

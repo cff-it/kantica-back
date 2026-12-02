@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\MassElementKind;
+use App\Enums\MassReading;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -27,6 +28,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property bool $allows_song
  * @property bool $allows_text
  * @property string|null $text
+ * @property MassReading|null $reading
+ * @property string|null $reference
+ * @property string|null $title
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
@@ -34,14 +38,18 @@ class MassPart extends Model
 {
     use HasFactory, HasUuids;
 
+    // Lecture du jour (KAN-109) : `reading` (laquelle l'élément reçoit), `reference` et `title` (le refrain pour le psaume),
+    // le texte allant dans `text`
     protected $fillable = [
         'mass_id', 'mass_part_type_id', 'position', 'label', 'kind', 'song_category_id', 'allows_song', 'allows_text', 'text',
+        'reading', 'reference', 'title',
     ];
 
     protected function casts(): array
     {
         return [
             'kind'        => MassElementKind::class,
+            'reading'     => MassReading::class,
             'allows_song' => 'boolean',
             'allows_text' => 'boolean',
         ];

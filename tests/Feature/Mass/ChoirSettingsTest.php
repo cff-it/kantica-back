@@ -34,7 +34,7 @@ class ChoirSettingsTest extends TestCase
     {
         Sanctum::actingAs($this->userWithRole($role));
 
-        $this->getJson('/api/choir-settings')->assertOk()->assertExactJson(['data' => ['mass_time' => null,],]);
+        $this->getJson('/api/choir-settings')->assertOk()->assertExactJson(['data' => ['mass_time' => null, 'aelf_zone' => 'afrique',],]);
     }
 
     /**
@@ -103,7 +103,8 @@ class ChoirSettingsTest extends TestCase
             'heure 24:00'      => [['mass_time' => '24:00',], 'mass_time', $time,],
             'texte'            => [['mass_time' => 'dix heures',], 'mass_time', $time,],
             'nombre'           => [['mass_time' => 10,], 'mass_time', $time,],
-            'réglage inconnu'  => [['aelf_zone' => 'afrique',], 'aelf_zone', 'Ce réglage n\'existe pas.',],
+            'réglage inconnu'  => [['couleur' => 'bleu',], 'couleur', 'Ce réglage n\'existe pas.',],
+            'calendrier'       => [['aelf_zone' => 'madagascar',], 'aelf_zone', 'Ce calendrier liturgique n\'existe pas.',],
         ];
     }
 

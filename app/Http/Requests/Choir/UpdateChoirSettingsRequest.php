@@ -5,6 +5,7 @@ namespace App\Http\Requests\Choir;
 use App\Models\ChoirSetting;
 use App\Support\ChoirSettings;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 // Réglages de la chorale (KAN-106) : seules les clés envoyées changent, les autres restent ; une clé inconnue est refusée.
@@ -20,6 +21,7 @@ class UpdateChoirSettingsRequest extends FormRequest
     {
         return [
             'mass_time' => ['sometimes', 'nullable', 'date_format:H:i',],
+            'aelf_zone' => ['sometimes', 'string', Rule::in(ChoirSettings::AELF_ZONES),],
         ];
     }
 
@@ -27,6 +29,8 @@ class UpdateChoirSettingsRequest extends FormRequest
     {
         return [
             'mass_time.date_format' => 'L\'heure doit être au format HH:MM (de 00:00 à 23:59).',
+            'aelf_zone.string'      => 'Ce calendrier liturgique n\'existe pas.',
+            'aelf_zone.in'          => 'Ce calendrier liturgique n\'existe pas.',
         ];
     }
 

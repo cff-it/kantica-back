@@ -10,7 +10,7 @@ readonly class ShowChoirSettingsAction
     public function __construct(private ChoirSettingRepository $settings) {}
 
     /**
-     * @return array{mass_time: string|null}
+     * @return array{mass_time: string|null, aelf_zone: string}
      */
     public function __invoke(): array
     {

@@ -67,6 +67,65 @@ class MassStructureTest extends TestCase
         $this->assertSame('Communion', $element('Communion (chant 2)')['category']['name']);
     }
 
+    // Lectures du jour (KAN-109) : les cinq éléments qui les reçoivent de l'AELF ; l'acclamation porte le verset (texte)
+    public function test_the_structure_says_which_elements_receive_the_readings(): void
+    {
+        Sanctum::actingAs($this->userWithRole(RoleName::Member));
+
+        $readings = collect($this->getJson('/api/mass-structure')->assertOk()->json('data'))
+            ->filter(fn (array $element) => $element['reading'] !== null)
+            ->mapWithKeys(fn (array $element) => [$element['label'] => $element['reading'],])
+            ->all();
+
+        $this->assertSame(
+            ['1re lecture' => 'lecture_1', 'Psaume' => 'psaume', '2e lecture' => 'lecture_2', 'Acclamation' => 'acclamation', 'Évangile' => 'evangile',],
+            $readings,
+        );
+        $this->assertTrue($this->element('Acclamation')->allows_text);
+    }
+
+    // La lecture se déplace d'un élément à l'autre ; un chant qui en reçoit une accepte un texte ; une lecture n'est reçue
+    // qu'une fois ; une nouvelle messe recopie la lecture de chaque élément
+    public function test_the_admin_chooses_which_element_receives_a_reading(): void
+    {
+        Sanctum::actingAs($this->userWithRole(RoleName::Admin));
+        $elements = MassPartType::query()->orderBy('position')->get()->map(fn (MassPartType $element) => $this->input($element, [
+            'reading' => match ($element->name) {
+                '1re lecture' => null,
+                'Kyrie'       => 'lecture_1',
+                default       => $element->reading?->value,
+            },
+        ]))->all();
+
+        $this->putJson('/api/mass-structure', ['elements' => $elements,])->assertOk();
+
+        $this->assertNull($this->element('1re lecture')->reading);
+        $this->assertSame('lecture_1', $this->element('Kyrie')->reading->value);
+        $this->assertTrue($this->element('Kyrie')->allows_text);
+        $mass = $this->createMass($this->userWithRole(RoleName::Member));
+        $this->assertSame('lecture_1', $this->part($mass, 'Kyrie')->reading->value);
+        $this->assertNull($this->part($mass, '1re lecture')->reading);
+
+        $elements[0]['reading'] = 'lecture_1';
+        $this->putJson('/api/mass-structure', ['elements' => $elements,])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['elements.1.reading' => 'Cette lecture est déjà reçue par un autre élément.',]);
+    }
+
+    // Un écran d'avant KAN-109 n'envoie pas `reading` : chaque élément garde sa lecture
+    public function test_a_structure_without_readings_keeps_them(): void
+    {
+        Sanctum::actingAs($this->userWithRole(RoleName::Admin));
+        $elements = MassPartType::query()->orderBy('position')->get()
+            ->map(fn (MassPartType $element) => collect($this->input($element))->except('reading')->all())
+            ->all();
+
+        $this->putJson('/api/mass-structure', ['elements' => $elements,])->assertOk();
+
+        $this->assertSame('evangile', $this->element('Évangile')->reading->value);
+        $this->assertSame('psaume', $this->element('Psaume')->reading->value);
+    }
+
     #[DataProvider('roles')]
     public function test_every_role_reads_the_structure(RoleName $role): void
     {
@@ -229,6 +288,7 @@ class MassStructureTest extends TestCase
             'type inconnu'      => [['elements' => [[...$element, 'kind' => 'psaume',],],], 'elements.0.kind', 'Le type doit être chant, lecture, prière, annonce, antienne ou autre.',],
             'élément inconnu'   => [['elements' => [[...$element, 'id' => 999999,],],], 'elements.0.id', 'Cet élément vient d\'être retiré de la structure : rechargez la page.',],
             'case invalide'     => [['elements' => [[...$element, 'sunday_only' => 'oui',],],], 'elements.0.sunday_only', '« Dimanche seulement » est invalide.',],
+            'lecture inconnue'  => [['elements' => [[...$element, 'reading' => 'lecture_3',],],], 'elements.0.reading', 'La lecture doit être la 1re lecture, le psaume, la 2e lecture, l\'acclamation ou l\'Évangile.',],
         ];
     }
 
@@ -312,6 +372,7 @@ class MassStructureTest extends TestCase
             'sunday_only' => $element->sunday_only,
             'allows_song' => $element->allows_song,
             'allows_text' => $element->allows_text,
+            'reading'     => $element->reading?->value,
             ...$changes,
         ];
     }

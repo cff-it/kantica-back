@@ -2,10 +2,11 @@
 
 namespace App\Actions\Mass;
 
+use App\DTOs\Mass\CreatedMassDTO;
 use App\DTOs\Mass\MassDTO;
-use App\Models\Mass;
 use App\Models\User;
 use App\Repositories\MassRepository;
+use App\Services\MassReadingsService;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -18,16 +19,19 @@ use Illuminate\Support\Facades\DB;
  * la case »). Les éléments sont ceux de la source, quelle que soit la case : la copie d'une messe dominicale pour un jour de
  * semaine garde son Gloria, que l'on retire à la main.
  *
+ * Lectures du jour (KAN-109) : la copie ne reprend pas celles de la source (une autre date) ; les siennes sont récupérées de
+ * l'AELF une fois la copie enregistrée, hors de la transaction, comme à la création.
+ *
  * Dans une transaction, la messe source puis ses parties sont verrouillées avant la lecture : une composition de la source
  * (qui verrouille la partie) ou sa suppression passent avant ou après la copie, jamais pendant.
  */
 readonly class DuplicateMassAction
 {
-    public function __construct(private MassRepository $masses) {}
+    public function __construct(private MassRepository $masses, private MassReadingsService $readings) {}
 
-    public function __invoke(int $sourceId, MassDTO $dto, User $creator): Mass
+    public function __invoke(int $sourceId, MassDTO $dto, User $creator): CreatedMassDTO
     {
-        return DB::transaction(function () use ($sourceId, $dto, $creator) {
+        $copy = DB::transaction(function () use ($sourceId, $dto, $creator) {
             $source = $this->masses->findByIdForUpdate($sourceId);
             $parts = $this->masses->findPartsForCopy($sourceId);
 
@@ -44,8 +48,11 @@ readonly class DuplicateMassAction
                 $this->masses->copyPart($part, $mass);
             }
 
-            // Relue pour la réponse, comme une création : valeurs par défaut de la base et parties dans l'ordre
-            return $this->masses->findWithParts($mass->id);
+            return $mass;
         });
+        $readings = $this->readings->tryFill($copy->id);
+
+        // Relue pour la réponse, comme une création : valeurs par défaut de la base, éléments dans l'ordre, lectures copiées
+        return new CreatedMassDTO($this->masses->findWithParts($copy->id), $readings);
     }
 }
