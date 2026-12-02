@@ -3,6 +3,7 @@
 namespace Tests\Feature\Mass;
 
 use App\Enums\RoleName;
+use App\Enums\SectionType;
 use App\Models\Mass;
 use App\Models\User;
 use App\Repositories\MassRepository;
@@ -14,6 +15,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 // Adresses des messes (KAN-105) : une messe est désignée par son UUID dans toutes les routes `/api/masses/{mass}`, plus par
@@ -94,6 +96,49 @@ class MassAddressTest extends TestCase
         Sanctum::actingAs(User::factory()->create());
         $this->getJson('/api/masses/'.self::UNKNOWN_UUID)->assertForbidden();
         $this->putJson('/api/masses/'.self::UNKNOWN_UUID.'/status', ['status' => 'ready',])->assertForbidden();
+    }
+
+    /**
+     * Toutes les routes `/api/masses/{mass}…`, avec un corps valide : la traduction de l'UUID donne 0 pour une messe
+     * inconnue, chaque action doit répondre 404 (revue de la PR : une action qui ne lirait pas la messe travaillerait sur 0)
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function massRoutes(): array
+    {
+        return [
+            'lecture'            => ['GET', '',],
+            'modification'       => ['PUT', '',],
+            'suppression'        => ['DELETE', '',],
+            'duplication'        => ['POST', '/duplicate',],
+            'chant d\'une partie' => ['PUT', '/parts/{part}/song',],
+            'retrait du chant'   => ['DELETE', '/parts/{part}/song',],
+            'ordre de chant'     => ['PUT', '/parts/{part}/sections',],
+            'animation'          => ['PUT', '/animators',],
+            'statut'             => ['PUT', '/status',],
+            'programme'          => ['GET', '/program',],
+            'PPTX'               => ['GET', '/pptx',],
+        ];
+    }
+
+    #[DataProvider('massRoutes')]
+    public function test_every_mass_route_answers_404_for_an_unknown_uuid(string $method, string $suffix): void
+    {
+        Sanctum::actingAs($this->userWithRole(RoleName::Admin));
+        $song = $this->createSong('Venez, divin Messie', [[SectionType::Verse,],]);
+        $part = $this->part($this->mass, 'Entrée');
+        $body = [
+            'date'            => '2026-12-06',
+            'liturgical_name' => '2e dimanche de l\'Avent',
+            'prayer_cycle'    => 'B',
+            'song_id'         => $song->id,
+            'items'           => [],
+            'member_ids'      => [],
+            'status'          => 'ready',
+        ];
+
+        $this->json($method, '/api/masses/'.self::UNKNOWN_UUID.str_replace('{part}', (string) $part->id, $suffix), $body)
+            ->assertNotFound();
     }
 
     // Une copie (KAN-24) a sa propre adresse

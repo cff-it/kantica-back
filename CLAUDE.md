@@ -945,7 +945,9 @@ public function toDTO(): CheckInDTO
     (`title`, `author`) et `sections` (`type`, `number` : numéro de la pastille de la fiche, `text`) dans l'ordre de chant de la
     messe, refrain répété compris ;
   - messe privée, partage arrêté, jeton inconnu, partie d'une autre messe ou partie non montrée : le même 404, sans dire si la
-    messe existe (`findPublicByToken`).
+    messe existe (`findPublicByToken`). **Depuis KAN-105**, un brouillon répond 404 avec le code `MASS_NOT_PUBLISHED` : la page
+    publique dit « pas encore publié » plutôt que « introuvable ». Cela révèle qu'un brouillon existe à cet UUID, choix assumé :
+    l'UUID ne se devine pas, et seul qui a reçu l'adresse le voit (voir « Adresses des messes »).
 - Requêtes Bruno `masses/publish` (range `shareToken`), `masses/unpublish`, `public/mass` et `public/mass-lyrics` (dossier `public`,
   sans authentification) ; `remove-song`, `update` et `delete` passent en 11, 12 et 13.
 - Arrêter le partage est ouvert à tout membre, même pour la messe d'un autre (décision du cadrage « tout membre », comme la
@@ -1017,7 +1019,8 @@ public function toDTO(): CheckInDTO
   UUID inconnu : 404 ; **brouillon : 404 avec `code: "MASS_NOT_PUBLISHED"`** (« Ce programme n'est pas encore publié. »,
   `MassNotPublishedException`, sans rien de la messe), pour que la page publique le dise au lieu de « introuvable ». Le
   statut (rangé `ready`, qui couvre « terminé ») n'est contrôlé qu'à un endroit, `MassRepository::findPublishedByUuid`, qui
-  sert les deux lectures publiques (revue de la PR) ; la messe n'est lue qu'une fois.
+  sert les deux lectures publiques (revue de la PR) ; la messe n'est lue qu'une fois. Ce code révèle qu'un brouillon existe à
+  cet UUID, ce que KAN-11 taisait : choix assumé, l'UUID ne se devine pas (revue de la PR).
 - **Anciens liens** (KAN-11, `/public/masses/{jeton}` déjà envoyés) : `GET /api/public/masses/{token}` (jeton de 32
   caractères alphanumériques) renvoie `{data: {uuid}}` (`PublicMassLinkResource`) pour un programme prêt ou terminé. Le lien
   d'un brouillon ne mène nulle part, comme depuis KAN-110 : 404, sans son UUID (`findPublishedByShareToken`, revue de la PR) ;
@@ -1026,7 +1029,8 @@ public function toDTO(): CheckInDTO
 - Requêtes Bruno : `masses/*` par `{{massUuid}}` (rangé par `masses/create`), `public/mass` et `public/mass-lyrics` par
   `massUuid`, `public/legacy-link` (jeton à mettre dans `legacyShareToken`).
 - **Vérifié** : `MassAddressTest` (UUID à la création et dans la liste, routes par UUID et en majuscules, numéro refusé, UUID
-  inconnu en 404 pour un membre et en 403 pour un compte sans rôle, copie avec son propre UUID, unicité, migration des messes
+  inconnu en 404 pour un membre et en 403 pour un compte sans rôle, 404 de chacune des onze routes `/api/masses/{mass}…` pour
+  un UUID inconnu avec un corps valide, copie avec son propre UUID, unicité, migration des messes
   existantes), `PublicMassTest` (lecture par UUID et en majuscules, brouillon en 404 avec son code, UUID inconnu ou mal formé,
   ancien lien vers l'UUID d'une messe prête, 404 pour celui d'un brouillon, une seule lecture de la messe, limite de 60
   appels), valeur qui n'est pas un UUID jamais cherchée,
