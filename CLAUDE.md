@@ -409,9 +409,11 @@ public function toDTO(): CheckInDTO
   `UpdateSongCategoryRequest` et `DeleteSongCategoryRequest` lisent la catégorie avant la validation (404 même avec des champs
   invalides). Modification et suppression verrouillent la catégorie (`findByIdForUpdate`, dans une transaction) avant de la
   relire : l'une passe avant l'autre (revue de la PR). Une course sur le nom (index unique) donne un 422, pas une erreur 500.
-- Chant : `category_ids` sur `POST` et `PUT /api/songs` (20 au plus, distincts, existants ; absent d'un `PUT` : inchangées,
+- Chant : `category_ids` sur `POST` et `PUT /api/songs` (20 au plus, distincts, existants, identifiants de 18 chiffres au plus
+  comme ceux des routes, sinon `exists` donnerait une erreur 500 sous PostgreSQL ; absent d'un `PUT` : inchangées,
   `null` ou `[]` : aucune) ; réponses `categories: [{id, name, color, family, code}]` (liste, fiche, ajout, modification,
-  composition d'une messe). Filtre `GET /api/songs?category={id}` (remplacé par les filtres multiples de KAN-102). **Retirés**
+  composition d'une messe). Filtre `GET /api/songs?category={id}` (18 chiffres au plus ; remplacé par les filtres multiples de
+  KAN-102). **Retirés**
   : `/api/liturgical-themes`, `theme_ids`, `themes`, `?theme=` (les PR back et front sont fusionnées l'une après l'autre).
 - Course entre une suppression et l'enregistrement d'un chant : `SongRepository::setCategories` verrouille en lecture
   (`FOR SHARE`) les catégories qu'il pose, `DeleteSongCategoryAction` verrouille la catégorie (`FOR UPDATE`) avant de la lire :

@@ -153,6 +153,10 @@ class SongCategoryTest extends TestCase
             'pas une liste'      => ['Noël', 'category_ids', 'Les catégories doivent être envoyées sous forme de liste.',],
             'pas un identifiant' => [['Noël',], 'category_ids.0', 'Une catégorie est invalide.',],
             'trop de catégories'     => [range(1, 21), 'category_ids', 'Un chant ne peut pas avoir plus de 20 catégories.',],
+            // Au-delà de 18 chiffres, `exists` comparerait la valeur à une colonne bigint (erreur 500 sous PostgreSQL)
+            'identifiant géant'      => [[PHP_INT_MAX,], 'category_ids.0', 'Une catégorie est invalide.',],
+            'identifiant hors bigint' => [['99999999999999999999',], 'category_ids.0', 'Une catégorie est invalide.',],
+            'identifiant nul'        => [[0,], 'category_ids.0', 'Une catégorie est invalide.',],
         ];
     }
 
@@ -263,6 +267,13 @@ class SongCategoryTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['category' => 'Cette catégorie n\'existe pas.',]);
         $this->getJson('/api/songs?category=noel')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['category' => 'La catégorie est invalide.',]);
+        // Au-delà de 18 chiffres : 422, pas une erreur 500 sous PostgreSQL
+        $this->getJson('/api/songs?category='.PHP_INT_MAX)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['category' => 'La catégorie est invalide.',]);
+        $this->getJson('/api/songs?category=99999999999999999999')
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['category' => 'La catégorie est invalide.',]);
     }

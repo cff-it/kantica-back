@@ -35,6 +35,10 @@ abstract class SongRequest extends FormRequest
     // Un chant se range sous quelques catégories (Noël, Kyrie, Marial…), pas sous toutes
     private const CATEGORIES_MAX_COUNT = 20;
 
+    // Identifiant borné à 18 chiffres, comme ceux des routes : au-delà, `exists` comparerait la valeur à une colonne
+    // `bigint`, d'où une erreur 500 sous PostgreSQL (revue de la PR, même défaut que `song_id` de KAN-7)
+    private const MAX_ID = 999999999999999999;
+
     public function rules(): array
     {
         return [
@@ -45,7 +49,7 @@ abstract class SongRequest extends FormRequest
             'notes'     => ['nullable', 'string', 'max:'.self::NOTES_MAX_LENGTH,],
             // Catégories (KAN-95) : plusieurs possibles ; null ou [] : aucune ; absentes d'un PUT : inchangées
             'category_ids'   => ['nullable', 'array', 'max:'.self::CATEGORIES_MAX_COUNT,],
-            'category_ids.*' => ['integer', 'distinct', Rule::exists('song_categories', 'id'),],
+            'category_ids.*' => ['integer', 'min:1', 'max:'.self::MAX_ID, 'distinct', Rule::exists('song_categories', 'id'),],
 
             // Chaque section est une écriture en base (et une règle `exists` à la modification) : la liste est bornée
             'sections'          => [...$this->sectionsPresenceRules(), 'array', 'min:1', 'max:'.self::SECTIONS_MAX_COUNT,],
@@ -74,6 +78,8 @@ abstract class SongRequest extends FormRequest
             'category_ids.array'       => 'Les catégories doivent être envoyées sous forme de liste.',
             'category_ids.max'         => 'Un chant ne peut pas avoir plus de :max catégories.',
             'category_ids.*.integer'   => 'Une catégorie est invalide.',
+            'category_ids.*.min'       => 'Une catégorie est invalide.',
+            'category_ids.*.max'       => 'Une catégorie est invalide.',
             'category_ids.*.distinct'  => 'Une catégorie ne peut pas apparaître deux fois.',
             'category_ids.*.exists'    => 'Cette catégorie n\'existe pas.',
             'reference.unique'         => 'Cette cote est déjà utilisée par un autre chant.',
