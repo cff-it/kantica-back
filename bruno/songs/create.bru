@@ -24,6 +24,7 @@ body:json {
     "author": "Anonyme",
     "reference": "CFF-001",
     "notes": null,
+    "aliases": ["Venez, fidèles"],
     "category_ids": [{{categoryId}}, {{newCategoryId}}],
     "sections": [
       {"type": "couplet", "number": 1, "text": "Gloire à Dieu au plus haut des cieux\nPaix sur la terre aux hommes"},
@@ -54,6 +55,10 @@ tests {
     expect(res.body.data.sections[0].text).to.contain("\n");
   });
 
+  test("noms usuels enregistrés avec le chant", function () {
+    expect(res.body.data.aliases).to.deep.equal(["Venez, fidèles"]);
+  });
+
   test("catégories enregistrées avec le chant", function () {
     expect(res.body.data.categories.map((category) => category.id)).to.deep.equal([bru.getVar("categoryId"), bru.getVar("newCategoryId")]);
   });
@@ -68,6 +73,9 @@ docs {
   chacune une seule fois, choisies parmi `song-categories` (422 « Cette catégorie n'existe pas. » sinon). Absent, `null` ou
   `[]` : aucune. La réponse les renvoie dans `categories` (`[{id, name, color, family, code}]`), dans l'ordre de l'écran
   « Catégories » (temps liturgiques, ordinaire, thèmes).
+
+  `aliases` : noms usuels (KAN-98), facultatifs : 10 au plus, 255 caractères chacun, sans doublon (sans casse ni accents) ni
+  vide. Absent, `null` ou `[]` : aucun. La réponse les renvoie dans `aliases`, dans l'ordre de saisie.
 
   `libretti` : pages du chant dans les livrets (KAN-96), facultatives : `[{libretto_id, page}]`, une page de 1 à 9999 par
   livret (un livret une seule fois, 20 au plus), livrets de `libretti` (`libretti-create` range `newLibrettoId`). Absent,

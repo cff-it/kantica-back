@@ -41,6 +41,8 @@ class UpdateSongRequest extends SongRequest
             author: $this->input('author'),
             reference: $this->input('reference'),
             notes: $this->input('notes'),
+            // Clé absente : noms usuels inchangés, comme les catégories (KAN-98)
+            aliases: $this->has('aliases') ? $this->aliases() : null,
             sections: $this->sections(),
             // Clé absente : thèmes inchangés, comme les sections (un client qui ne les connaît pas ne les efface pas) ;
             // `null` ou `[]` : plus aucun thème

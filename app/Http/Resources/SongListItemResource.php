@@ -17,6 +17,9 @@ class SongListItemResource extends JsonResource
             'title'     => $this->title,
             'author'    => $this->author,
             'reference' => $this->reference,
+            // Nom usuel qui a fait trouver le chant (KAN-98, posé par ListSongsAction pendant une recherche) : la liste
+            // l'affiche sous le titre ; null quand le titre ou l'auteur suffisent, ou sans recherche
+            'matched_alias' => $this->resource->getAttribute('matched_alias'),
             'categories' => SongCategoryResource::collection($this->whenLoaded('categories')),
             'libretti'   => LibrettoResource::collection($this->whenLoaded('libretti')),
         ];

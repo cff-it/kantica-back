@@ -26,6 +26,7 @@ readonly class CreateSongAction
                     'author'    => $dto->author,
                     'reference' => $dto->reference,
                     'notes'     => $dto->notes,
+                    'aliases'   => $dto->aliases,
                 ]);
 
                 if ($dto->sections !== []) {

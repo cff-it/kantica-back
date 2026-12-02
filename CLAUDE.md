@@ -185,7 +185,7 @@ public function toDTO(): CheckInDTO
 
 | Module | Actions principales |
 |---|---|
-| **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=` ; KAN-96 : `?libretto=`, tri par page, un nombre seul trouve la page), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ListLibrettiAction`, `CreateLibrettoAction`, `UpdateLibrettoAction`, `DeleteLibrettoAction` (`/api/libretti`, KAN-96 : livrets et page d'un chant dans chacun), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
+| **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=` ; KAN-96 : `?libretto=`, tri par page, un nombre seul trouve la page ; KAN-98 : noms usuels cherchés, `matched_alias`), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ListLibrettiAction`, `CreateLibrettoAction`, `UpdateLibrettoAction`, `DeleteLibrettoAction` (`/api/libretti`, KAN-96 : livrets et page d'un chant dans chacun), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
 | **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `PublishMassAction` et `UnpublishMassAction` (`POST` et `DELETE /api/masses/{mass}/publish`, KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{token}` et `/parts/{part}`, sans connexion, KAN-11), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté) |
@@ -457,6 +457,28 @@ public function toDTO(): CheckInDTO
   avec chants conservés, fusion de « Noël » et « Noel », thème « communion » repris par l'ordinaire, retour arrière sans
   perte puis migration rejouée, arrêt sur un nom partagé par deux familles, et les deux tests de la migration des couleurs de
   KAN-23, rejoués après le `down()` de celle-ci), suite complète sous SQLite (1257 réussis, 6 ignorés), `tests/Feature/Song` sous PostgreSQL.
+
+### Noms usuels (KAN-98, lot 5)
+
+- **Modèle** : `songs.aliases` (JSON, migration `2026_12_02_000003` : liste vide pour les chants existants), cast `array`,
+  liste vide par défaut à la création (`$attributes`) ; une valeur nulle (ligne écrite hors du modèle) se lit comme une liste
+  vide.
+- **Saisie** : `aliases` sur `POST` et `PUT /api/songs` (`SongRequest`) : 10 au plus (décision du cadrage), 255 caractères
+  chacun, ni vide (une chaîne d'espaces devient `null`, refusée) ni en double sans tenir compte de la casse ni des accents
+  (règle `distinctAliasRule`, sur la seconde occurrence : « Ce nom usuel est déjà dans la liste. »). Espaces autour retirés.
+  Absent d'un `PUT` : inchangés ; `null` ou `[]` : aucun. Renvoyés par `SongResource` (`aliases`, dans l'ordre de saisie).
+- **Recherche** (`ListSongsAction`) : tous les mots dans le titre, l'auteur ou les noms usuels, sans casse ni accents ; le choix
+  d'un chant dans une messe passe par la même route. Chaque ligne porte `matched_alias` (`SongListItemResource`) : le nom
+  usuel qui a fait trouver le chant (décision du cadrage : la liste l'affiche sous le titre), `null` quand le titre et
+  l'auteur contiennent déjà tous les mots, ou sans recherche. Seuls comptent les mots absents du titre et de l'auteur (revue
+  de la PR) : le premier nom usuel qui les contient tous, à défaut le premier qui en contient un ; les mots peuvent ainsi se
+  répartir entre l'auteur et un nom usuel (« adam minuit »). `aliases` doit être une liste JSON (règle `list`).
+- Requêtes Bruno `songs/create` (`aliases` envoyés et testés), `update`, `show`, `list` documentées.
+- **Vérifié** : `SongAliasesTest` (ajout, remplacement, gardés sans la clé, retirés par `[]` ou `null`, liste vide par défaut et
+  valeur nulle, huit saisies invalides dont le doublon sans casse ni accents, dix acceptés, recherche par nom usuel et
+  `matched_alias`, rien quand le titre ou l'auteur suffisent, mots répartis, nom usuel sans rapport ou déjà couvert par le
+  titre, objet JSON refusé), `ListSongsTest` (format d'une ligne) ; suite complète sous SQLite (1371 réussis avant la revue),
+  `tests/Feature/Song` et `tests/Feature/Mass` sous PostgreSQL.
 
 ### Livrets (KAN-96, lot 5)
 
