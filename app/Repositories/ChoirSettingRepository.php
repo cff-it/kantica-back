@@ -37,7 +37,8 @@ class ChoirSettingRepository
             return;
         }
 
-        // `upsert` ne passe pas par les conversions du modèle : la valeur est encodée ici
+        // `upsert` ne passe pas par les conversions du modèle : la valeur est encodée ici. Celui du constructeur de
+        // requêtes d'Eloquent pose les dates du modèle : `created_at` à la création, `updated_at` à chaque enregistrement
         ChoirSetting::query()->upsert(
             array_map(
                 fn (string $key, mixed $value) => ['key' => $key, 'value' => json_encode($value, JSON_THROW_ON_ERROR),],

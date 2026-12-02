@@ -170,6 +170,19 @@ class MassTimeTest extends TestCase
             ->assertJsonCount(21, 'data.parts');
     }
 
+    // Même pour une date en semaine, la case de la source est recopiée sans être recalculée d'après la date (décision du
+    // cadrage : la copie garde aussi les éléments de la source, Gloria, 2e lecture et Credo compris). L'écran envoie la case
+    // qu'il propose d'après la nouvelle date ; seul un appel sans elle garde celle de la source (revue de la PR)
+    public function test_a_sunday_mass_copied_to_a_weekday_stays_a_sunday_mass_without_flag(): void
+    {
+        $source = $this->postJson('/api/masses', $this->payload('2026-11-29'))->assertJsonPath('data.is_sunday_mass', true)->json('data');
+
+        $this->postJson("/api/masses/{$source['uuid']}/duplicate", $this->payload('2026-12-02'))
+            ->assertCreated()
+            ->assertJsonPath('data.is_sunday_mass', true)
+            ->assertJsonCount(21, 'data.parts');
+    }
+
     public function test_the_copy_takes_the_time_and_the_flag_sent(): void
     {
         $this->setUsualTime('10:00');

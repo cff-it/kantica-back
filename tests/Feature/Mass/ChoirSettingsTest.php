@@ -132,6 +132,22 @@ class ChoirSettingsTest extends TestCase
         $this->assertSame('08:30', $this->createMass($admin, '2026-12-06')->time);
     }
 
+    // L'upsert passe par le constructeur de requêtes d'Eloquent : il pose `created_at` à la création, `updated_at` à chaque
+    // enregistrement (revue de la PR)
+    public function test_saving_a_setting_stamps_its_dates(): void
+    {
+        Sanctum::actingAs($this->userWithRole(RoleName::Admin));
+
+        $this->travelTo('2026-12-01 08:00:00');
+        $this->patchJson('/api/choir-settings', ['mass_time' => '10:00',])->assertOk();
+        $this->travelTo('2026-12-02 09:30:00');
+        $this->patchJson('/api/choir-settings', ['mass_time' => '18:00',])->assertOk();
+
+        $setting = ChoirSetting::query()->findOrFail('mass_time');
+        $this->assertSame('2026-12-01 08:00:00', $setting->created_at->toDateTimeString());
+        $this->assertSame('2026-12-02 09:30:00', $setting->updated_at->toDateTimeString());
+    }
+
     // Une valeur rangée invalide (écriture hors de l'application) se lit comme l'absence de réglage
     public function test_an_invalid_stored_value_reads_as_no_setting(): void
     {

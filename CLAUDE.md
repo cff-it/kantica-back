@@ -1131,7 +1131,8 @@ public function toDTO(): CheckInDTO
     `SATURDAY_EVENING`), avec l'heure envoyée ou l'heure habituelle. Une messe qui n'est pas dominicale ne reçoit pas les
     éléments `sunday_only` (`MassRepository::createParts`), les autres gardent leur ordre (positions 1 à 18) ;
   - **duplication** (`DuplicateMassAction`) : sans valeur, l'heure et la case de la source (« la duplication recopie l'heure
-    et la case ») ; les éléments sont ceux de la source, quelle que soit la case ;
+    et la case »), même pour une date en semaine : la case n'est pas recalculée d'après la date, puisque la copie garde les
+    éléments de la source (l'écran envoie la case qu'il propose d'après la nouvelle date ; revue de la PR) ; les éléments sont ceux de la source, quelle que soit la case ;
   - **modification** (`UpdateMassAction`) : sans valeur, inchangées ; les éléments ne changent pas, même quand la case change.
 - **Réglages de la chorale** : table `choir_settings` (migration `2026_12_02_000013`, une ligne par réglage, `key` et `value`
   en JSON, `ChoirSetting`), clés et valeurs par défaut dans `App\Support\ChoirSettings` (une valeur rangée invalide se lit
@@ -1139,7 +1140,7 @@ public function toDTO(): CheckInDTO
   propose l'heure habituelle) et `PATCH /api/choir-settings` (admin et secrétaire, `ChoirSettingPolicy`, rôle contrôlé avec la
   classe ; seules les clés envoyées changent, une clé inconnue donne un 422 « Ce réglage n'existe pas. »), réponse
   `ChoirSettingsResource`. Enregistrement par `upsert` (une requête par réglage, sans erreur sur la clé si deux
-  enregistrements se croisent). Changer l'heure habituelle ne touche pas les messes déjà créées. « mass-settings » reste la
+  enregistrements se croisent) ; celui du constructeur de requêtes d'Eloquent pose `created_at` et `updated_at` (revue de la PR). Changer l'heure habituelle ne touche pas les messes déjà créées. « mass-settings » reste la
   route des messes chantées (KAN-99).
 - **Réponses** : `time` et `is_sunday_mass` dans `MassResource` (liste, fiche, création, duplication, modification) et dans
   le programme (`MassProgramResource`) ; `time` seul dans le programme public. **Liste** : le même jour, par heure, les messes
@@ -1149,10 +1150,11 @@ public function toDTO(): CheckInDTO
   (`create` et `duplicate` testaient encore les sept parties d'avant KAN-107 : corrigés).
 - **Vérifié** : `MassTimeTest` (création avec heure et case, heure habituelle reprise ou remplacée par `null`, case proposée
   pour cinq cas de date et d'heure, heure habituelle comptée pour la case, messe de semaine sans les éléments du dimanche,
-  case qui décide des éléments, sept saisies invalides, duplication qui recopie ou prend les valeurs envoyées, modification,
+  case qui décide des éléments, sept saisies invalides, duplication qui recopie ou prend les valeurs envoyées (messe du
+  dimanche copiée en semaine comprise), modification,
   tri du même jour dans les deux onglets, programmes, migration des messes existantes), `ChoirSettingsTest` (lecture par les
   trois rôles, réglage par l'admin et la secrétaire puis retrait, membre refusé, envoi vide, cinq saisies invalides dont une
-  clé inconnue, messes existantes inchangées, valeur rangée invalide, sans rôle, en attente, invité),
+  clé inconnue, messes existantes inchangées, dates de l'enregistrement, valeur rangée invalide, sans rôle, en attente, invité),
   `LiturgicalCalendarTest` (huit cas de messe dominicale proposée), `PublicMassTest` mis à jour ; suite complète sous SQLite
   (1637 réussis, 14 ignorés) et sous PostgreSQL (1637 réussis), `pint --test` ; migrations jouées sur la base de dev.
 
