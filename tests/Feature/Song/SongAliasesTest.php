@@ -169,6 +169,18 @@ class SongAliasesTest extends TestCase
             ->assertJsonPath('data.0.matched_alias', 'Noël des enfants');
     }
 
+    // Un mot déjà couvert par le titre ne désigne pas de nom usuel : « Minuit pour tous », placé avant, contient « minuit »,
+    // que le titre explique déjà ; c'est « Noël des enfants » qui a fait trouver le chant (revue de la PR)
+    public function test_only_the_terms_missing_from_the_title_designate_the_usual_name(): void
+    {
+        Song::create(['title' => 'Minuit', 'aliases' => ['Minuit pour tous', 'Noël des enfants',],]);
+        $this->actingAsRole(RoleName::Member);
+
+        $this->getJson('/api/songs?search=minuit noel')
+            ->assertOk()
+            ->assertJsonPath('data.0.matched_alias', 'Noël des enfants');
+    }
+
     /**
      * @return array<string, mixed>
      */

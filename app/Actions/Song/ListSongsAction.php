@@ -78,22 +78,23 @@ readonly class ListSongsAction
         return $this->containsAll($song->title.' '.$song->author.' '.implode(' ', $song->aliases ?? []), $search);
     }
 
-    // Nom usuel qui a fait trouver le chant (KAN-98, décision du cadrage : la liste l'affiche sous le titre). Rien quand le
-    // titre et l'auteur contiennent déjà tous les termes ; sinon le premier nom usuel qui les contient tous, à défaut le
-    // premier qui en contient un (les termes répartis entre un nom usuel et l'auteur)
+    // Nom usuel qui a fait trouver le chant (KAN-98, décision du cadrage : la liste l'affiche sous le titre). Seuls comptent
+    // les termes que le titre et l'auteur ne contiennent pas (revue de la PR) : rien s'il n'y en a pas ; sinon le premier
+    // nom usuel qui les contient tous, à défaut le premier qui en contient un
     private function matchedAlias(Song $song, string $search): ?string
     {
-        if ($this->containsAll($song->title.' '.$song->author, $search)) {
+        $main = $this->normalize(trim($song->title.' '.$song->author));
+        $missing = array_values(array_filter($this->terms($search), fn (string $term) => !str_contains($main, $term)));
+
+        if ($missing === []) {
             return null;
         }
 
         $aliases = collect($song->aliases ?? []);
-        $terms = $this->terms($search);
+        $found = fn (string $alias, string $term) => str_contains($this->normalize($alias), $term);
 
-        return $aliases->first(fn (string $alias) => $this->containsAll($alias, $search))
-            ?? $aliases->first(fn (string $alias) => collect($terms)->contains(
-                fn (string $term) => str_contains($this->normalize($alias), $term),
-            ));
+        return $aliases->first(fn (string $alias) => collect($missing)->every(fn (string $term) => $found($alias, $term)))
+            ?? $aliases->first(fn (string $alias) => collect($missing)->contains(fn (string $term) => $found($alias, $term)));
     }
 
     private function containsAll(string $text, string $search): bool
