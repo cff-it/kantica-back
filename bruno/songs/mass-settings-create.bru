@@ -1,0 +1,54 @@
+meta {
+  name: mass-settings-create
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/mass-settings
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "name": "{{newMassSettingName}}",
+    "composer": "Louis Lambillotte"
+  }
+}
+
+script:pre-request {
+  // Le nom d'une messe chantée est unique : un nom neuf à chaque appel
+  bru.setVar("newMassSettingName", "Messe " + Date.now());
+}
+
+script:post-response {
+  if (res.status === 201) {
+    bru.setVar("newMassSettingId", res.body.data.id);
+  }
+}
+
+tests {
+  test("messe chantée ajoutée", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.data.name).to.equal(bru.getVar("newMassSettingName"));
+    expect(res.body.data.composer).to.equal("Louis Lambillotte");
+    expect(res.body.data.songs).to.deep.equal([]);
+  });
+}
+
+docs {
+  Ajoute une messe chantée (KAN-99) : admin seulement (403 sinon). Range `newMassSettingId`.
+
+  - `name` : obligatoire, 100 caractères au plus, unique sans tenir compte de la casse ni des accents (422 « Cette messe
+    chantée existe déjà. »)
+  - `composer` : facultatif, 255 caractères au plus
+}

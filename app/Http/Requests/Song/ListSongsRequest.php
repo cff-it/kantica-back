@@ -27,6 +27,8 @@ class ListSongsRequest extends FormRequest
             'category' => ['nullable', 'integer', 'min:1', 'max:999999999999999999', Rule::exists('song_categories', 'id'),],
             // Livret choisi au-dessus du répertoire (KAN-96) : ses chants seulement, triés par page
             'libretto' => ['nullable', 'integer', 'min:1', 'max:999999999999999999', Rule::exists('libretti', 'id'),],
+            // Messe chantée (KAN-99) : ses chants seulement
+            'mass_setting' => ['nullable', 'integer', 'min:1', 'max:999999999999999999', Rule::exists('mass_settings', 'id'),],
             'page'   => $this->pageRules(),
         ];
     }
@@ -43,6 +45,10 @@ class ListSongsRequest extends FormRequest
             'libretto.min'     => 'Le livret est invalide.',
             'libretto.max'     => 'Le livret est invalide.',
             'libretto.exists'  => 'Ce livret n\'existe pas.',
+            'mass_setting.integer' => 'La messe chantée est invalide.',
+            'mass_setting.min'     => 'La messe chantée est invalide.',
+            'mass_setting.max'     => 'La messe chantée est invalide.',
+            'mass_setting.exists'  => 'Cette messe chantée n\'existe pas.',
             ...$this->pageMessages(),
         ];
     }
@@ -51,12 +57,14 @@ class ListSongsRequest extends FormRequest
     {
         $categoryId = $this->input('category');
         $librettoId = $this->input('libretto');
+        $massSettingId = $this->input('mass_setting');
 
         return new ListSongsDTO(
             search: $this->input('search'),
             page: $this->requestedPage(),
             categoryId: $categoryId === null ? null : (int) $categoryId,
             librettoId: $librettoId === null ? null : (int) $librettoId,
+            massSettingId: $massSettingId === null ? null : (int) $massSettingId,
         );
     }
 }

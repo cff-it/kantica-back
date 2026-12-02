@@ -21,12 +21,15 @@ readonly class CreateSongAction
     {
         try {
             return DB::transaction(function () use ($dto): Song {
+                $this->songs->lockMassSetting($dto->massSettingId);
+
                 $song = $this->songs->create([
                     'title'     => $dto->title,
                     'author'    => $dto->author,
                     'reference' => $dto->reference,
                     'notes'     => $dto->notes,
                     'aliases'   => $dto->aliases,
+                    'mass_setting_id' => $dto->massSettingId,
                 ]);
 
                 if ($dto->sections !== []) {
@@ -36,7 +39,7 @@ readonly class CreateSongAction
                 $this->songs->setCategories($song, $dto->categoryIds);
                 $this->songs->setLibretti($song, $dto->librettoPages);
 
-                return $song->load(['sections', 'categories', 'libretti',]);
+                return $song->load(['sections', 'categories', 'libretti', 'massSetting',]);
             });
         } catch (UniqueConstraintViolationException $exception) {
             // Filet : la même référence enregistrée par une autre requête entre le contrôle de CreateSongRequest et

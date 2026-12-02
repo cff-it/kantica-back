@@ -9,6 +9,7 @@ class CreateSongDTO
      * @param  list<int>  $categoryIds  catégories (KAN-95), aucune possible
      * @param  array<int, int>  $librettoPages  page du chant par identifiant de livret (KAN-96), aucun possible
      * @param  list<string>  $aliases  noms usuels (KAN-98), aucun possible
+     * @param  int|null  $massSettingId  messe chantée (KAN-99), aucune possible
      */
     public function __construct(
         public readonly string $title,
@@ -19,5 +20,6 @@ class CreateSongDTO
         public readonly array $categoryIds = [],
         public readonly array $librettoPages = [],
         public readonly array $aliases = [],
+        public readonly ?int $massSettingId = null,
     ) {}
 }

@@ -1,0 +1,43 @@
+meta {
+  name: mass-settings
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/mass-settings
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.data.length > 0) {
+    bru.setVar("massSettingId", res.body.data[0].id);
+  }
+}
+
+tests {
+  test("messes chantées par nom, avec leurs chants", function () {
+    expect(res.status).to.equal(200);
+    res.body.data.forEach((setting) => {
+      expect(setting.songs_count).to.equal(setting.songs.length);
+      setting.songs.forEach((song) => expect(song.title).to.be.a("string"));
+    });
+  });
+}
+
+docs {
+  Messes chantées (KAN-99) : tout compte validé qui a un rôle (403 sinon). Range la première dans `massSettingId` (filtre
+  `mass_setting` de `list`).
+
+  - `data[]` : `id`, `name`, `composer` (ou `null`), `songs_count` et `songs` (`[{id, title}]`, par titre), par nom sans
+    tenir compte de la casse ni des accents
+}

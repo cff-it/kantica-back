@@ -185,7 +185,7 @@ public function toDTO(): CheckInDTO
 
 | Module | Actions principales |
 |---|---|
-| **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=` ; KAN-96 : `?libretto=`, tri par page, un nombre seul trouve la page ; KAN-98 : noms usuels cherchés, `matched_alias`), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ListLibrettiAction`, `CreateLibrettoAction`, `UpdateLibrettoAction`, `DeleteLibrettoAction` (`/api/libretti`, KAN-96 : livrets et page d'un chant dans chacun), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
+| **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=` ; KAN-96 : `?libretto=`, tri par page, un nombre seul trouve la page ; KAN-98 : noms usuels cherchés, `matched_alias` ; KAN-99 : `?mass_setting=`), `ListMassSettingsAction`, `ShowMassSettingAction`, `CreateMassSettingAction`, `UpdateMassSettingAction`, `DeleteMassSettingAction` (`/api/mass-settings`, KAN-99 : messes chantées), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ListLibrettiAction`, `CreateLibrettoAction`, `UpdateLibrettoAction`, `DeleteLibrettoAction` (`/api/libretti`, KAN-96 : livrets et page d'un chant dans chacun), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
 | **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `PublishMassAction` et `UnpublishMassAction` (`POST` et `DELETE /api/masses/{mass}/publish`, KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{token}` et `/parts/{part}`, sans connexion, KAN-11), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté) |
@@ -457,6 +457,34 @@ public function toDTO(): CheckInDTO
   avec chants conservés, fusion de « Noël » et « Noel », thème « communion » repris par l'ordinaire, retour arrière sans
   perte puis migration rejouée, arrêt sur un nom partagé par deux familles, et les deux tests de la migration des couleurs de
   KAN-23, rejoués après le `down()` de celle-ci), suite complète sous SQLite (1257 réussis, 6 ignorés), `tests/Feature/Song` sous PostgreSQL.
+
+### Messes chantées (KAN-99, lot 5)
+
+- **Modèle** : `mass_settings` (`MassSetting` : `name` unique, 100 caractères, `composer` facultatif, 255) et
+  `songs.mass_setting_id` (migration `2026_12_02_000004`, clé étrangère `nullOnDelete`). Un chant appartient à **une seule**
+  messe chantée (décision du cadrage) ; « messe chantée » s'écrit toujours en deux mots.
+- **Routes** (`MassSettingController`, `MassSettingPolicy` ; chaque route contrôle le rôle avec la classe, 403 avant tout
+  404 ; `{massSetting}` limité à 18 chiffres) : `GET /api/mass-settings` (trois rôles : par nom sans casse ni accents, tri en
+  PHP, chacune avec `songs_count` et `songs: [{id, title}]` par titre, deux requêtes), `GET /{massSetting}` (avec ses chants),
+  `POST`, `PUT /{massSetting}` et `DELETE /{massSetting}` (admin, `{name, composer}`). Nom unique sans casse ni accents
+  (`MassSettingRepository::isNameTaken`, index `mass_settings_name_unique` en filet, course convertie en 422 « Cette messe
+  chantée existe déjà. »). `UpdateMassSettingRequest` et `DeleteMassSettingRequest` lisent la messe chantée avant la
+  validation (404). Modification et suppression la verrouillent. **Supprimer** une messe chantée laisse ses chants au
+  répertoire, sans groupe (décision du cadrage).
+- **Chant** : `mass_setting_id` sur `POST` et `PUT /api/songs` (existante, 18 chiffres au plus ; absent d'un `PUT` :
+  inchangée, `null` : aucune). `SongRepository::lockMassSetting` la verrouille en lecture (`FOR SHARE`) avant l'écriture :
+  supprimée entre la validation et ce verrou, 422 sur `mass_setting_id` (« La messe chantée choisie vient d'être supprimée :
+  rechargez le chant. »). Réponses : `mass_setting: {id, name, composer}` ou `null` (`SongResource`, liste) ; la fiche y
+  ajoute `songs` (tous les chants du groupe, par titre : le front retire celui de la fiche). `GET /api/songs?mass_setting=`
+  ne garde que ses chants (422 si elle est inconnue). « Appliquer une messe chantée » à une messe : lot 6.
+- Requêtes Bruno `songs/mass-settings`, `-create`, `-update`, `-delete` ; `create`, `update`, `show`, `list` documentées.
+- **Vérifié** : `MassSettingsTest` (ordre par nom et chants, fiche, trois rôles, sans rôle, en attente, invité, ajout et
+  modification, suppression qui garde les chants, nom unique sans casse ni accents, six champs invalides, droits avec 403
+  avant 404, 404, course convertie en 422, autre violation relancée, messe chantée supprimée avant l'enregistrement, verrous
+  sous PostgreSQL), `SongMassSettingTest` (ajout, gardée sans la clé, remplacée, retirée par `null`, quatre valeurs
+  invalides, fiche avec les chants du groupe, `null` sans messe chantée, liste et filtre), `ListSongsTest` ; suite complète
+  sous SQLite (1407 réussis, 8 ignorés), `tests/Feature/Song`, `tests/Feature/Mass` et les livrets sous PostgreSQL (613
+  réussis, verrous compris), `pint --test` ; migration jouée sur la base de dev.
 
 ### Noms usuels (KAN-98, lot 5)
 

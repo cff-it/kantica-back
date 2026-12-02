@@ -29,7 +29,7 @@ readonly class ListSongsAction
     {
         $all = $this->songs->allForList();
 
-        // Les filtres par catégorie (KAN-95) et par livret (KAN-96) et la recherche se cumulent ; `songsCount` compte
+        // Les filtres par catégorie (KAN-95), par livret (KAN-96) et par messe chantée (KAN-99) et la recherche se cumulent ; `songsCount` compte
         // toujours tout le répertoire. Avec un livret choisi, la liste suit ses pages
         $matching = $all
             ->when($dto->categoryId !== null, fn (Collection $songs) => $songs->filter(
@@ -37,6 +37,9 @@ readonly class ListSongsAction
             ))
             ->when($dto->librettoId !== null, fn (Collection $songs) => $songs->filter(
                 fn (Song $song) => $song->libretti->contains('id', $dto->librettoId),
+            ))
+            ->when($dto->massSettingId !== null, fn (Collection $songs) => $songs->filter(
+                fn (Song $song) => $song->mass_setting_id === $dto->massSettingId,
             ))
             ->when(filled($dto->search), fn (Collection $songs) => $songs->filter(
                 fn (Song $song) => $this->matches($song, $dto->search, $dto->librettoId),

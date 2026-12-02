@@ -7,6 +7,7 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -18,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $reference
  * @property string|null $notes
  * @property list<string>|null $aliases noms usuels (KAN-98), liste vide par défaut
+ * @property int|null $mass_setting_id messe chantée (KAN-99), une au plus
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
@@ -25,7 +27,7 @@ class Song extends Model
 {
     use HasFactory, HasUuids;
 
-    protected $fillable = ['title', 'author', 'reference', 'notes', 'aliases',];
+    protected $fillable = ['title', 'author', 'reference', 'notes', 'aliases', 'mass_setting_id',];
 
     // Un chant créé sans noms usuels en a une liste vide, comme ceux d'avant la colonne (migration de KAN-98)
     protected $attributes = ['aliases' => '[]',];
@@ -47,6 +49,12 @@ class Song extends Model
 
     // Livrets où le chant a une page (KAN-96), dans l'ordre de leur création, celui de l'écran « Livrets » : sans livret
     // choisi, le répertoire montre la page du premier
+    // Messe chantée du chant (KAN-99) : une au plus (décision du cadrage)
+    public function massSetting(): BelongsTo
+    {
+        return $this->belongsTo(MassSetting::class);
+    }
+
     public function libretti(): BelongsToMany
     {
         return $this->belongsToMany(Libretto::class, 'song_libretti')

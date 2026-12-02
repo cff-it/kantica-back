@@ -77,6 +77,9 @@ docs {
   `aliases` : noms usuels (KAN-98), facultatifs : 10 au plus, 255 caractères chacun, sans doublon (sans casse ni accents) ni
   vide. Absent, `null` ou `[]` : aucun. La réponse les renvoie dans `aliases`, dans l'ordre de saisie.
 
+  `mass_setting_id` : messe chantée (KAN-99), facultative, une au plus, de `mass-settings` (422 « Cette messe chantée
+  n'existe pas. » sinon). La réponse la renvoie dans `mass_setting` (`{id, name, composer}` ou `null`).
+
   `libretti` : pages du chant dans les livrets (KAN-96), facultatives : `[{libretto_id, page}]`, une page de 1 à 9999 par
   livret (un livret une seule fois, 20 au plus), livrets de `libretti` (`libretti-create` range `newLibrettoId`). Absent,
   `null` ou `[]` : aucun. Plusieurs chants peuvent partager une page. La réponse les renvoie dans `libretti`

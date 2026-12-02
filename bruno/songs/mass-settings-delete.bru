@@ -1,0 +1,30 @@
+meta {
+  name: mass-settings-delete
+  type: http
+  seq: 16
+}
+
+delete {
+  url: {{baseUrl}}/mass-settings/{{newMassSettingId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("messe chantée supprimée", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Supprime une messe chantée (KAN-99, décision du cadrage) : admin seulement (403 avant tout 404). Ses chants restent au
+  répertoire, sans messe chantée ; l'écran annonce d'abord leur nombre (`songs_count`).
+}

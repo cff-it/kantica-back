@@ -36,12 +36,15 @@ docs {
     (41 et non 141), dans le livret choisi, sinon dans n'importe quel livret (KAN-96)
   - `category` : identifiant d'une catégorie (KAN-95, pastilles du répertoire), de `song-categories` : les chants qui ont cette
     catégorie, même parmi d'autres ; se cumule avec la recherche. Une catégorie inconnue donne 422
+  - `mass_setting` : identifiant d'une messe chantée (KAN-99), de `mass-settings` : ses chants seulement ; se cumule avec les
+    autres filtres. Une messe chantée inconnue donne 422
   - `libretto` : identifiant d'un livret (KAN-96), de `libretti` : ses chants seulement, triés par page, puis par titre sur une
     même page ; se cumule avec la catégorie et la recherche. Un livret inconnu donne 422
   - `page` : numéro de page, 1 par défaut ; 20 cantiques par page, triés par titre (sans casse ni accents)
   - `data[]` : une ligne au format de `SongListItemResource` (`id`, `title`, `author`, `reference`, `categories` :
     `[{id, name, color, family, code}]`, `libretti` : `[{id, name, color, page}]`, `matched_alias` : le nom usuel qui a fait
-    trouver le chant pendant une recherche, `null` quand le titre ou l'auteur suffisent) ; le chant complet (notes, strophes, historique d'usage) est servi par `show`
+    trouver le chant pendant une recherche, `null` quand le titre ou l'auteur suffisent, `mass_setting` : `{id, name,
+    composer}` ou `null`) ; le chant complet (notes, strophes, historique d'usage) est servi par `show`
   - `meta.total` suit la recherche, la catégorie et le livret ; `meta.songs_count` (« 13 chants ») porte sur tout le répertoire
 }
 
