@@ -53,6 +53,8 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return [
             'email_verified_at' => 'datetime',
+            // Préférences du compte (KAN-103) : voir UserPreferences
+            'preferences' => 'array',
             'password'          => 'hashed',
             'status'            => UserStatus::class,
         ];

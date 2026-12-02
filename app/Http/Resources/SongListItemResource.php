@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Enums\SongLinkKind;
 use App\Support\SongScoreUrl;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -32,11 +33,22 @@ class SongListItemResource extends JsonResource
             // une masquée, même pour l'admin) ; null sans lien ou sans partition
             'first_link'  => $this->whenLoaded('links', fn () => $this->firstLink()),
             'first_score' => $this->whenLoaded('scores', fn () => $this->firstScore()),
+            // Dernière fois chanté (KAN-103) : date (« 2026-11-29 ») de la messe la plus récente, jusqu'au jour de la chorale
+            // compris, où le chant a été chanté ; null s'il ne l'a jamais été
+            'last_sung_at' => $this->lastSungAt(),
             'mass_setting' => $this->whenLoaded(
                 'massSetting',
                 fn () => $this->massSetting === null ? null : MassSettingResource::make($this->massSetting),
             ),
         ];
+    }
+
+    // La date seule : PostgreSQL renvoie « 2026-11-29 », SQLite « 2026-11-29 00:00:00 »
+    private function lastSungAt(): ?string
+    {
+        $date = $this->resource->getAttribute('last_sung_at');
+
+        return $date === null ? null : Carbon::parse($date)->toDateString();
     }
 
     /**

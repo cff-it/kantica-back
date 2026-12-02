@@ -10,7 +10,9 @@ use App\Models\MassSetting;
 use App\Models\Song;
 use App\Models\SongCategory;
 use App\Models\SongLibretto;
+use App\Support\ChoirTime;
 use App\Support\SongSearchText;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -51,6 +53,18 @@ class SongRepository
         $librettoId = $filters->librettoId;
         $query = Song::query()
             ->select(self::LIST_COLUMNS)
+            // Dernière fois chanté (KAN-103, information de la liste au choix) : la messe la plus récente jusqu'au jour de la
+            // chorale compris (une messe préparée pour plus tard n'est pas encore « chantée »), en sous-requête : une seule
+            // requête pour toute la page. Comparée au lendemain : sous SQLite, la date est rangée avec une heure
+            ->selectSub(
+                DB::table('mass_songs')
+                    ->join('mass_parts', 'mass_parts.id', '=', 'mass_songs.mass_part_id')
+                    ->join('masses', 'masses.id', '=', 'mass_parts.mass_id')
+                    ->whereColumn('mass_songs.song_id', 'songs.id')
+                    ->where('masses.date', '<', Carbon::parse(ChoirTime::today())->addDay()->toDateString())
+                    ->selectRaw('max(masses.date)'),
+                'last_sung_at',
+            )
             ->with(self::listRelations())
             ->when($filters->massSettingId !== null, fn (Builder $songs) => $songs->where('songs.mass_setting_id', $filters->massSettingId))
             ->when($filters->withScore, fn (Builder $songs) => $songs->whereExists(

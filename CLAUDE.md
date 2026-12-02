@@ -187,6 +187,7 @@ public function toDTO(): CheckInDTO
 |---|---|
 | **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=` ; KAN-96 : `?libretto=`, tri par page, un nombre seul trouve la page ; KAN-98 : noms usuels cherchés, `matched_alias` ; KAN-99 : `?mass_setting=` ; KAN-101 : recherche en SQL dans tout le chant, `match` ; KAN-102 : `categories[]`, `with_score`, `with_video`), `RefreshSongSearchAction` (`app:refresh-song-search`, KAN-101), `ListMassSettingsAction`, `ShowMassSettingAction`, `CreateMassSettingAction`, `UpdateMassSettingAction`, `DeleteMassSettingAction` (`/api/mass-settings`, KAN-99 : messes chantées), `StoreSongScoreAction`, `UpdateSongScoreAction`, `DeleteSongScoreAction`, `OpenSongScoreAction` (partitions, KAN-100), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ListLibrettiAction`, `CreateLibrettoAction`, `UpdateLibrettoAction`, `DeleteLibrettoAction` (`/api/libretti`, KAN-96 : livrets et page d'un chant dans chacun), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
 | **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `PublishMassAction` et `UnpublishMassAction` (`POST` et `DELETE /api/masses/{mass}/publish`, KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{token}` et `/parts/{part}`, sans connexion, KAN-11), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) |
+| **Préférences** | `ShowPreferencesAction`, `UpdatePreferencesAction` (`GET` et `PATCH /api/me/preferences`, KAN-103 : informations de la liste du répertoire, thème, taille du texte des paroles) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté) |
 | **Classements** | `GetAttendanceRankingAction` (`GET /api/rankings/attendance`, KAN-3 : Top 7 de la présence depuis janvier 2023), `GetAnimationRankingAction` (`GET /api/rankings/animation`, KAN-26 : Top 3 de l'animation), `BuildRankingAction` (rangs et départage, commun aux classements), `SetMassAnimatorsAction` (`PUT /api/masses/{mass}/animators`, KAN-26 : animateurs d'une messe) |
@@ -458,6 +459,37 @@ public function toDTO(): CheckInDTO
   avec chants conservés, fusion de « Noël » et « Noel », thème « communion » repris par l'ordinaire, retour arrière sans
   perte puis migration rejouée, arrêt sur un nom partagé par deux familles, et les deux tests de la migration des couleurs de
   KAN-23, rejoués après le `down()` de celle-ci), suite complète sous SQLite (1257 réussis, 6 ignorés), `tests/Feature/Song` sous PostgreSQL.
+
+### Préférences d'un compte (KAN-103, lot 5)
+
+- **Modèle** : `users.preferences` (JSON, nullable, migration `2026_12_02_000007`), cast `array` ; NULL tant que rien n'est
+  enregistré. `App\Support\UserPreferences::withDefaults` complète les valeurs rangées : `song_list_columns` (informations
+  de la liste du répertoire, énumération `SongListColumn` : `author`, `categories`, `mass_setting`, `reference`, `last_sung` ;
+  **auteur et catégories par défaut**, décision du cadrage), `theme` (`light`, `dark`, ou null tant que l'écran n'a pas
+  enregistré celui du navigateur), `lyrics_size` (cran de -3 à 4 de la taille des paroles, ou null de même). Propres à chaque
+  personne (décision du cadrage) ; elles ne règlent que la liste, la fiche montre tout. Une valeur rangée invalide (écriture
+  hors de l'application, colonne retirée depuis) revient à sa valeur par défaut, sans erreur (revue de la PR).
+- **Routes** (groupe `account.active`, le compte du jeton, aucun identifiant dans l'adresse) : `GET /api/me/preferences`
+  (`ShowPreferencesAction`) et `PATCH /api/me/preferences` (`UpdatePreferencesAction`, `UpdatePreferencesRequest`) : seules
+  les clés envoyées changent, et seules les clés choisies sont rangées (une valeur par défaut n'est pas figée en base, revue
+  de la PR) ; une clé inconnue est refusée (422 « Cette préférence n'existe pas. ») ; colonnes connues et
+  distinctes, thème clair ou sombre, taille de -3 à 4 (rangée en entier même envoyée en chaîne, revue de la PR), messages
+  en français. Le compte est verrouillé avant d'être relu
+  (`UserRepository::preferencesForUpdate`, `FOR UPDATE`) : deux enregistrements simultanés (le thème depuis la barre
+  latérale, la liste depuis « Préférences ») passent l'un après l'autre. Réponse : `UserPreferencesResource`.
+- **Liste du répertoire** : chaque ligne porte `last_sung_at` (« 2026-11-29 » ou null), la date de la messe la plus récente,
+  jusqu'au jour de la chorale compris, où le chant a été chanté : sous-requête de `SongRepository::pageForList`, comparée au
+  lendemain (sous SQLite, la date est rangée avec une heure). La messe chantée y était déjà (`mass_setting`, KAN-99). Toujours
+  renvoyée, que la colonne soit choisie ou non : le front affiche ce que la personne a choisi (une liste qui dépendrait du
+  choix devrait le porter dans son adresse et son cache), et la sous-requête ne coûte qu'une requête pour la page (pas dans
+  le comptage de la pagination), sur l'index de `mass_songs.song_id` (migration `2026_12_02_000008` : PostgreSQL n'en crée
+  pas pour une clé étrangère, revue de la PR). PostgreSQL ne l'évalue que pour les lignes de la page, après le tri et la
+  limite (plan relevé par `EXPLAIN ANALYZE` sur la base de dev : `SubPlan` en 20 boucles pour 37 chants).
+- **Vérifié** : `PreferencesTest` (valeurs par défaut, enregistrement clé par clé, chacun les siennes, huit saisies
+  invalides dont une clé inconnue, thème et taille remis à null, invité et compte en attente, verrou sous PostgreSQL),
+  `SongLastSungTest` (dernière messe jusqu'au jour compris, messe à venir ignorée, requêtes constantes), `ListSongsTest`
+  (format d'une ligne) ; suite complète sous SQLite (1515 réussis, 11 ignorés) et sous PostgreSQL (1526 réussis), ces fichiers sous PostgreSQL, `pint --test` ;
+  migration jouée sur la base de dev.
 
 ### Filtres du répertoire (KAN-102, lot 5)
 
