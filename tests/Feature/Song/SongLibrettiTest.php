@@ -89,6 +89,23 @@ class SongLibrettiTest extends TestCase
             ->assertJsonPath('data.libretti', []);
     }
 
+    // Une page renvoyée telle quelle n'est pas réécrite : seules les pages changées le sont (revue de la PR)
+    public function test_an_unchanged_page_is_not_written_again(): void
+    {
+        $song = $this->song('Gloria', [$this->blue->id => 41, $this->red->id => 7,]);
+        $before = SongLibretto::where('libretto_id', $this->blue->id)->value('updated_at');
+        $this->travel(1)->hours();
+        $this->actingAsRole(RoleName::Admin);
+
+        $this->putJson("/api/songs/{$song->id}", $this->payload([
+            ['libretto_id' => $this->blue->id, 'page' => 41,],
+            ['libretto_id' => $this->red->id, 'page' => 8,],
+        ]))->assertOk();
+
+        $this->assertEquals($before, SongLibretto::where('libretto_id', $this->blue->id)->value('updated_at'));
+        $this->assertSame(8, SongLibretto::where('libretto_id', $this->red->id)->value('page'));
+    }
+
     // Plusieurs chants peuvent partager une page (décision du cadrage)
     public function test_two_songs_can_share_a_page(): void
     {

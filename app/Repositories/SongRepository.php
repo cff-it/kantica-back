@@ -114,13 +114,20 @@ class SongRepository
             ]);
         }
 
+        // Les pages actuelles du chant sont lues en une requête : seules les pages changées sont écrites (une page
+        // renvoyée telle quelle ne coûte aucune requête), les nouvelles sont créées (revue de la PR)
+        $current = SongLibretto::query()->where('song_id', $song->id)->get()->keyBy('libretto_id');
+
         SongLibretto::query()->where('song_id', $song->id)->whereNotIn('libretto_id', $librettoIds)->delete();
 
         foreach ($pages as $librettoId => $page) {
-            SongLibretto::query()->updateOrCreate(
-                ['song_id' => $song->id, 'libretto_id' => $librettoId,],
-                ['page' => $page,],
-            );
+            $row = $current->get($librettoId);
+
+            if ($row === null) {
+                SongLibretto::create(['song_id' => $song->id, 'libretto_id' => $librettoId, 'page' => $page,]);
+            } else {
+                $row->update(['page' => $page,]);
+            }
         }
     }
 
