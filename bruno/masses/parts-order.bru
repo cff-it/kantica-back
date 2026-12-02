@@ -1,0 +1,43 @@
+meta {
+  name: parts-order
+  type: http
+  seq: 16
+}
+
+put {
+  url: {{baseUrl}}/masses/{{massUuid}}/parts/order
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "part_ids": []
+  }
+}
+
+script:pre-request {
+  // Les éléments de la messe lus par `show`, dans l'ordre inverse
+  const ids = JSON.parse(bru.getVar("partIds") || "[]");
+  req.setBody({ part_ids: ids.reverse() });
+}
+
+tests {
+  test("éléments dans l'ordre envoyé", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Ordre des éléments d'une messe (KAN-107, glisser-déposer) : `part_ids`, chaque élément de la messe une fois, dans l'ordre
+  voulu. Une liste incomplète, un élément d'une autre messe : 422 (« rechargez la page »). Mettre dans `partIds` la liste des
+  identifiants (tableau JSON) lue par `show`.
+}

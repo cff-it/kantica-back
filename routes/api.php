@@ -221,6 +221,16 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
             ->can('viewAny', Mass::class);
         // Composition (KAN-7, KAN-17) : un cantique par partie, puis l'ordre de chant de ses sections ; chaque réponse est
         // la messe composée. Une partie d'une autre messe donne un 404
+        // Éléments de la messe (KAN-107) : ajout (en dernier), libellé et texte, retrait, ordre (liste complète) ; chaque
+        // réponse est la messe composée. `/parts/order` ne se confond pas avec `/parts/{part}` (18 chiffres)
+        Route::post('/{mass}/parts', [MassController::class, 'addPart'])
+            ->can('update', Mass::class);
+        Route::put('/{mass}/parts/order', [MassController::class, 'setPartOrder'])
+            ->can('update', Mass::class);
+        Route::put('/{mass}/parts/{part}', [MassController::class, 'updatePart'])
+            ->can('update', Mass::class);
+        Route::delete('/{mass}/parts/{part}', [MassController::class, 'removePart'])
+            ->can('update', Mass::class);
         Route::put('/{mass}/parts/{part}/song', [MassController::class, 'assignSong'])
             ->can('update', Mass::class);
         Route::delete('/{mass}/parts/{part}/song', [MassController::class, 'removeSong'])

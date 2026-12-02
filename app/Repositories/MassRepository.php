@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\DTOs\Mass\MassSectionOrderItemDTO;
+use App\Enums\MassElementKind;
 use App\Enums\MassPeriod;
 use App\Enums\MassRoleName;
 use App\Enums\MassStatus;
@@ -259,6 +260,64 @@ class MassRepository
 
     // Partie d'une messe, verrouillée jusqu'à la fin de la transaction : deux compositions de la même partie passent l'une
     // après l'autre. Une partie d'une autre messe donne un 404
+    /**
+     * Élément ajouté en dernier à une messe (KAN-107), copie de ce qu'on lui donne.
+     *
+     * @param  array{label: string, kind: MassElementKind, song_category_id: int|null, allows_song: bool, allows_text: bool}  $attributes
+     */
+    public function addPart(Mass $mass, array $attributes): MassPart
+    {
+        return $mass->parts()->create([
+            ...$attributes,
+            'position' => (int) MassPart::query()->where('mass_id', $mass->id)->max('position') + 1,
+        ]);
+    }
+
+    public function countParts(int $massId): int
+    {
+        return MassPart::query()->where('mass_id', $massId)->count();
+    }
+
+    /**
+     * Identifiants des éléments d'une messe, dans leur ordre.
+     *
+     * @return list<int>
+     */
+    public function partIds(int $massId): array
+    {
+        return MassPart::query()
+            ->where('mass_id', $massId)
+            ->orderBy('position')
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    /**
+     * Places des éléments d'une messe (KAN-107) : 1, 2, 3… dans l'ordre donné.
+     *
+     * @param  list<int>  $partIds
+     */
+    public function setPartPositions(int $massId, array $partIds): void
+    {
+        foreach ($partIds as $index => $partId) {
+            MassPart::query()->where('mass_id', $massId)->whereKey($partId)->update(['position' => $index + 1,]);
+        }
+    }
+
+    // Libellé et texte d'un élément (KAN-107)
+    public function updatePart(MassPart $part, array $attributes): void
+    {
+        $part->forceFill($attributes)->save();
+    }
+
+    // L'élément part avec son chant et son ordre de chant (cascades de la base)
+    public function deletePart(MassPart $part): void
+    {
+        $part->delete();
+    }
+
     public function findPartOfMassForUpdate(int $massId, int $partId): MassPart
     {
         return MassPart::query()
