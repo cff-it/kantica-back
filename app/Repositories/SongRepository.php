@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Models\Libretto;
+use App\Models\MassSetting;
 use App\Models\Song;
 use App\Models\SongCategory;
 use App\Models\SongLibretto;
@@ -26,7 +27,7 @@ class SongRepository
     public function allForList(): Collection
     {
         return Song::query()
-            ->select(['id', 'title', 'author', 'reference', 'aliases',])
+            ->select(['id', 'title', 'author', 'reference', 'aliases', 'mass_setting_id',])
             ->with(['categories' => fn ($categories) => $categories->select([
                 'song_categories.id',
                 'song_categories.name',
@@ -36,6 +37,8 @@ class SongRepository
             ]),
                 // Pages dans les livrets (KAN-96) : la colonne « Livret » et le choix d'un livret, triés par page
                 'libretti' => fn ($libretti) => $libretti->select(['libretti.id', 'libretti.name', 'libretti.color',]),
+                // Messe chantée (KAN-99) : le filtre et les préférences de la liste (KAN-103)
+                'massSetting' => fn ($massSetting) => $massSetting->select(['id', 'name', 'composer',]),
             ])
             ->get();
     }
@@ -64,7 +67,13 @@ class SongRepository
     // Fiche du chant (KAN-25) : strophes et catégories (KAN-95)
     public function findWithSections(int $id): Song
     {
-        return Song::with(['sections', 'categories', 'libretti',])->findOrFail($id);
+        return Song::with([
+            'sections',
+            'categories',
+            'libretti',
+            // Messe chantée et ses chants (KAN-99) : la fiche montre les autres chants du groupe
+            'massSetting.songs' => fn ($songs) => $songs->select(['id', 'title', 'mass_setting_id',]),
+        ])->findOrFail($id);
     }
 
     /**
@@ -129,6 +138,20 @@ class SongRepository
             } else {
                 $row->update(['page' => $page,]);
             }
+        }
+    }
+
+    /**
+     * Messe chantée posée sur un chant (KAN-99). À appeler dans une transaction, avant l'écriture : elle est verrouillée en
+     * lecture, pour qu'une suppression simultanée (DeleteMassSettingAction, qui la verrouille) passe avant ou après. Une
+     * messe chantée supprimée entre la validation et ce verrou donne un 422 sur `mass_setting_id`, et rien n'est enregistré.
+     */
+    public function lockMassSetting(?int $massSettingId): void
+    {
+        if ($massSettingId !== null && !MassSetting::query()->whereKey($massSettingId)->sharedLock()->exists()) {
+            throw ValidationException::withMessages([
+                'mass_setting_id' => ['La messe chantée choisie vient d\'être supprimée : rechargez le chant.',],
+            ]);
         }
     }
 

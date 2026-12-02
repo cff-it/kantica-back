@@ -25,6 +25,11 @@ class SongResource extends JsonResource
             'categories' => SongCategoryResource::collection($this->whenLoaded('categories')),
             // Livrets (KAN-96) : `[{id, name, color, page}]`, dans l'ordre de l'écran « Livrets »
             'libretti'   => LibrettoResource::collection($this->whenLoaded('libretti')),
+            // Messe chantée (KAN-99) : `{id, name, composer}` ou null ; avec ses chants (`songs`) sur la fiche
+            'mass_setting' => $this->whenLoaded(
+                'massSetting',
+                fn () => $this->massSetting === null ? null : MassSettingResource::make($this->massSetting),
+            ),
             'sections'   => $this->whenLoaded('sections', fn () => $this->sectionsInOrder()),
             'created_at' => $this->created_at->toIso8601String(),
             'updated_at' => $this->updated_at->toIso8601String(),

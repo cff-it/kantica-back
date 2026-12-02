@@ -29,6 +29,9 @@ use Illuminate\Validation\Rule;
  * Les noms usuels (`aliases`, KAN-98) : 10 au plus, 255 caractères chacun, sans doublon (sans tenir compte de la casse ni des
  * accents) ni vide. `null` ou `[]` : aucun. Absents : aucun à l'ajout, inchangés à la modification.
  *
+ * La messe chantée (`mass_setting_id`, KAN-99) : une au plus, existante. `null` : aucune. Absente : aucune à l'ajout,
+ * inchangée à la modification.
+ *
  * Les livrets (`libretti: [{libretto_id, page}]`, KAN-96) : la page du chant dans chaque livret, de 1 à 9999, une fois par
  * livret ; plusieurs chants peuvent partager une page. `null` ou `[]` : aucun livret. Absents : aucun à l'ajout, inchangés à
  * la modification, comme les catégories.
@@ -76,6 +79,8 @@ abstract class SongRequest extends FormRequest
             // Catégories (KAN-95) : plusieurs possibles ; null ou [] : aucune ; absentes d'un PUT : inchangées
             'category_ids'   => ['nullable', 'array', 'max:'.self::CATEGORIES_MAX_COUNT,],
             'category_ids.*' => ['integer', 'min:1', 'max:'.self::MAX_ID, 'distinct', Rule::exists('song_categories', 'id'),],
+            // Messe chantée (KAN-99) : une au plus ; null : aucune ; absente d'un PUT : inchangée
+            'mass_setting_id' => ['nullable', 'integer', 'min:1', 'max:'.self::MAX_ID, Rule::exists('mass_settings', 'id'),],
             // Livrets (KAN-96) : une page par livret ; null ou [] : aucun ; absents d'un PUT : inchangés
             'libretti'               => ['nullable', 'array', 'max:'.self::LIBRETTI_MAX_COUNT,],
             'libretti.*'             => ['array',],
@@ -127,6 +132,10 @@ abstract class SongRequest extends FormRequest
             'category_ids.*.max'       => 'Une catégorie est invalide.',
             'category_ids.*.distinct'  => 'Une catégorie ne peut pas apparaître deux fois.',
             'category_ids.*.exists'    => 'Cette catégorie n\'existe pas.',
+            'mass_setting_id.integer'          => 'La messe chantée est invalide.',
+            'mass_setting_id.min'              => 'La messe chantée est invalide.',
+            'mass_setting_id.max'              => 'La messe chantée est invalide.',
+            'mass_setting_id.exists'           => 'Cette messe chantée n\'existe pas.',
             'libretti.array'                   => 'Les livrets doivent être envoyés sous forme de liste.',
             'libretti.max'                     => 'Un chant ne peut pas être dans plus de :max livrets.',
             'libretti.*.array'                 => 'Un livret est invalide.',
@@ -185,6 +194,13 @@ abstract class SongRequest extends FormRequest
     protected function categoryIds(): array
     {
         return array_map(fn (mixed $id) => (int) $id, array_values($this->input('category_ids') ?? []));
+    }
+
+    protected function massSettingId(): ?int
+    {
+        $id = $this->input('mass_setting_id');
+
+        return $id === null ? null : (int) $id;
     }
 
     /**

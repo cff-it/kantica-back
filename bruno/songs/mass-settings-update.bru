@@ -1,0 +1,39 @@
+meta {
+  name: mass-settings-update
+  type: http
+  seq: 15
+}
+
+put {
+  url: {{baseUrl}}/mass-settings/{{newMassSettingId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "name": "{{newMassSettingName}} (brève)",
+    "composer": null
+  }
+}
+
+tests {
+  test("messe chantée modifiée", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.name).to.equal(bru.getVar("newMassSettingName") + " (brève)");
+    expect(res.body.data.composer).to.equal(null);
+  });
+}
+
+docs {
+  Modifie le nom et le compositeur d'une messe chantée (KAN-99) : admin seulement (403 avant tout 404). Ses chants restent.
+  Messe chantée inconnue : 404, même avec des champs invalides.
+}

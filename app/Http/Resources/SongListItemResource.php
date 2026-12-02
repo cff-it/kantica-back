@@ -22,6 +22,10 @@ class SongListItemResource extends JsonResource
             'matched_alias' => $this->resource->getAttribute('matched_alias'),
             'categories' => SongCategoryResource::collection($this->whenLoaded('categories')),
             'libretti'   => LibrettoResource::collection($this->whenLoaded('libretti')),
+            'mass_setting' => $this->whenLoaded(
+                'massSetting',
+                fn () => $this->massSetting === null ? null : MassSettingResource::make($this->massSetting),
+            ),
         ];
     }
 }

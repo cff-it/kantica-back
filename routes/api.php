@@ -6,6 +6,7 @@ use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\LibrettoController;
 use App\Http\Controllers\MassController;
+use App\Http\Controllers\MassSettingController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MemberProfileController;
 use App\Http\Controllers\PaymentController;
@@ -18,6 +19,7 @@ use App\Http\Controllers\UserImportController;
 use App\Models\Event;
 use App\Models\Libretto;
 use App\Models\Mass;
+use App\Models\MassSetting;
 use App\Models\Song;
 use App\Models\SongCategory;
 use App\Models\User;
@@ -121,6 +123,22 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
             ->can('update', Libretto::class);
         Route::delete('/{libretto}', [LibrettoController::class, 'destroy'])
             ->can('delete', Libretto::class);
+    });
+
+    // Messes chantées (KAN-99) : lecture pour les trois rôles (formulaire d'un chant, filtre du répertoire, fiche), ajout,
+    // modification et suppression par l'admin (écran « Messes chantées »). Chaque route contrôle le rôle avec la classe :
+    // 403 avant tout 404. `{massSetting}` limité à 18 chiffres, comme `{song}`
+    Route::prefix('mass-settings')->where(['massSetting' => '[0-9]{1,18}',])->group(function () {
+        Route::get('/', [MassSettingController::class, 'index'])
+            ->can('viewAny', MassSetting::class);
+        Route::post('/', [MassSettingController::class, 'store'])
+            ->can('create', MassSetting::class);
+        Route::get('/{massSetting}', [MassSettingController::class, 'show'])
+            ->can('viewAny', MassSetting::class);
+        Route::put('/{massSetting}', [MassSettingController::class, 'update'])
+            ->can('update', MassSetting::class);
+        Route::delete('/{massSetting}', [MassSettingController::class, 'destroy'])
+            ->can('delete', MassSetting::class);
     });
 
     // `{song}` : 18 chiffres au plus, sous PHP_INT_MAX, pour toutes les routes du groupe. Un identifiant non numérique ou

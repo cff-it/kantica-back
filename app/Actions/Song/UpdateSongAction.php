@@ -24,13 +24,21 @@ readonly class UpdateSongAction
     {
         try {
             return DB::transaction(function () use ($dto): Song {
-                $song = $this->songs->update($this->songs->findByIdForUpdate($dto->id), [
+                $current = $this->songs->findByIdForUpdate($dto->id);
+
+                if ($dto->setsMassSetting) {
+                    $this->songs->lockMassSetting($dto->massSettingId);
+                }
+
+                $song = $this->songs->update($current, [
                     'title'     => $dto->title,
                     'author'    => $dto->author,
                     'reference' => $dto->reference,
                     'notes'     => $dto->notes,
                     // Sans `aliases` dans la requête, les noms usuels restent ceux du chant (KAN-98)
                     ...($dto->aliases === null ? [] : ['aliases' => $dto->aliases,]),
+                    // Sans `mass_setting_id` dans la requête, la messe chantée reste (KAN-99)
+                    ...($dto->setsMassSetting ? ['mass_setting_id' => $dto->massSettingId,] : []),
                 ]);
 
                 if ($dto->sections !== null) {
@@ -47,7 +55,7 @@ readonly class UpdateSongAction
                     $this->songs->setLibretti($song, $dto->librettoPages);
                 }
 
-                return $song->load(['sections', 'categories', 'libretti',]);
+                return $song->load(['sections', 'categories', 'libretti', 'massSetting',]);
             });
         } catch (UniqueConstraintViolationException $exception) {
             // Filet : la même référence enregistrée par une autre requête entre le contrôle de UpdateSongRequest et

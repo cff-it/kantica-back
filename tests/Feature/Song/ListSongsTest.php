@@ -87,6 +87,7 @@ class ListSongsTest extends TestCase
                 'matched_alias' => null,
                 'categories' => [],
                 'libretti'   => [],
+                'mass_setting' => null,
             ]);
     }
 
