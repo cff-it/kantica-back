@@ -702,6 +702,19 @@ class SongSectionsTest extends TestCase
         $this->assertSame('Libellé 49', $labels[49]);
     }
 
+    // Une strophe « autre » sans libellé, ou réduit à des espaces (écrite hors de l'API, qui les refuse), ne donne aucune
+    // suggestion ; un libellé entouré d'espaces se range avec le même sans espaces (revue de la PR)
+    public function test_empty_labels_are_not_suggested(): void
+    {
+        $this->song([[SectionType::Other, 'a', null, null,], [SectionType::Other, 'b', null, '   ',], [SectionType::Other, 'c', null, ' Pont ',],], 'Un');
+        $this->song([[SectionType::Other, 'd', null, 'Pont',],], 'Deux');
+        $this->actingAsAdmin();
+
+        $this->getJson('/api/songs/section-labels')
+            ->assertOk()
+            ->assertExactJson(['data' => ['Pont',],]);
+    }
+
     public function test_only_the_admin_reads_the_labels_already_used(): void
     {
         $member = User::factory()->create();
