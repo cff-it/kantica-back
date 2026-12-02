@@ -40,6 +40,11 @@ docs {
     autres filtres. Une messe chantée inconnue donne 422
   - `libretto` : identifiant d'un livret (KAN-96), de `libretti` : ses chants seulement, triés par page, puis par titre sur une
     même page ; se cumule avec la catégorie et la recherche. Un livret inconnu donne 422
+  - `suggest_category` et `suggest_season` (KAN-108, choix d'un chant pour un élément d'une messe) : la catégorie de
+    l'ordinaire de l'élément et le temps liturgique de la messe (`advent`, `christmas`, `lent`, `easter`, `ordinary`). Les
+    chants qui ont les deux viennent d'abord, puis ceux qui ont l'un des deux, puis le reste (rien n'est retiré) ; avec une
+    recherche, son rang passe d'abord. Chaque ligne porte `suggested` (vrai pour les deux premiers groupes). 422 pour une
+    catégorie hors de l'ordinaire ou un temps inconnu
   - `page` : numéro de page, 1 par défaut ; 20 cantiques par page, triés par titre (sans casse ni accents)
   - `data[]` : une ligne au format de `SongListItemResource` (`id`, `title`, `author`, `reference`, `categories` :
     `[{id, name, color, family, code}]`, `libretti` : `[{id, name, color, page}]`, `matched_alias` : le nom usuel qui a fait
