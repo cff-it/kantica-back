@@ -26,9 +26,11 @@ docs {
   Programme public d'une messe (KAN-11) : **sans connexion**, par l'UUID de l'adresse de la messe depuis KAN-105 (lancer
   d'abord `masses/create`, qui range `massUuid`, puis `masses/status`). 60 appels par minute et par adresse (429 au-delà).
 
-  - `date`, `liturgical_name`, `prayer_cycle`, `liturgical_season`, puis `parts[]` (`id`, `name`, `title`) : les parties que
-    le PPTX projette, dans l'ordre (une partie sans cantique, ou sans section cochée, n'y est pas). Rien d'autre : ni
-    identifiant, ni créateur, ni animateur, ni note
+  - `date`, `time` (KAN-106), `liturgical_name`, `prayer_cycle`, `liturgical_season`, puis `parts[]`, le **déroulé complet**
+    (KAN-111) dans l'ordre : `id`, `name`, `kind`, `title` et `author` du chant projeté, `sections` (ses paroles cochées dans
+    l'ordre de chant : `type`, `number`, `label`, `text`), `reference` et `reading_title` de la lecture du jour (KAN-109, sans
+    son texte), `text` d'une annonce ou d'une prière. Un élément sans rien à montrer n'y est pas. Rien d'autre : ni
+    identifiant de la messe, ni créateur, ni animateur, ni note
   - Brouillon : 404 avec `code: "MASS_NOT_PUBLISHED"` (« Ce programme n'est pas encore publié. »), sans rien de la messe
   - UUID inconnu ou mal formé : 404
 }

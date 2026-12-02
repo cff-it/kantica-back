@@ -1297,6 +1297,25 @@ public function toDTO(): CheckInDTO
   mis à jour (21 éléments, raisons) ; suite complète sous SQLite (1686 réussis, 14 ignorés) et sous PostgreSQL (1700
   réussis), `pint --test` ; migration jouée sur la base de dev.
 
+### Suivre la messe : déroulé complet du programme public (KAN-111, lot 6)
+
+- Décisions du cadrage du lot 6 (2 décembre 2026) : sur `/masses/{uuid}` (front), une longue page avec un sommaire, les
+  paroles dans l'ordre de chant, les lectures, prières et annonces ; taille du texte et mode sombre ; écran maintenu allumé
+  quand c'est possible ; pas de mode « Projeter ». La page reste lisible sans connexion, sauf un brouillon.
+- `GET /api/public/masses/{uuid}` donne le déroulé complet en une réponse (`ShowPublicMassAction`, `PublicMassPartDTO`,
+  `PublicMassResource`) : pour chaque élément, dans l'ordre, `kind` ; le chant projeté avec `title`, `author` et `sections`
+  (paroles cochées dans l'ordre de chant, refrain répété compris : `MassSongLyrics`, partagé avec les paroles publiques de
+  `ShowPublicMassLyricsAction`) ; la lecture du jour (`reference`, `reading_title`), jamais son texte (décision de KAN-109) ;
+  le `text` d'une annonce ou d'une prière (préparé par la chorale). Un élément sans rien à montrer n'apparaît pas (un Credo
+  récité sans chant non plus). Rien des membres (ni animateurs, ni créateur). Le lien « Paroles » d'avant reste servi.
+- Le programme des membres se lit dans la composition (`GET /api/masses/{uuid}`), qui a déjà tout (textes des lectures
+  compris).
+- Requête Bruno `public/mass` documentée.
+- **Vérifié** : `PublicMassFollowTest` (chant et ses paroles, lecture sans texte, psaume et son refrain, prière universelle
+  chantée avec son texte, annonce, éléments vides et Credo récité absents, aucun nom de membre malgré un animateur),
+  `PublicMassTest` (paroles dans l'ordre de chant du déroulé), `MassReadingsTest` et `MassProgramElementsTest` mis à jour ;
+  suite complète sous SQLite (1687 réussis, 14 ignorés) et sous PostgreSQL (1701 réussis), `pint --test`.
+
 ### Programme et PPTX d'une messe (KAN-5, KAN-19)
 
 - Les deux tickets sont livrés ensemble (cadrage du 30 novembre 2026) : ils partagent l'écran « Programme » et le même moteur.
