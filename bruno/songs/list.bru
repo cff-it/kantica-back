@@ -12,7 +12,7 @@ get {
 
 params:query {
   ~search: adeste
-  ~theme: {{themeId}}
+  ~category: {{categoryId}}
   ~page: 2
 }
 
@@ -31,12 +31,12 @@ docs {
 
   - `search` : titre ou auteur, sans tenir compte de la casse ni des accents ; plusieurs mots = tous doivent correspondre.
     La référence et les paroles ne sont pas cherchées (champ « Titre ou auteur » de la maquette)
-  - `theme` : identifiant d'un thème liturgique (KAN-23, pastilles du répertoire), de `liturgical-themes` : les cantiques qui
-    ont ce thème, même parmi d'autres ; se cumule avec la recherche. Un thème inconnu donne 422
+  - `category` : identifiant d'une catégorie (KAN-95, pastilles du répertoire), de `song-categories` : les chants qui ont cette
+    catégorie, même parmi d'autres ; se cumule avec la recherche. Une catégorie inconnue donne 422
   - `page` : numéro de page, 1 par défaut ; 20 cantiques par page, triés par titre (sans casse ni accents)
-  - `data[]` : une ligne au format de `SongListItemResource` (`id`, `title`, `author`, `reference`, `themes` :
-    `[{id, name, color}]`) ; le cantique complet (notes, sections, historique d'usage) est servi par `show`
-  - `meta.total` suit la recherche et le thème ; `meta.songs_count` (« 13 cantiques ») porte sur tout le répertoire
+  - `data[]` : une ligne au format de `SongListItemResource` (`id`, `title`, `author`, `reference`, `categories` :
+    `[{id, name, color, family, code}]`) ; le chant complet (notes, strophes, historique d'usage) est servi par `show`
+  - `meta.total` suit la recherche et la catégorie ; `meta.songs_count` (« 13 chants ») porte sur tout le répertoire
 }
 
 tests {
@@ -45,6 +45,6 @@ tests {
     expect(res.body.data).to.be.an("array");
     expect(res.body.meta.songs_count).to.be.a("number");
     expect(res.body.meta.per_page).to.equal(20);
-    res.body.data.forEach((song) => expect(song.themes).to.be.an("array"));
+    res.body.data.forEach((song) => expect(song.categories).to.be.an("array"));
   });
 }

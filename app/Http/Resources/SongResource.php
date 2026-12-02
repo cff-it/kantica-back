@@ -18,8 +18,8 @@ class SongResource extends JsonResource
             'author'     => $this->author,
             'reference'  => $this->reference,
             'notes'      => $this->notes,
-            // Thèmes liturgiques (KAN-23) : `[{id, name, color}]`, éventuellement vide
-            'themes'     => LiturgicalThemeResource::collection($this->whenLoaded('themes')),
+            // Catégories (KAN-95) : `[{id, name, color, family, code}]`, dans l'ordre de l'écran « Catégories »
+            'categories' => SongCategoryResource::collection($this->whenLoaded('categories')),
             'sections'   => $this->whenLoaded('sections', fn () => $this->sectionsInOrder()),
             'created_at' => $this->created_at->toIso8601String(),
             'updated_at' => $this->updated_at->toIso8601String(),

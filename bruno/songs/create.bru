@@ -24,7 +24,7 @@ body:json {
     "author": "Anonyme",
     "reference": "CFF-001",
     "notes": null,
-    "theme_ids": [{{themeId}}, {{newThemeId}}],
+    "category_ids": [{{categoryId}}, {{newCategoryId}}],
     "sections": [
       {"type": "couplet", "number": 1, "text": "Gloire à Dieu au plus haut des cieux\nPaix sur la terre aux hommes"},
       {"type": "refrain", "text": "Alléluia, alléluia"},
@@ -55,18 +55,19 @@ tests {
   });
 
   test("thèmes liturgiques enregistrés avec le cantique", function () {
-    expect(res.body.data.themes.map((theme) => theme.id)).to.deep.equal([bru.getVar("themeId"), bru.getVar("newThemeId")]);
+    expect(res.body.data.categories.map((category) => category.id)).to.deep.equal([bru.getVar("categoryId"), bru.getVar("newCategoryId")]);
   });
 }
 
 docs {
   Ajoute un cantique avec ses sections (KAN-38). Lancer d'abord `auth/login` avec un compte `admin` (token `token`) : seul l'admin
-  peut ajouter ou modifier un cantique (403 sinon), puis `liturgical-themes` et `liturgical-themes-create` (`themeId`,
-  `newThemeId`). Enregistre `songId` et l'identifiant de chaque section pour `update` et `show`.
+  peut ajouter ou modifier un cantique (403 sinon), puis `song-categories` et `song-categories-create` (`categoryId`,
+  `newCategoryId`). Enregistre `songId` et l'identifiant de chaque section pour `update` et `show`.
 
-  `theme_ids` : thèmes liturgiques (KAN-23), facultatifs ; un cantique peut en avoir plusieurs (20 au plus), chacun une seule
-  fois, choisis parmi `liturgical-themes` (422 « Ce thème liturgique n'existe pas. » sinon). Absent, `null` ou `[]` : aucun
-  thème. La réponse les renvoie dans `themes` (`[{id, name, color}]`), dans l'ordre de la liste des thèmes.
+  `category_ids` : catégories (KAN-95), facultatives ; un chant peut en avoir plusieurs (20 au plus), dans plusieurs familles,
+  chacune une seule fois, choisies parmi `song-categories` (422 « Cette catégorie n'existe pas. » sinon). Absent, `null` ou
+  `[]` : aucune. La réponse les renvoie dans `categories` (`[{id, name, color, family, code}]`), dans l'ordre de l'écran
+  « Catégories » (temps liturgiques, ordinaire, thèmes).
 
   `sections` : liste ordonnée `[{type, number?, text}]` ; l'ordre de la liste est l'ordre des sections (`position`, à partir de 0).
   `type` : `couplet`, `refrain` ou `pont` (422 sinon). `text` : obligatoire, retours à la ligne conservés (un vers par ligne).

@@ -3,8 +3,10 @@
 namespace App\Repositories;
 
 use App\Models\Song;
+use App\Models\SongCategory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Validation\ValidationException;
 
 class SongRepository
 {
@@ -17,12 +19,18 @@ class SongRepository
     }
 
     // Répertoire (US-04) : les seules colonnes affichées par la liste, sans tri SQL (ListSongsAction trie en PHP, sans
-    // casse ni accents), et les thèmes liturgiques (KAN-23) de tous les cantiques en une seule requête
+    // casse ni accents), et les catégories (KAN-95) de tous les chants en une seule requête
     public function allForList(): Collection
     {
         return Song::query()
             ->select(['id', 'title', 'author', 'reference',])
-            ->with(['themes' => fn ($themes) => $themes->select(['song_themes.id', 'song_themes.name', 'song_themes.color',]),])
+            ->with(['categories' => fn ($categories) => $categories->select([
+                'song_categories.id',
+                'song_categories.name',
+                'song_categories.color',
+                'song_categories.family',
+                'song_categories.code',
+            ]),])
             ->get();
     }
 
@@ -47,20 +55,36 @@ class SongRepository
         return $this->findByIdForUpdate($id)->load('sections');
     }
 
-    // Fiche du cantique (KAN-25) : sections et thèmes liturgiques (KAN-23)
+    // Fiche du chant (KAN-25) : strophes et catégories (KAN-95)
     public function findWithSections(int $id): Song
     {
-        return Song::with(['sections', 'themes',])->findOrFail($id);
+        return Song::with(['sections', 'categories',])->findOrFail($id);
     }
 
     /**
-     * Thèmes liturgiques du cantique (KAN-23), dans la table de liaison du MCD : la liste remplace les thèmes précédents.
+     * Catégories du chant (KAN-95) : la liste remplace les précédentes. À appeler dans une transaction : les catégories
+     * sont verrouillées en lecture avant d'être posées, pour qu'une suppression simultanée (DeleteSongCategoryAction, qui
+     * verrouille la catégorie) passe avant ou après. Une catégorie supprimée entre la validation et ce verrou donne un 422
+     * sur `category_ids`, et la transaction annule tout l'enregistrement : plutôt qu'une clé étrangère vers une ligne
+     * disparue (erreur 500), ou un chant enregistré sans elle sans que le client le sache (revue de la PR).
      *
-     * @param  list<int>  $themeIds
+     * @param  list<int>  $categoryIds
+     *
+     * @throws ValidationException si une catégorie demandée n'existe plus
      */
-    public function setThemes(Song $song, array $themeIds): void
+    public function setCategories(Song $song, array $categoryIds): void
     {
-        $song->themes()->sync($themeIds);
+        $existing = $categoryIds === []
+            ? []
+            : SongCategory::query()->whereKey($categoryIds)->sharedLock()->pluck('id')->all();
+
+        if (count($existing) !== count($categoryIds)) {
+            throw ValidationException::withMessages([
+                'category_ids' => ['Une catégorie choisie vient d\'être supprimée : rechargez le chant.',],
+            ]);
+        }
+
+        $song->categories()->sync($existing);
     }
 
     public function create(array $data): Song

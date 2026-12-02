@@ -35,12 +35,12 @@ readonly class UpdateSongAction
                     ($this->syncSections)($song, $dto->sections);
                 }
 
-                // Sans `theme_ids` dans la requête, les thèmes restent ceux du cantique, comme les sections (KAN-23)
-                if ($dto->themeIds !== null) {
-                    $this->songs->setThemes($song, $dto->themeIds);
+                // Sans `category_ids` dans la requête, les catégories restent celles du chant, comme les strophes
+                if ($dto->categoryIds !== null) {
+                    $this->songs->setCategories($song, $dto->categoryIds);
                 }
 
-                return $song->load(['sections', 'themes',]);
+                return $song->load(['sections', 'categories',]);
             });
         } catch (UniqueConstraintViolationException $exception) {
             // Filet : la même référence enregistrée par une autre requête entre le contrôle de UpdateSongRequest et

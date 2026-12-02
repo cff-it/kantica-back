@@ -158,7 +158,7 @@ class ShowSongTest extends TestCase
             ->assertJsonPath('data.author', null)
             ->assertJsonPath('data.reference', null)
             ->assertJsonPath('data.sections', [])
-            ->assertJsonPath('data.themes', []);
+            ->assertJsonPath('data.categories', []);
     }
 
     // Le crayon de la fiche n'est affiché qu'à qui peut modifier le cantique : l'admin seulement (SongPolicy::update)

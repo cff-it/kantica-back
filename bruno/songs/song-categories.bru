@@ -1,0 +1,56 @@
+meta {
+  name: song-categories
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/song-categories
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+script:post-response {
+  if (res.status === 200) {
+    const byName = Object.fromEntries(res.body.data.map((category) => [category.name, category.id]));
+    bru.setVar("categoryId", byName["Noël"]);
+    bru.setVar("otherCategoryId", byName["Avent"]);
+  }
+}
+
+tests {
+  test("catégories par famille : temps liturgiques, ordinaire de la liturgie, thèmes", function () {
+    expect(res.status).to.equal(200);
+    const families = res.body.data.map((category) => category.family);
+    expect(families).to.deep.equal([...families].sort((a, b) => ["season", "ordinary", "theme"].indexOf(a) - ["season", "ordinary", "theme"].indexOf(b)));
+    res.body.data.forEach((category) => {
+      expect(category.color).to.match(/^#[0-9a-f]{6}$/);
+      expect(category.songs_count).to.be.a("number");
+    });
+    expect(res.body.data.filter((category) => category.family === "season").map((category) => category.code)).to.deep.equal([
+      "advent",
+      "christmas",
+      "lent",
+      "easter",
+      "ordinary",
+    ]);
+  });
+}
+
+docs {
+  Catégories de chants (KAN-95, anciens thèmes liturgiques de KAN-23) : écran « Catégories » de l'admin, choix des catégories
+  d'un chant et filtres du répertoire. Même droit que le répertoire : tout compte validé qui a un rôle (403 sinon). Enregistre
+  `categoryId` (Noël) et `otherCategoryId` (Avent) pour la suite.
+
+  Trois familles (`family`) : `season` (les cinq temps liturgiques, liste fixe, `code` de LiturgicalSeason), `ordinary`
+  (ordinaire de la liturgie, créé avec Entrée, Kyrie, Gloria… Envoi) et `theme` (Marial, Pentecôte…). Ordre : temps dans
+  l'ordre de l'année, puis ordinaire et thèmes dans l'ordre de leur création. `songs_count` : nombre de chants de la catégorie.
+}

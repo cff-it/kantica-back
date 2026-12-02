@@ -21,8 +21,10 @@ class ListSongsRequest extends FormRequest
     {
         return [
             'search' => ['nullable', 'string', 'max:100',],
-            // Filtre par thème liturgique (KAN-23, pastilles du répertoire) : les cantiques qui ont ce thème, parmi d'autres
-            'theme'  => ['nullable', 'integer', Rule::exists('song_themes', 'id'),],
+            // Filtre par catégorie (KAN-95, pastilles du répertoire) : les chants qui ont cette catégorie, parmi d'autres
+            // 18 chiffres au plus, comme les identifiants des routes : au-delà, `exists` comparerait la valeur à une colonne
+            // `bigint` (erreur 500 sous PostgreSQL, revue de la PR)
+            'category' => ['nullable', 'integer', 'min:1', 'max:999999999999999999', Rule::exists('song_categories', 'id'),],
             'page'   => $this->pageRules(),
         ];
     }
@@ -31,20 +33,22 @@ class ListSongsRequest extends FormRequest
     {
         return [
             'search.max'    => 'La recherche ne doit pas dépasser 100 caractères.',
-            'theme.integer' => 'Le thème liturgique est invalide.',
-            'theme.exists'  => 'Ce thème liturgique n\'existe pas.',
+            'category.integer' => 'La catégorie est invalide.',
+            'category.min'     => 'La catégorie est invalide.',
+            'category.max'     => 'La catégorie est invalide.',
+            'category.exists'  => 'Cette catégorie n\'existe pas.',
             ...$this->pageMessages(),
         ];
     }
 
     public function toDTO(): ListSongsDTO
     {
-        $themeId = $this->input('theme');
+        $categoryId = $this->input('category');
 
         return new ListSongsDTO(
             search: $this->input('search'),
             page: $this->requestedPage(),
-            themeId: $themeId === null ? null : (int) $themeId,
+            categoryId: $categoryId === null ? null : (int) $categoryId,
         );
     }
 }

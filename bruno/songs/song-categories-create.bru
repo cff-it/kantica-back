@@ -1,0 +1,58 @@
+meta {
+  name: song-categories-create
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/song-categories
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "name": "{{newCategoryName}}",
+    "color": "#6B3FA0",
+    "family": "theme"
+  }
+}
+
+script:pre-request {
+  // Le nom d'une catégorie est unique dans sa famille : un nom neuf à chaque appel
+  bru.setVar("newCategoryName", "Toussaint " + Date.now());
+}
+
+script:post-response {
+  if (res.status === 201) {
+    bru.setVar("newCategoryId", res.body.data.id);
+  }
+}
+
+tests {
+  test("thème ajouté, couleur rangée en minuscules", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.data.name).to.equal(bru.getVar("newCategoryName"));
+    expect(res.body.data.color).to.equal("#6b3fa0");
+    expect(res.body.data.family).to.equal("theme");
+    expect(res.body.data.songs_count).to.equal(0);
+  });
+}
+
+docs {
+  Ajoute une catégorie (KAN-95) : admin seulement (403 sinon). Lancer d'abord `auth/login` avec un compte `admin`. Enregistre
+  `newCategoryId` pour `song-categories-update`, `song-categories-delete` et `create`.
+
+  - `name` : obligatoire, 50 caractères au plus, unique dans sa famille sans tenir compte de la casse ni des accents (422
+    « Cette catégorie existe déjà dans cette famille. ») ; le même nom reste permis dans une autre famille
+  - `color` : obligatoire, `#rrggbb` (422 sinon), rangée en minuscules
+  - `family` : `ordinary` ou `theme` ; un temps liturgique (`season`) ne se crée pas (422)
+}

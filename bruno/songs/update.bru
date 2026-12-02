@@ -24,7 +24,7 @@ body:json {
     "author": "Anonyme",
     "reference": "CFF-001",
     "notes": null,
-    "theme_ids": [{{otherThemeId}}],
+    "category_ids": [{{otherCategoryId}}],
     "sections": [
       {"id": {{sectionThreeId}}, "type": "couplet", "number": 1, "text": "Nous te louons, nous te bénissons"},
       {"id": {{sectionOneId}}, "type": "couplet", "number": 2, "text": "Gloire à Dieu au plus haut des cieux\nPaix sur la terre aux hommes de bonne volonté"},
@@ -49,7 +49,7 @@ tests {
   });
 
   test("la liste envoyée remplace les thèmes précédents", function () {
-    expect(res.body.data.themes.map((theme) => theme.name)).to.deep.equal(["Avent"]);
+    expect(res.body.data.categories.map((category) => category.name)).to.deep.equal(["Avent"]);
   });
 }
 
@@ -70,6 +70,6 @@ docs {
   Une section que l'ordre d'une messe utilise ne peut pas être supprimée : 422 sur `sections`, rien n'est enregistré (pas même le
   titre). Elle peut être modifiée ou déplacée. Blocage à confirmer avec la présidente avant US-18.
   Limites : 100 sections au plus, `text` de 5000 caractères au plus, `notes` de 2000 (422 sinon).
-  `theme_ids` (KAN-23) : la liste remplace les thèmes précédents (ici Avent seul, `otherThemeId`). `null` ou `[]` retire tous
-  les thèmes ; sans `theme_ids`, ils restent inchangés, comme les sections.
+  `category_ids` (KAN-95) : la liste remplace les catégories précédentes (ici Avent seul, `otherCategoryId`). `null` ou `[]`
+  retire toutes les catégories ; sans `category_ids`, elles restent inchangées, comme les strophes.
 }
