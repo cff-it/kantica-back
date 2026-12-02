@@ -47,6 +47,16 @@ class SongScoreRepository
         return $song->scores()->whereKey($id)->firstOrFail();
     }
 
+    /**
+     * Chemins des fichiers des partitions d'un chant, masquées comprises
+     *
+     * @return list<string>
+     */
+    public function pathsForSong(Song $song): array
+    {
+        return $song->scores()->pluck('path')->all();
+    }
+
     public function update(SongScore $score, array $data): SongScore
     {
         $score->update($data);

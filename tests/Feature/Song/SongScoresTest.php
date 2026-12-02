@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Song;
 
+use App\Actions\Song\DeleteSongAction;
+use App\Actions\Song\DeleteSongScoreAction;
 use App\Enums\RoleName;
 use App\Models\Song;
 use App\Models\SongScore;
@@ -9,6 +11,7 @@ use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Laravel\Sanctum\Sanctum;
@@ -51,7 +54,8 @@ class SongScoresTest extends TestCase
         $this->assertStringStartsWith('scores/'.$this->song->uuid.'/', $score->path);
         $this->assertStringEndsWith('.pdf', $score->path);
         Storage::disk('local')->assertExists($score->path);
-        $this->assertStringStartsWith('/api/scores/'.$score->id.'/file?admin=1&expires=', $response->json('data.url'));
+        // Partition visible : adresse ordinaire, même pour l'admin (l'adresse « admin » est réservée aux partitions masquées)
+        $this->assertStringStartsWith('/api/scores/'.$score->id.'/file?expires=', $response->json('data.url'));
     }
 
     // Vrais fichiers (pas les faux de Laravel, dont le type vient du nom) : le type est lu dans le contenu
@@ -185,6 +189,41 @@ class SongScoresTest extends TestCase
         Storage::disk('local')->assertMissing($second->path);
     }
 
+    // Les fichiers ne partent qu'une fois la suppression validée (revue de la PR) : dans une transaction annulée, le chant et
+    // ses partitions reviennent avec leurs fichiers
+    public function test_the_files_stay_when_the_deletion_is_rolled_back(): void
+    {
+        $kept = $this->score();
+        $removed = $this->score();
+
+        DB::beginTransaction();
+        app(DeleteSongScoreAction::class)($this->song->id, $removed->id);
+        app(DeleteSongAction::class)($this->song->id);
+        DB::rollBack();
+
+        $this->assertModelExists($this->song);
+        $this->assertSame(2, SongScore::count());
+        Storage::disk('local')->assertExists([$kept->path, $removed->path,]);
+    }
+
+    // Dans une transaction englobante, les fichiers partent à sa validation, pas avant
+    public function test_the_files_are_removed_once_the_deletion_is_committed(): void
+    {
+        $removed = $this->score();
+        $other = Song::create(['title' => 'Kyrie',]);
+        $deleted = $this->score($other);
+
+        DB::transaction(function () use ($removed, $other, $deleted) {
+            app(DeleteSongScoreAction::class)($this->song->id, $removed->id);
+            app(DeleteSongAction::class)($other->id);
+
+            Storage::disk('local')->assertExists([$removed->path, $deleted->path,]);
+        });
+
+        Storage::disk('local')->assertMissing([$removed->path, $deleted->path,]);
+        $this->assertModelMissing($other);
+    }
+
     // Un membre voit les partitions, sauf les masquées ; l'admin les voit toutes
     public function test_members_do_not_see_masked_scores(): void
     {
@@ -247,6 +286,27 @@ class SongScoresTest extends TestCase
         $this->get($admin)->assertOk();
     }
 
+    // L'adresse émise pour l'admin ouvre le fichier à qui la détient (revue de la PR) : elle n'est posée que sur une partition
+    // masquée et ne vaut que 10 minutes ; celle d'une partition visible reste ordinaire, valable 2 heures
+    public function test_the_address_issued_for_the_admin_is_short_lived(): void
+    {
+        $this->score();
+        $this->score(null, true);
+        $this->actingAsRole(RoleName::Admin);
+        [$visible, $masked,] = $this->getJson("/api/songs/{$this->song->id}")->json('data.scores');
+        $this->app['auth']->forgetGuards();
+
+        $this->assertStringNotContainsString('admin=1', $visible['url']);
+        $this->assertStringContainsString('admin=1', $masked['url']);
+
+        $this->travel(9)->minutes();
+        $this->get($masked['url'])->assertOk();
+
+        $this->travel(2)->minutes();
+        $this->get($masked['url'])->assertForbidden();
+        $this->get($visible['url'])->assertOk();
+    }
+
     public function test_a_missing_file_gives_a_404(): void
     {
         $score = $this->score();
@@ -267,6 +327,36 @@ class SongScoresTest extends TestCase
         }
 
         $this->get($url)->assertTooManyRequests();
+    }
+
+    // Ouverte dans un nouvel onglet, une partition qui ne s'ouvre pas le dit en français, en texte simple, et non par la page
+    // d'erreur anglaise de Laravel : lien expiré ou altéré, partition retirée ou masquée, trop d'ouvertures
+    public function test_an_opening_error_is_explained_in_french(): void
+    {
+        $score = $this->score();
+        $masked = $this->score(null, true);
+        $url = fn (SongScore $score) => URL::temporarySignedRoute('scores.file', now()->addHour(), ['score' => $score->id,], absolute: false);
+
+        $expired = $this->get(str_replace('signature=', 'signature=0', $url($score)))
+            ->assertForbidden()
+            ->assertContent('Ce lien de partition a expiré ou n\'est pas valide : rechargez la page du chant dans Kantica, puis rouvrez la partition.');
+        $this->assertSame('text/plain; charset=UTF-8', $expired->headers->get('Content-Type'));
+
+        $this->get($url($masked))
+            ->assertNotFound()
+            ->assertContent('Cette partition n\'est plus disponible : elle a été retirée ou masquée.');
+
+        foreach (range(1, 60) as $attempt) {
+            $this->get($url($score));
+        }
+
+        $this->get($url($score))
+            ->assertTooManyRequests()
+            ->assertHeader('Retry-After')
+            ->assertContent('Trop de partitions ouvertes en une minute : réessayez dans un instant.');
+
+        // Les autres routes gardent leur rendu habituel
+        $this->getJson('/api/songs/999999')->assertUnauthorized()->assertJsonPath('message', 'Unauthenticated.');
     }
 
     // La liste donne la première partition visible pour le bouton « Partition », jamais une masquée

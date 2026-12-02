@@ -39,13 +39,15 @@ return [
     | Disque des fichiers de partition (KAN-100, décision du cadrage) : `local` par défaut, dont la racine
     | (storage/app/private) est sur le volume durable de la préprod Railway (monté sur storage/app). Pour passer à S3 plus
     | tard, définir le disque `s3` (AWS_*) et KANTICA_SCORES_DISK=s3. Une partition s'ouvre par une adresse signée de
-    | courte durée (minutes), sans jeton : un nouvel onglet n'envoie pas l'en-tête Authorization.
+    | courte durée (minutes), sans jeton : un nouvel onglet n'envoie pas l'en-tête Authorization. L'adresse émise pour
+    | l'admin, seule à ouvrir une partition masquée, vaut moins longtemps : elle ouvre le fichier à qui la détient.
     |
     */
 
     'scores' => [
-        'disk'        => env('KANTICA_SCORES_DISK', 'local'),
-        'url_minutes' => (int) env('KANTICA_SCORES_URL_MINUTES', 120),
+        'disk'              => env('KANTICA_SCORES_DISK', 'local'),
+        'url_minutes'       => (int) env('KANTICA_SCORES_URL_MINUTES', 120),
+        'admin_url_minutes' => (int) env('KANTICA_SCORES_ADMIN_URL_MINUTES', 10),
     ],
 
     /*

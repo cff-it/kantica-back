@@ -278,7 +278,7 @@ public function toDTO(): CheckInDTO
   `whereNumber` de KAN-38 (rebase de sa branche sur `develop`, 28 novembre 2026) ; elle garantit aussi l'identifiant
   que lit `UpdateSongRequest`.
 - Suppression : `DeleteSongAction` reçoit l'identifiant, lit le cantique une seule fois (404 s'il n'existe pas, pour
-  l'admin) et le supprime par le modèle, pour que les événements Eloquent (et les sections de KAN-38) suivent ; une
+  l'admin ; verrouillé depuis KAN-100, voir « Vidéo et partitions ») et le supprime par le modèle, pour que les événements Eloquent (et les sections de KAN-38) suivent ; une
   suppression directe par identifiant éviterait la lecture mais les court-circuiterait. Le rôle « responsable » que
   citait `SongPolicy` n'existe pas : règle effective inchangée.
   `AttachSongToMassRequest` et `SongController::attach` n'ont aucune route (code mort).
@@ -474,14 +474,26 @@ public function toDTO(): CheckInDTO
     volume durable de la préprod ; `s3` plus tard), sous `scores/{uuid du chant}/` et un nom aléatoire. Le chant est verrouillé ;
     si la ligne n'est pas écrite, le fichier rangé est retiré.
   - `PATCH /api/songs/{song}/scores/{score}` (`{is_masked}`, admin) ; `DELETE …` (admin) : la ligne, puis le fichier une fois
-    la transaction validée. Dépôt, masquage et retrait verrouillent le chant (revue de la PR). Une partition d'un autre chant
-    donne un 404. **Supprimer un chant retire ses fichiers** (`SongRepository::delete`).
+    le retrait validé (`DB::afterCommit`, même dans une transaction englobante : annulée, la partition revient avec son
+    fichier). Dépôt, masquage et retrait verrouillent le chant (revue de la PR). Une partition d'un autre chant donne un 404.
+  - **Supprimer un chant retire ses fichiers** (`DeleteSongAction`) : dans une transaction, le chant est verrouillé
+    (`findByIdForUpdate`, comme par un dépôt : un dépôt simultané passe avant, son fichier part avec les autres, ou après, et
+    reçoit un 404), ses partitions partent par la clé étrangère en cascade, leurs fichiers une fois la suppression validée
+    (`DB::afterCommit`, revue de la PR).
   - **Ouverture** : `GET /api/scores/{score}/file`, **hors du groupe authentifié** (un nouvel onglet n'envoie pas le jeton) :
     adresse **signée, relative et de courte durée** (`SongScoreUrl`, `signed:relative`, `KANTICA_SCORES_URL_MINUTES`, 120 par
     défaut ; relative pour rester valable derrière le proxy du front), `throttle:60,1`, fichier servi `inline` sous son nom
     d'origine, `Cache-Control: private, no-store` (une partition masquée ou retirée ne reste pas en cache). La réponse est
-    construite par `SongScoreRepository::response`, appelé par `OpenSongScoreAction`. Une partition **masquée** ne s'ouvre que par une adresse émise pour l'admin (`admin=1`, couvert par la
-    signature) ; sinon, comme un fichier disparu du disque, 404.
+    construite par `SongScoreRepository::response`, appelé par `OpenSongScoreAction`. Une partition **masquée** ne s'ouvre
+    que par une adresse émise pour l'admin (`admin=1`, couvert par la signature) ; sinon, comme un fichier disparu du disque,
+    404. Comme toute adresse signée, celle de l'admin ouvre le fichier à qui la détient (copiée, gardée dans un historique) :
+    elle n'est posée que sur les partitions masquées et ne vaut que **10 minutes** (`KANTICA_SCORES_ADMIN_URL_MINUTES`, revue
+    de la PR) ; une partition visible reçoit l'adresse ordinaire, même pour l'admin.
+  - **Erreurs de l'onglet** (`ScoreFileErrorResponse`, rendu d'exception déclaré dans `bootstrap/app.php`, pour cette seule
+    route) : un texte simple en français au lieu de la page d'erreur anglaise de Laravel. 403 (lien expiré ou altéré) :
+    « Ce lien de partition a expiré ou n'est pas valide : rechargez la page du chant dans Kantica, puis rouvrez la
+    partition. » ; 404 : « Cette partition n'est plus disponible : elle a été retirée ou masquée. » ; 429 : « Trop de
+    partitions ouvertes en une minute : réessayez dans un instant. » (avec `Retry-After`).
   - Réponses : `scores: [{id, name, mime, size, is_masked, url}]` sur la fiche, ajout et modification, **toutes pour l'admin,
     sans les masquées pour les autres rôles** ; rien sur le programme public (décision du cadrage).
 - **Répertoire** : chaque ligne porte `first_link` (`{url, type}` ou `null`, bouton « Écouter ») et `first_score` (`{id, name,
@@ -497,8 +509,12 @@ public function toDTO(): CheckInDTO
   avant 404, 404 d'une partition d'un autre chant, masquage, retrait avec le fichier, chant supprimé avec ses fichiers,
   partitions masquées cachées aux membres, ouverture par l'adresse signée sans jeton, adresse absente, altérée ou expirée
   refusée, partition masquée ouverte par la seule adresse de l'admin, fichier disparu, limite de 60 ouvertures,
-  `first_score`) ; suite complète sous SQLite (1447 réussis, 8 ignorés), `tests/Feature/Song`, `tests/Feature/Mass` et les
-  livrets sous PostgreSQL (653 réussis), `pint --test` ; migration jouée sur la base de dev. **Non vérifié** : le disque de
+  `first_score` ; après la seconde revue : adresse de l'admin réservée aux partitions masquées et refusée après 10 minutes,
+  erreurs de l'onglet en français, fichiers gardés quand la suppression d'un chant ou d'une partition est annulée et retirés
+  seulement à la validation d'une transaction englobante, ces deux tests échouant sur l'ancien code), `DeleteSongTest`
+  (verrou du chant sous PostgreSQL) ; suite complète sous SQLite (1447 réussis, 8 ignorés, avant la seconde revue),
+  `tests/Feature/Song`, `tests/Feature/Mass` et les livrets sous PostgreSQL (653 réussis), ces fichiers sous SQLite et
+  PostgreSQL après la seconde revue, `pint --test` ; migration jouée sur la base de dev. **Non vérifié** : le disque de
   la préprod (volume Railway) et un fichier réel de 10 Mo à travers les deux nginx.
 
 ### Messes chantées (KAN-99, lot 5)

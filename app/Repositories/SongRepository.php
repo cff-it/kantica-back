@@ -11,7 +11,6 @@ use App\Models\SongCategory;
 use App\Models\SongLibretto;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class SongRepository
@@ -201,16 +200,11 @@ class SongRepository
         return $song->fresh();
     }
 
-    // Les lignes des partitions partent avec le chant (clé étrangère en cascade) ; leurs fichiers, eux, sont retirés du disque
-    // une fois le chant supprimé (KAN-100)
+    // Les lignes des partitions partent avec le chant (clé étrangère en cascade) ; leurs fichiers sont retirés par
+    // DeleteSongAction, une fois la suppression validée (KAN-100)
     public function delete(Song $song): void
     {
-        $paths = $song->scores()->pluck('path')->all();
         $song->delete();
-
-        if ($paths !== []) {
-            Storage::disk((string) config('kantica.scores.disk'))->delete($paths);
-        }
     }
 
     // La violation d'unicité vient-elle de l'index de `songs.reference` ? Son nom figure dans le message sous PostgreSQL

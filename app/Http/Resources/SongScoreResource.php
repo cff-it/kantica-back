@@ -10,7 +10,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * Une partition (KAN-100) : `name` (nom du fichier déposé), `mime`, `size` (octets), `is_masked`, et `url`, l'adresse
- * signée qui l'ouvre dans un nouvel onglet (voir SongScoreUrl), émise pour l'admin quand le compte connecté l'est.
+ * signée qui l'ouvre dans un nouvel onglet (voir SongScoreUrl), émise pour l'admin (10 minutes) quand la partition est
+ * masquée et que le compte connecté est l'admin.
  *
  * @property SongScore $resource
  */
