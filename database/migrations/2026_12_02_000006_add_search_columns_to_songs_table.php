@@ -16,8 +16,10 @@ return new class() extends Migration
     public function up(): void
     {
         Schema::table('songs', function (Blueprint $table) {
+            // NULL tant que le texte n'a pas été calculé : `app:deploy` remplit ces chants-là ; un texte calculé peut être vide
+            // (titre fait d'émojis), il n'est pas recalculé à chaque démarrage pour autant (revue de la PR)
             foreach (self::COLUMNS as $column) {
-                $table->text($column)->default('');
+                $table->text($column)->nullable();
             }
         });
     }

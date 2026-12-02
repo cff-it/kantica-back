@@ -36,6 +36,6 @@ readonly class DeleteSongCategoryAction
 
         // Texte de recherche de ses anciens chants (KAN-101), recalculé sans elle une fois la suppression validée, hors de la
         // transaction (même raison que pour le renommage)
-        $this->songs->refreshSearch($songIds);
+        $this->songs->refreshSearchAfterCommit($songIds);
     }
 }

@@ -2,14 +2,18 @@
 
 namespace Tests\Feature\Song;
 
+use App\Actions\Song\RefreshSongSearchAction;
 use App\Enums\RoleName;
 use App\Models\Song;
 use App\Models\User;
+use App\Repositories\SongRepository;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
 
 // Recherche du répertoire (KAN-101) : tout ce qui décrit un chant (titre, noms usuels, auteur, cote, page et livret,
@@ -223,6 +227,33 @@ class SongSearchTest extends TestCase
 
         $this->assertFound('eleison');
         $this->assertNotFound('laisse');
+    }
+
+    // Un texte calculé, même vide (titre fait d'émojis), n'est pas recalculé à chaque déploiement (revue de la PR) : seul un
+    // texte jamais calculé (NULL) l'est
+    public function test_the_deployment_skips_a_song_whose_computed_text_is_empty(): void
+    {
+        $this->song(['title' => '🎵',]);
+
+        $this->assertSame(0, app(RefreshSongSearchAction::class)());
+        $this->assertSame(1, app(RefreshSongSearchAction::class)(all: true));
+    }
+
+    // Une mise à jour du texte qui échoue après une suppression déjà faite est journalisée, sans erreur pour l'admin (revue
+    // de la PR)
+    public function test_a_failed_refresh_after_a_deletion_is_logged(): void
+    {
+        $category = $this->category('Louange');
+        $this->song(['title' => 'Gloria', 'category_ids' => [$category,],]);
+        $this->partialMock(SongRepository::class, fn ($songs) => $songs->shouldReceive('refreshSearch')->andThrow(new RuntimeException('Verrou indisponible')));
+        Log::spy();
+
+        $this->signIn($this->admin);
+        $this->deleteJson("/api/song-categories/{$category}")->assertNoContent();
+
+        Log::shouldHaveReceived('error')->once()->withArgs(
+            fn (string $message, array $context) => str_contains($message, 'app:refresh-song-search') && $context['error'] === 'Verrou indisponible',
+        );
     }
 
     // Une recherche dont il ne reste aucun mot une fois normalisée ne trouve rien, plutôt que tout le répertoire

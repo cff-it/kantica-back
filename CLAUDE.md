@@ -494,15 +494,18 @@ public function toDTO(): CheckInDTO
   écriraient les chants, quand l'enregistrement d'un chant les verrouille dans l'ordre inverse). `refreshSearch` verrouille
   les chants (par identifiant croissant) avant de les relire : un chant enregistré au même moment passe avant ou après, et son
   texte n'est jamais écrasé par un calcul fait sur ses anciennes strophes (revue de la PR). Écrit sans passer par le modèle
-  (ni événement ni `updated_at`). `app:deploy` remplit le texte des seuls chants qui n'en ont pas encore (`search_title`
-  vide : colonnes créées par la migration, chant écrit hors de l'application), sans tout recalculer ni verrouiller à chaque
-  démarrage du conteneur (étape « Texte de recherche des chants », `RefreshSongSearchAction`, par lots de 200, revue de la
-  PR). Le recalcul complet passe par `php artisan app:refresh-song-search` (après une écriture faite hors de l'application
+  (ni événement ni `updated_at`), par lots de 200 chants, chacun dans sa transaction. Après un renommage ou une suppression
+  déjà validés, un échec n'est pas renvoyé à l'admin (l'opération a réussi) : il est journalisé
+  (`refreshSearchAfterCommit`) et se rattrape par la commande (revue de la PR). Les colonnes valent NULL tant que le texte n'a
+  pas été calculé : `app:deploy` remplit ces seuls chants (colonnes créées par la migration, chant écrit hors de
+  l'application), sans tout recalculer ni verrouiller à chaque démarrage du conteneur ; un texte calculé vide (titre fait
+  d'émojis) n'est pas repris (étape « Texte de recherche des chants », `RefreshSongSearchAction`, revue de la PR). Le recalcul complet passe par `php artisan app:refresh-song-search` (après une écriture faite hors de l'application
   sur les strophes ou les relations) ; `SongReferenceSeeder` l'appelle après avoir posé ses catégories.
 - **Vérifié** : `SongSearchTest` (21 tests : chaque champ et son `found_in`, majuscules et accents, mots répartis, ordre
   titre, nom usuel, auteur, paroles, extrait et ses coupures, page exacte, « % » et « _ », texte suivi après la modification
   du chant et le renommage puis la suppression d'une catégorie, d'un livret et d'une messe chantée, commande, colonnes
-  vides après la migration puis remplies par `app:deploy` (les seuls chants sans texte ; la commande, tous), 10 mots
+  vides après la migration puis remplies par `app:deploy` (les seuls chants sans texte ; la commande, tous ; un titre fait
+  d'émojis n'est pas repris), échec de la mise à jour après une suppression journalisé sans erreur, 10 mots
   distincts au plus, recherche d'émojis seuls sans résultat, chant chargé en partie qui garde son texte, verrou des chants
   sous PostgreSQL, nombre de requêtes constant), `ListSongsTest` mis à jour (la cote est cherchée, `match` dans une
   ligne) ; `tests/Feature/Song` sous SQLite et PostgreSQL (471 réussis) ; migration jouée sur la base de dev, recherches

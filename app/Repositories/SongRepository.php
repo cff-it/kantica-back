@@ -15,7 +15,9 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class SongRepository
 {
@@ -110,27 +112,41 @@ class SongRepository
     // (par identifiant croissant) avant d'être relus : un chant enregistré au même moment passe avant, et son texte est relu
     // après lui, ou après, et le relit lui-même ; sans ce verrou, un texte calculé sur des strophes déjà remplacées pouvait
     // écraser le sien (revue de la PR). Écrit sans passer par le modèle : ni événement ni `updated_at`
+    // Par lots de 200 chants, chacun dans sa transaction : une catégorie très utilisée ne tient pas tous ses chants verrouillés
+    // d'un coup (revue de la PR)
     public function refreshSearch(array $songIds): void
     {
-        if ($songIds === []) {
-            return;
-        }
-
-        DB::transaction(fn () => $this->writeSearch(
+        collect($songIds)->unique()->sort()->chunk(200)->each(fn ($chunk) => DB::transaction(fn () => $this->writeSearch(
             Song::query()
-                ->whereKey($songIds)
+                ->whereKey($chunk->values()->all())
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->with(['categories', 'libretti', 'massSetting', 'sections',])
                 ->get(),
-        ));
+        )));
     }
 
-    // Tous les chants, ou ceux qui n'ont pas encore de texte (`$all` faux), par lots de 200 ; renvoie leur nombre
+    // Après un renommage ou une suppression déjà validés (catégorie, livret, messe chantée) : un échec ne change pas la
+    // réponse d'une opération réussie (plutôt qu'une erreur 500 après une suppression faite) ; il est journalisé, et le texte
+    // se rattrape par `app:refresh-song-search` (revue de la PR)
+    public function refreshSearchAfterCommit(array $songIds): void
+    {
+        try {
+            $this->refreshSearch($songIds);
+        } catch (Throwable $exception) {
+            Log::error('Recherche : texte des chants non recalculé, lancer app:refresh-song-search.', [
+                'songs' => $songIds,
+                'error' => $exception->getMessage(),
+            ]);
+        }
+    }
+
+    // Tous les chants, ou ceux dont le texte n'a jamais été calculé (`$all` faux : `search_title` NULL), par lots de 200 ;
+    // renvoie leur nombre
     public function refreshAllSearch(bool $all = true): int
     {
-        $ids = Song::query()->when(!$all, fn (Builder $songs) => $songs->where('search_title', ''))->orderBy('id')->pluck('id');
-        $ids->chunk(200)->each(fn ($chunk) => $this->refreshSearch($chunk->values()->all()));
+        $ids = Song::query()->when(!$all, fn (Builder $songs) => $songs->whereNull('search_title'))->orderBy('id')->pluck('id');
+        $this->refreshSearch($ids->all());
 
         return $ids->count();
     }

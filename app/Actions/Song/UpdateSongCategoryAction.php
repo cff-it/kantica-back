@@ -51,7 +51,7 @@ readonly class UpdateSongCategoryAction
         // Son nom est dans le texte de recherche de ses chants (KAN-101) : recalculé une fois le changement validé, hors de la
         // transaction, pour ne pas tenir ce verrou en écrivant les chants (un chant enregistré en même temps les verrouille dans
         // l'ordre inverse)
-        $this->songs->refreshSearch($this->songs->idsWithCategory($category->id));
+        $this->songs->refreshSearchAfterCommit($this->songs->idsWithCategory($category->id));
 
         return $category;
     }

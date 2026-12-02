@@ -38,7 +38,7 @@ readonly class UpdateLibrettoAction
         // Son nom est dans le texte de recherche de ses chants (KAN-101) : recalculé une fois le changement validé, hors de la
         // transaction, pour ne pas tenir ce verrou en écrivant les chants (un chant enregistré en même temps les verrouille dans
         // l'ordre inverse)
-        $this->songs->refreshSearch($this->songs->idsInLibretto($libretto->id));
+        $this->songs->refreshSearchAfterCommit($this->songs->idsInLibretto($libretto->id));
 
         return $libretto;
     }
