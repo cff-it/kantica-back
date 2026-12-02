@@ -19,7 +19,7 @@ class SongScoreController extends Controller
 {
     public function store(StoreSongScoreRequest $request, int $song, StoreSongScoreAction $action): JsonResponse
     {
-        $score = $action($song, $request->uploadedScore(), $request->user()?->id);
+        $score = $action($song, $request->uploadedScore(), $request->scoreName(), $request->user()?->id);
 
         return SongScoreResource::make($score)->response()->setStatusCode(201);
     }

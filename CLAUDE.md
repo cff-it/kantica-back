@@ -471,8 +471,13 @@ public function toDTO(): CheckInDTO
   - `POST /api/songs/{song}/scores` (multipart `file`, admin) : **PDF, JPEG ou PNG de 10 Mo au plus** (décision du cadrage),
     type reconnu **sur le contenu** (`mimes` passe par finfo : un texte renommé en `.pdf` est refusé). Rangée sur le disque des
     partitions (`kantica.scores.disk`, `KANTICA_SCORES_DISK`, `local` par défaut : sa racine `storage/app/private` est sur le
-    volume durable de la préprod ; `s3` plus tard), sous `scores/{uuid du chant}/` et un nom aléatoire. Le chant est verrouillé ;
-    si la ligne n'est pas écrite, le fichier rangé est retiré.
+    volume durable de la préprod ; `s3` plus tard), sous `scores/{uuid du chant}/` et un nom aléatoire
+    (`SongScoreRepository::storeFile`, seul à écrire sur ce disque avec `deleteFiles`). Le chant est verrouillé ; si la ligne
+    n'est pas écrite, le fichier rangé est retiré. Le nom affiché est celui du fichier choisi, nettoyé
+    (`StoreSongScoreRequest::scoreName`, revue de la PR) : blancs changés en espaces, caractères de contrôle et de mise en
+    forme invisibles retirés (un U+202E inverserait l'affichage, « fdp.exe » se lisant « exe.pdf »), espaces réduits, 255
+    caractères au plus, « partition.pdf » s'il n'en reste rien ; guillemets et accents restent (Symfony les échappe dans
+    `Content-Disposition`, avec un nom ASCII de repli).
   - `PATCH /api/songs/{song}/scores/{score}` (`{is_masked}`, admin) ; `DELETE …` (admin) : la ligne, puis le fichier une fois
     le retrait validé (`DB::afterCommit`, même dans une transaction englobante : annulée, la partition revient avec son
     fichier). Dépôt, masquage et retrait verrouillent le chant (revue de la PR). Une partition d'un autre chant donne un 404.
@@ -514,7 +519,8 @@ public function toDTO(): CheckInDTO
   `first_score` ; après la seconde revue : adresse de l'admin réservée aux partitions masquées et refusée après 10 minutes,
   erreurs de l'onglet en français, fichiers gardés quand la suppression d'un chant ou d'une partition est annulée et retirés
   seulement à la validation d'une transaction englobante, ces deux tests échouant sur l'ancien code ; après la troisième :
-  en-tête `nosniff`, échec de suppression journalisé), `DeleteSongTest`
+  en-tête `nosniff`, échec de suppression journalisé ; après la quatrième : nom nettoyé, guillemets et accents portés par
+  l'en-tête de l'onglet), `DeleteSongTest`
   (verrou du chant sous PostgreSQL) ; suite complète sous SQLite (1447 réussis, 8 ignorés, avant la seconde revue),
   `tests/Feature/Song`, `tests/Feature/Mass` et les livrets sous PostgreSQL (653 réussis), ces fichiers sous SQLite et
   PostgreSQL après la seconde revue, `pint --test` ; migration jouée sur la base de dev. **Non vérifié** : le disque de

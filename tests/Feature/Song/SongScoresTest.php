@@ -62,6 +62,34 @@ class SongScoresTest extends TestCase
         $this->assertStringStartsWith('/api/scores/'.$score->id.'/file?expires=', $response->json('data.url'));
     }
 
+    // Le nom affiché est nettoyé (revue de la PR) : ni caractère de contrôle ni inversion du sens d'écriture, espaces
+    // réduits ; guillemets et accents restent, et l'en-tête de l'onglet les porte sans erreur
+    public function test_the_file_name_is_cleaned(): void
+    {
+        $this->actingAsRole(RoleName::Admin);
+
+        $id = $this->post("/api/songs/{$this->song->id}/scores", [
+            'file' => self::upload(" Gloria\t\"de Angelis\"\u{202E}  – é\x07.pdf ", self::PDF),
+        ], ['Accept' => 'application/json',])
+            ->assertCreated()
+            ->assertJsonPath('data.name', 'Gloria "de Angelis" – é.pdf')
+            ->json('data.id');
+
+        $empty = $this->post("/api/songs/{$this->song->id}/scores", [
+            'file' => self::upload("\u{202E}\u{200B}", self::PDF),
+        ], ['Accept' => 'application/json',])
+            ->assertCreated()
+            ->assertJsonPath('data.name', 'partition.pdf');
+
+        $this->app['auth']->forgetGuards();
+        $url = URL::temporarySignedRoute('scores.file', now()->addHour(), ['score' => $id,], absolute: false);
+        $disposition = (string) $this->get($url)->assertOk()->headers->get('Content-Disposition');
+
+        $this->assertStringContainsString('filename="Gloria \\"de Angelis\\" - e.pdf"', $disposition);
+        $this->assertStringContainsString("filename*=utf-8''Gloria%20%22de%20Angelis%22%20%E2%80%93%20%C3%A9.pdf", $disposition);
+        $this->assertNotNull($empty->json('data.url'));
+    }
+
     // Vrais fichiers (pas les faux de Laravel, dont le type vient du nom) : le type est lu dans le contenu
     public function test_images_are_accepted(): void
     {
@@ -397,6 +425,8 @@ class SongScoresTest extends TestCase
     }
 
     // Image PNG et JPEG d'un pixel : le type est reconnu sur leur signature
+    private const string PDF = "%PDF-1.4\n% partition de test\n";
+
     private const string PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
     private const string JPEG = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP////////////////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=';

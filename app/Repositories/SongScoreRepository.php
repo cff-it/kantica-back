@@ -4,6 +4,7 @@ namespace App\Repositories;
 
 use App\Models\Song;
 use App\Models\SongScore;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -31,6 +32,12 @@ class SongScoreRepository
             ['Content-Type' => $score->mime, 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff',],
             'inline',
         );
+    }
+
+    // Rangé sous l'UUID du chant et un nom aléatoire dont l'extension vient du contenu ; renvoie son chemin
+    public function storeFile(UploadedFile $file, Song $song): string
+    {
+        return (string) $file->store('scores/'.$song->uuid, $this->disk());
     }
 
     public function create(array $data): SongScore

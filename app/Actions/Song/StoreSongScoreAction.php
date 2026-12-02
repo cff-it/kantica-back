@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\DB;
 use Throwable;
 
 // Dépôt d'une partition (KAN-100, admin) : le fichier est rangé sur le disque des partitions, sous l'UUID du chant et un nom
-// aléatoire dont l'extension vient du contenu, puis la ligne est créée. Le chant est verrouillé : une suppression
+// aléatoire dont l'extension vient du contenu (SongScoreRepository::storeFile), puis la ligne est créée, avec le nom
+// d'origine nettoyé par la requête. Le chant est verrouillé : une suppression
 // simultanée passe avant (404) ou après (qui retire aussi ce fichier). Si l'écriture de la ligne échoue, le fichier rangé
 // est retiré : pas de fichier orphelin
 readonly class StoreSongScoreAction
@@ -20,18 +21,18 @@ readonly class StoreSongScoreAction
         private SongScoreRepository $scores,
     ) {}
 
-    public function __invoke(int $songId, UploadedFile $file, ?int $uploadedBy): SongScore
+    public function __invoke(int $songId, UploadedFile $file, string $name, ?int $uploadedBy): SongScore
     {
         $path = null;
 
         try {
-            return DB::transaction(function () use ($songId, $file, $uploadedBy, &$path): SongScore {
+            return DB::transaction(function () use ($songId, $file, $name, $uploadedBy, &$path): SongScore {
                 $song = $this->songs->findByIdForUpdate($songId);
-                $path = $file->store('scores/'.$song->uuid, $this->scores->disk());
+                $path = $this->scores->storeFile($file, $song);
 
                 return $this->scores->create([
                     'song_id'       => $song->id,
-                    'original_name' => mb_substr($file->getClientOriginalName(), 0, 255),
+                    'original_name' => $name,
                     'path'          => $path,
                     'mime'          => (string) $file->getMimeType(),
                     'size'          => (int) $file->getSize(),

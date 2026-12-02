@@ -43,4 +43,18 @@ class StoreSongScoreRequest extends FormRequest
 
         return $file;
     }
+
+    // Nom affiché de la partition (liste, en-tête Content-Disposition) : le nom du fichier choisi par l'admin, sans
+    // caractère de contrôle ni de mise en forme invisible (un U+202E inverserait l'affichage, « fdp.exe » se lisant
+    // « exe.pdf »), espaces réduits, 255 caractères au plus ; « partition.pdf » s'il n'en reste rien (revue de la PR)
+    public function scoreName(): string
+    {
+        $file = $this->uploadedScore();
+        // Blancs (tabulation, retour à la ligne) en espaces, puis autres caractères de contrôle ou invisibles retirés, puis
+        // espaces réduits ; un nom mal encodé (UTF-8 invalide) ne donne rien
+        $name = (string) preg_replace(['/\s/u', '/[\p{Cc}\p{Cf}]/u', '/ {2,}/',], [' ', '', ' ',], $file->getClientOriginalName());
+        $name = mb_substr(trim($name), 0, 255);
+
+        return $name !== '' ? $name : 'partition.'.$file->extension();
+    }
 }
