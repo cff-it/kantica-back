@@ -185,7 +185,7 @@ public function toDTO(): CheckInDTO
 
 | Module | Actions principales |
 |---|---|
-| **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=` ; KAN-96 : `?libretto=`, tri par page, un nombre seul trouve la page ; KAN-98 : noms usuels cherchés, `matched_alias` ; KAN-99 : `?mass_setting=`), `ListMassSettingsAction`, `ShowMassSettingAction`, `CreateMassSettingAction`, `UpdateMassSettingAction`, `DeleteMassSettingAction` (`/api/mass-settings`, KAN-99 : messes chantées), `StoreSongScoreAction`, `UpdateSongScoreAction`, `DeleteSongScoreAction`, `OpenSongScoreAction` (partitions, KAN-100), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ListLibrettiAction`, `CreateLibrettoAction`, `UpdateLibrettoAction`, `DeleteLibrettoAction` (`/api/libretti`, KAN-96 : livrets et page d'un chant dans chacun), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
+| **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=` ; KAN-96 : `?libretto=`, tri par page, un nombre seul trouve la page ; KAN-98 : noms usuels cherchés, `matched_alias` ; KAN-99 : `?mass_setting=` ; KAN-101 : recherche en SQL dans tout le chant, `match`), `RefreshSongSearchAction` (`app:refresh-song-search`, KAN-101), `ListMassSettingsAction`, `ShowMassSettingAction`, `CreateMassSettingAction`, `UpdateMassSettingAction`, `DeleteMassSettingAction` (`/api/mass-settings`, KAN-99 : messes chantées), `StoreSongScoreAction`, `UpdateSongScoreAction`, `DeleteSongScoreAction`, `OpenSongScoreAction` (partitions, KAN-100), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ListLibrettiAction`, `CreateLibrettoAction`, `UpdateLibrettoAction`, `DeleteLibrettoAction` (`/api/libretti`, KAN-96 : livrets et page d'un chant dans chacun), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
 | **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `PublishMassAction` et `UnpublishMassAction` (`POST` et `DELETE /api/masses/{mass}/publish`, KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{token}` et `/parts/{part}`, sans connexion, KAN-11), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté) |
@@ -249,8 +249,9 @@ public function toDTO(): CheckInDTO
 ### Répertoire (KAN-18)
 
 - Liste du répertoire (US-04) : `ListSongsAction` (`GET /api/songs?search=&page=`, `ListSongsRequest`), 20 cantiques par
-  page, triés par titre sans tenir compte de la casse ni des accents (« Ô filii » est rangé avec les O). Comme pour les
-  membres, recherche, tri et pagination sont faits en PHP sur tout le répertoire : même résultat sous PostgreSQL et SQLite.
+  page, triés par titre sans tenir compte de la casse ni des accents (« Ô filii » est rangé avec les O). Recherche, tri et
+  pagination se faisaient en PHP sur tout le répertoire ; depuis KAN-101, en SQL sur un texte normalisé (voir « Recherche du
+  répertoire »), avec le même résultat sous PostgreSQL et SQLite.
 - `search` : titre ou auteur, sans casse ni accents, tous les mots doivent se retrouver ; 100 caractères au plus. La
   référence et les paroles ne sont pas cherchées (champ « Titre ou auteur » de la maquette). `page` est bornée à 100 000 :
   sans borne, `PHP_INT_MAX` passait la validation et le décalage de la page (`forPage`) finissait en erreur 500. Les
@@ -457,6 +458,43 @@ public function toDTO(): CheckInDTO
   avec chants conservés, fusion de « Noël » et « Noel », thème « communion » repris par l'ordinaire, retour arrière sans
   perte puis migration rejouée, arrêt sur un nom partagé par deux familles, et les deux tests de la migration des couleurs de
   KAN-23, rejoués après le `down()` de celle-ci), suite complète sous SQLite (1257 réussis, 6 ignorés), `tests/Feature/Song` sous PostgreSQL.
+
+### Recherche du répertoire (KAN-101, lot 5)
+
+- **En SQL** (`SongRepository::pageForList`), filtres, tri et pagination compris : le répertoire n'est plus chargé en mémoire.
+  Chaque chant porte son texte de recherche **normalisé** (minuscules, sans accents : `SongSearchText::normalize`,
+  `Str::ascii`), en cinq colonnes de `songs` (migration `2026_12_02_000006`, qui les remplit pour les chants existants) :
+  `search_title` (aussi la clé de tri), `search_aliases`, `search_details` (auteur, cote), `search_related` (noms des
+  catégories et des livrets, messe chantée et compositeur), `search_lyrics` (texte des strophes) ; les valeurs d'une colonne
+  sont séparées par un retour à la ligne. Les mots cherchés sont normalisés de la même façon et comparés par `LIKE` : même
+  résultat sous PostgreSQL et SQLite, sans l'extension `unaccent`. « % » et « _ » sont cherchés tels quels (échappés par
+  « ! », déclaré dans chaque `LIKE` : les deux bases n'ont pas le même échappement par défaut). Titre trié octet par octet
+  (`collate "C"` sous PostgreSQL, qui trierait sinon selon la langue de la base ; SQLite le fait déjà).
+- **Règles** (décisions du cadrage) : tous les mots, chacun dans le titre, un nom usuel, l'auteur, la cote, une catégorie, un
+  livret, la messe chantée (nom ou compositeur) ou les paroles ; un mot de 1 à 4 chiffres trouve aussi la **page exacte**
+  (« 41 » et non 141, dans le livret choisi, sinon dans tous ; règle de KAN-96, étendue à chaque mot). **Rang**
+  (`search_rank`) : 1 quand le titre, les noms usuels ou la page suffisent à tous les mots, 2 avec les autres informations,
+  3 quand il faut les paroles. Tri : rang, page dans le livret choisi, titre, identifiant. 100 caractères au plus (inchangé).
+- **Réponse** (`SongListItemResource`) : `match` (null sans recherche) : `found_in`, les champs où les mots ont été trouvés
+  (`title`, `alias`, `page`, `author`, `reference`, `category`, `libretto`, `mass_setting`, `lyrics`, dans cet ordre : pour
+  chaque mot, le premier groupe qui le contient), et `excerpt`, l'extrait des paroles quand il a fallu les chercher : la ligne
+  de la première strophe qui contient le mot, réduite à 12 mots autour de lui, « … » aux coupures, accents gardés. Calculés
+  en PHP pour les 20 lignes de la page ; les strophes ne sont lues (une requête) que pour les lignes de rang 3.
+  `matched_alias` (KAN-98) est inchangé. Le choix d'un chant dans une messe passe par la même route.
+- **Tenu à jour** : titre, noms usuels, auteur et cote à chaque enregistrement du modèle, d'où qu'il vienne
+  (`SongSearchObserver`, `saving`) ; strophes et ce que le chant cite par `SongRepository::refreshSearch`, appelé par
+  `CreateSongAction` et `UpdateSongAction` (dans leur transaction) et par le renommage ou la suppression d'une catégorie,
+  d'un livret ou d'une messe chantée (pour ses chants, **après** la transaction : ces actions verrouillent la catégorie puis
+  écriraient les chants, quand l'enregistrement d'un chant les verrouille dans l'ordre inverse). Écrit sans passer par le
+  modèle (ni événement ni `updated_at`). Une écriture faite hors de l'application sur les strophes ou les relations (script,
+  console) se rattrape par `php artisan app:refresh-song-search` (`RefreshSongSearchAction`, tous les chants par lots de
+  200) ; `SongReferenceSeeder` l'appelle après avoir posé ses catégories.
+- **Vérifié** : `SongSearchTest` (21 tests : chaque champ et son `found_in`, majuscules et accents, mots répartis, ordre
+  titre, nom usuel, auteur, paroles, extrait et ses coupures, page exacte, « % » et « _ », texte suivi après la modification
+  du chant et le renommage puis la suppression d'une catégorie, d'un livret et d'une messe chantée, commande, migration sur
+  des chants existants, nombre de requêtes constant), `ListSongsTest` mis à jour (la cote est cherchée, `match` dans une
+  ligne) ; `tests/Feature/Song` sous SQLite et PostgreSQL (471 réussis) ; migration jouée sur la base de dev, recherches
+  réelles (paroles « venite » avec son extrait, auteur, cote, catégorie).
 
 ### Vidéo et partitions (KAN-100, lot 5)
 

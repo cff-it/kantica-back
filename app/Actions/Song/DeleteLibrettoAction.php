@@ -3,6 +3,7 @@
 namespace App\Actions\Song;
 
 use App\Repositories\LibrettoRepository;
+use App\Repositories\SongRepository;
 use Illuminate\Support\Facades\DB;
 
 // Suppression d'un livret par l'admin (KAN-96, décision du cadrage) : les pages des chants dans ce livret partent avec lui,
@@ -11,10 +12,23 @@ use Illuminate\Support\Facades\DB;
 // deux (sinon une clé étrangère vers un livret disparu, erreur 500)
 readonly class DeleteLibrettoAction
 {
-    public function __construct(private LibrettoRepository $libretti) {}
+    public function __construct(
+        private LibrettoRepository $libretti,
+        private SongRepository $songs,
+    ) {}
 
     public function __invoke(int $id): void
     {
-        DB::transaction(fn () => $this->libretti->delete($this->libretti->findByIdForUpdate($id)));
+        $songIds = DB::transaction(function () use ($id): array {
+            $libretto = $this->libretti->findByIdForUpdate($id);
+            $songIds = $this->songs->idsInLibretto($libretto->id);
+            $this->libretti->delete($libretto);
+
+            return $songIds;
+        });
+
+        // Texte de recherche de ses anciens chants (KAN-101), recalculé sans lui une fois la suppression validée, hors de la
+        // transaction (même raison que pour le renommage)
+        $this->songs->refreshSearch($songIds);
     }
 }

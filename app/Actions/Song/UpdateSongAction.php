@@ -60,6 +60,9 @@ readonly class UpdateSongAction
                     $this->songs->setLinks($song, $dto->linkUrls);
                 }
 
+                // Texte de recherche (KAN-101) : strophes, catégories, livrets et messe chantée viennent d'être enregistrés
+                $this->songs->refreshSearch([$song->id,]);
+
                 return $song->load(['sections', 'categories', 'libretti', 'massSetting', 'links.linkType', 'scores',]);
             });
         } catch (UniqueConstraintViolationException $exception) {

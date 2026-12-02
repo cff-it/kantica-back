@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Observers\SongSearchObserver;
 use App\Support\SongCategoryOrder;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -20,9 +22,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $notes
  * @property list<string>|null $aliases noms usuels (KAN-98), liste vide par défaut
  * @property int|null $mass_setting_id messe chantée (KAN-99), une au plus
+ * @property string $search_title titre normalisé (KAN-101, SongSearchText), aussi la clé de tri du répertoire
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
+// Texte de recherche (KAN-101) : SongSearchObserver le recalcule à chaque enregistrement du chant
+#[ObservedBy([SongSearchObserver::class,])]
 class Song extends Model
 {
     use HasFactory, HasUuids;
@@ -33,6 +38,9 @@ class Song extends Model
     protected $attributes = ['aliases' => '[]',];
 
     protected $casts = ['aliases' => 'array',];
+
+    // Texte de recherche (KAN-101) : jamais renvoyé, chaque ressource choisit ses champs, mais à l'abri d'un toArray()
+    protected $hidden = ['search_title', 'search_aliases', 'search_details', 'search_related', 'search_lyrics',];
 
     // L'UUID est dans la colonne `uuid` ; `id` reste l'entier auto-incrémenté (par défaut, HasUuids cible la clé primaire)
     public function uniqueIds(): array

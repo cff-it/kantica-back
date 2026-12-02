@@ -9,8 +9,12 @@ use App\Models\MassSetting;
 use App\Models\Song;
 use App\Models\SongCategory;
 use App\Models\SongLibretto;
+use App\Support\SongSearchText;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class SongRepository
@@ -23,29 +27,196 @@ class SongRepository
         return Song::orderBy('title')->get();
     }
 
-    // Répertoire (US-04) : les seules colonnes affichées ou cherchées par la liste (les noms usuels de KAN-98), sans tri SQL
-    // (ListSongsAction trie en PHP, sans casse ni accents), et les catégories (KAN-95) de tous les chants en une seule
-    // requête
-    public function allForList(): Collection
+    // Une ligne du répertoire : les colonnes affichées, ses catégories (KAN-95), ses pages dans les livrets (KAN-96), sa
+    // messe chantée (KAN-99), son premier lien et ses partitions visibles (KAN-100), chaque relation en une requête
+    private const array LIST_COLUMNS = ['songs.id', 'songs.title', 'songs.author', 'songs.reference', 'songs.aliases', 'songs.mass_setting_id',];
+
+    /**
+     * Page du répertoire (KAN-101) : filtres, recherche, tri et pagination en SQL, sur le texte normalisé de chaque chant
+     * (colonnes `search_*`, voir SongSearchText). Chaque mot doit se trouver dans le titre, un nom usuel, l'auteur, la cote,
+     * une catégorie, un livret, la messe chantée ou les paroles ; un nombre de 1 à 4 chiffres trouve aussi la page exacte
+     * (« 41 » et non 141, dans le livret choisi, sinon dans tous, KAN-96). Rang de chaque ligne (`search_rank`) : 1 quand le
+     * titre, les noms usuels ou la page suffisent à tous les mots, 2 avec les autres informations, 3 quand il faut les
+     * paroles. Tri : rang, page dans le livret choisi, titre (sans casse ni accents), identifiant
+     *
+     * @param  list<string>  $terms  mots de la recherche, normalisés (SongSearchText::terms) ; vide sans recherche
+     */
+    public function pageForList(
+        array $terms,
+        ?int $categoryId,
+        ?int $librettoId,
+        ?int $massSettingId,
+        int $page,
+        int $perPage,
+    ): LengthAwarePaginator {
+        $query = Song::query()
+            ->select(self::LIST_COLUMNS)
+            ->with(self::listRelations())
+            ->when($categoryId !== null, fn (Builder $songs) => $songs->whereExists(
+                fn ($pivot) => $pivot->selectRaw('1')->from('song_song_category')
+                    ->whereColumn('song_song_category.song_id', 'songs.id')
+                    ->where('song_song_category.song_category_id', $categoryId),
+            ))
+            ->when($massSettingId !== null, fn (Builder $songs) => $songs->where('songs.mass_setting_id', $massSettingId))
+            // Livret choisi (KAN-96) : ses chants seulement, triés par page
+            ->when($librettoId !== null, fn (Builder $songs) => $songs->join(
+                'song_libretti as chosen',
+                fn ($join) => $join->on('chosen.song_id', '=', 'songs.id')->where('chosen.libretto_id', '=', $librettoId),
+            ));
+
+        if ($terms !== []) {
+            $main = [];
+            $wide = [];
+
+            foreach ($terms as $term) {
+                [$mainSql, $mainBindings] = $this->mainMatch($term, $librettoId);
+                $like = $this->likePattern($term);
+                $details = "songs.search_details like ? escape '!' or songs.search_related like ? escape '!'";
+                $query->whereRaw("({$mainSql} or {$details} or songs.search_lyrics like ? escape '!')", [...$mainBindings, $like, $like, $like,]);
+                $main[] = [$mainSql, $mainBindings,];
+                $wide[] = ["({$mainSql} or {$details})", [...$mainBindings, $like, $like,],];
+            }
+
+            $all = fn (array $parts) => [implode(' and ', array_column($parts, 0)), array_merge(...array_column($parts, 1)),];
+            [$mainAll, $mainAllBindings] = $all($main);
+            [$wideAll, $wideAllBindings] = $all($wide);
+            $query->selectRaw(
+                "(case when ({$mainAll}) then 1 when ({$wideAll}) then 2 else 3 end) as search_rank",
+                [...$mainAllBindings, ...$wideAllBindings,],
+            )->orderBy('search_rank');
+        }
+
+        return $query
+            ->when($librettoId !== null, fn (Builder $songs) => $songs->orderBy('chosen.page'))
+            ->orderByRaw($this->titleOrder())
+            ->orderBy('songs.id')
+            ->paginate($perPage, ['*',], 'page', $page);
+    }
+
+    public function count(): int
     {
-        return Song::query()
-            ->select(['id', 'title', 'author', 'reference', 'aliases', 'mass_setting_id',])
-            ->with(['categories' => fn ($categories) => $categories->select([
+        return Song::count();
+    }
+
+    // Strophes des chants trouvés par leurs paroles (KAN-101), pour l'extrait montré sous le titre : une requête
+    public function loadLyrics(Collection $songs): void
+    {
+        $songs->load(['sections' => fn ($sections) => $sections->select(['id', 'song_id', 'position', 'lyrics',])]);
+    }
+
+    // Texte de recherche (KAN-101) des chants donnés, recalculé depuis la base : à appeler après tout enregistrement qui
+    // change les strophes d'un chant ou ce qu'il cite (catégories, livrets, messe chantée) ; le titre, les noms usuels,
+    // l'auteur et la cote suivent déjà chaque enregistrement du modèle (SongSearchObserver). Écrit sans passer par le
+    // modèle : ni événement ni `updated_at`
+    public function refreshSearch(array $songIds): void
+    {
+        if ($songIds === []) {
+            return;
+        }
+
+        $this->writeSearch(Song::query()->whereKey($songIds)->with(['categories', 'libretti', 'massSetting', 'sections',])->get());
+    }
+
+    // Tous les chants, par lots de 200 ; renvoie leur nombre
+    public function refreshAllSearch(): int
+    {
+        $count = 0;
+
+        Song::query()->with(['categories', 'libretti', 'massSetting', 'sections',])->chunkById(200, function (Collection $songs) use (&$count) {
+            $this->writeSearch($songs);
+            $count += $songs->count();
+        });
+
+        return $count;
+    }
+
+    /**
+     * @return list<int> chants qui portent cette catégorie (KAN-95)
+     */
+    public function idsWithCategory(int $categoryId): array
+    {
+        return DB::table('song_song_category')->where('song_category_id', $categoryId)->pluck('song_id')->all();
+    }
+
+    /**
+     * @return list<int> chants qui ont une page dans ce livret (KAN-96)
+     */
+    public function idsInLibretto(int $librettoId): array
+    {
+        return DB::table('song_libretti')->where('libretto_id', $librettoId)->pluck('song_id')->all();
+    }
+
+    /**
+     * @return list<int> chants de cette messe chantée (KAN-99)
+     */
+    public function idsWithMassSetting(int $massSettingId): array
+    {
+        return Song::query()->where('mass_setting_id', $massSettingId)->pluck('id')->all();
+    }
+
+    /**
+     * @return array<string, \Closure>
+     */
+    private static function listRelations(): array
+    {
+        return [
+            'categories' => fn ($categories) => $categories->select([
                 'song_categories.id',
                 'song_categories.name',
                 'song_categories.color',
                 'song_categories.family',
                 'song_categories.code',
             ]),
-                // Pages dans les livrets (KAN-96) : la colonne « Livret » et le choix d'un livret, triés par page
-                'libretti' => fn ($libretti) => $libretti->select(['libretti.id', 'libretti.name', 'libretti.color',]),
-                // Messe chantée (KAN-99) : le filtre et les préférences de la liste (KAN-103)
-                'massSetting' => fn ($massSetting) => $massSetting->select(['id', 'name', 'composer',]),
-                // Boutons rapides (KAN-100) : liens dans l'ordre de saisie, partitions visibles dans l'ordre de dépôt
-                'links' => fn ($links) => $links->select(['id', 'song_id', 'url',])->orderBy('id'),
-                'scores' => fn ($scores) => $scores->where('is_masked', false)->select(['id', 'song_id', 'original_name', 'is_masked',]),
-            ])
-            ->get();
+            // Pages dans les livrets (KAN-96) : la colonne « Livret » et le choix d'un livret, triés par page
+            'libretti' => fn ($libretti) => $libretti->select(['libretti.id', 'libretti.name', 'libretti.color',]),
+            // Messe chantée (KAN-99) : le filtre et les préférences de la liste (KAN-103)
+            'massSetting' => fn ($massSetting) => $massSetting->select(['id', 'name', 'composer',]),
+            // Boutons rapides (KAN-100) : liens dans l'ordre de saisie, partitions visibles dans l'ordre de dépôt
+            'links' => fn ($links) => $links->select(['id', 'song_id', 'url',])->orderBy('id'),
+            'scores' => fn ($scores) => $scores->where('is_masked', false)->select(['id', 'song_id', 'original_name', 'is_masked',]),
+        ];
+    }
+
+    /**
+     * Un mot dans le titre, un nom usuel ou, pour un nombre de 1 à 4 chiffres, la page exacte
+     *
+     * @return array{0: string, 1: list<int|string>}
+     */
+    private function mainMatch(string $term, ?int $librettoId): array
+    {
+        $like = $this->likePattern($term);
+        $sql = "songs.search_title like ? escape '!' or songs.search_aliases like ? escape '!'";
+        $bindings = [$like, $like,];
+
+        if (preg_match('/^\d{1,4}$/', $term) === 1) {
+            $sql .= ' or exists (select 1 from song_libretti where song_libretti.song_id = songs.id and song_libretti.page = ?'
+                .($librettoId === null ? '' : ' and song_libretti.libretto_id = ?').')';
+            $bindings = [...$bindings, (int) $term, ...($librettoId === null ? [] : [$librettoId,]),];
+        }
+
+        return ["({$sql})", $bindings,];
+    }
+
+    // « % » et « _ » sont cherchés tels quels : échappés par « ! », déclaré dans chaque LIKE (PostgreSQL et SQLite n'ont pas
+    // le même caractère d'échappement par défaut)
+    private function likePattern(string $term): string
+    {
+        return '%'.str_replace(['!', '%', '_',], ['!!', '!%', '!_',], $term).'%';
+    }
+
+    // Titre normalisé, comparé octet par octet, comme le tri de PHP : PostgreSQL trie sinon selon la langue de la base
+    // (espaces et ponctuation ignorés), SQLite toujours ainsi
+    private function titleOrder(): string
+    {
+        return DB::getDriverName() === 'pgsql' ? 'songs.search_title collate "C"' : 'songs.search_title';
+    }
+
+    private function writeSearch(Collection $songs): void
+    {
+        $songs->each(fn (Song $song) => Song::query()->whereKey($song->id)->toBase()->update([
+            ...SongSearchText::own($song),
+            ...SongSearchText::related($song),
+        ]));
     }
 
     public function findById(int $id): Song

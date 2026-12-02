@@ -85,6 +85,7 @@ class ListSongsTest extends TestCase
                 'author'    => 'John Francis Wade',
                 'reference' => '012',
                 'matched_alias' => null,
+                'match'      => null,
                 'categories' => [],
                 'libretti'   => [],
                 'first_link' => null,
@@ -97,6 +98,7 @@ class ListSongsTest extends TestCase
      * @param  list<string>  $expectedTitles
      */
     #[DataProvider('searches')]
+    // Le détail des autres informations et des paroles (KAN-101) : voir SongSearchTest
     public function test_the_search_looks_in_the_title_and_the_author_without_case_or_accents(
         string $search,
         array $expectedTitles,
@@ -127,7 +129,7 @@ class ListSongsTest extends TestCase
             'œ tapé « oe »'        => ['coeur', ['Cœur de Jésus',],],
             'œ tapé tel quel'      => ['CŒUR', ['Cœur de Jésus',],],
             'cantique sans auteur' => ['jesus', ['Cœur de Jésus',],],
-            'référence non cherchée' => ['012', [],],
+            'cote cherchée (KAN-101)' => ['012', ['Adeste fideles',],],
             'aucun résultat'       => ['xyz', [],],
         ];
     }

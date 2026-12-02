@@ -22,6 +22,10 @@ class SongListItemResource extends JsonResource
             // Nom usuel qui a fait trouver le chant (KAN-98, posé par ListSongsAction pendant une recherche) : la liste
             // l'affiche sous le titre ; null quand le titre ou l'auteur suffisent, ou sans recherche
             'matched_alias' => $this->resource->getAttribute('matched_alias'),
+            // Où la recherche a trouvé le chant (KAN-101, posé par ListSongsAction) : `found_in` (title, alias, page, author,
+            // reference, category, libretto, mass_setting, lyrics) et `excerpt`, l'extrait des paroles quand il a fallu les
+            // chercher ; null sans recherche
+            'match' => $this->resource->getAttribute('search_match'),
             'categories' => SongCategoryResource::collection($this->whenLoaded('categories')),
             'libretti'   => LibrettoResource::collection($this->whenLoaded('libretti')),
             // Boutons rapides (KAN-100) : « Écouter » ouvre le premier lien, « Partition » la première partition visible (jamais

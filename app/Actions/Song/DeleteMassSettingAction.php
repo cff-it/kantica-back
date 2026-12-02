@@ -3,6 +3,7 @@
 namespace App\Actions\Song;
 
 use App\Repositories\MassSettingRepository;
+use App\Repositories\SongRepository;
 use Illuminate\Support\Facades\DB;
 
 // Suppression d'une messe chantée par l'admin (KAN-99, décision du cadrage) : ses chants restent au répertoire, sans messe
@@ -10,10 +11,23 @@ use Illuminate\Support\Facades\DB;
 // chant qui la pose au même moment passe avant ou après, jamais entre les deux
 readonly class DeleteMassSettingAction
 {
-    public function __construct(private MassSettingRepository $massSettings) {}
+    public function __construct(
+        private MassSettingRepository $massSettings,
+        private SongRepository $songs,
+    ) {}
 
     public function __invoke(int $id): void
     {
-        DB::transaction(fn () => $this->massSettings->delete($this->massSettings->findByIdForUpdate($id)));
+        $songIds = DB::transaction(function () use ($id): array {
+            $massSetting = $this->massSettings->findByIdForUpdate($id);
+            $songIds = $this->songs->idsWithMassSetting($massSetting->id);
+            $this->massSettings->delete($massSetting);
+
+            return $songIds;
+        });
+
+        // Texte de recherche de ses anciens chants (KAN-101), recalculé sans elle une fois la suppression validée, hors de la
+        // transaction (même raison que pour le renommage)
+        $this->songs->refreshSearch($songIds);
     }
 }
