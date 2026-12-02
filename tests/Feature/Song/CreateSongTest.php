@@ -172,6 +172,7 @@ class CreateSongTest extends TestCase
             'notes qui ne sont pas un texte'  => [['title' => 'Gloria', 'notes' => ['À chanter',],] + $sections, 'notes', 'Les notes doivent être un texte.',],
             'notes de 2001 caractères'        => [['title' => 'Gloria', 'notes' => str_repeat('a', 2001),] + $sections, 'notes', 'Les notes ne peuvent pas dépasser 2000 caractères.',],
             'texte de strophe non textuel'    => [['title' => 'Gloria', 'sections' => [['type' => 'couplet', 'text' => ['Gloria',],],],], 'sections.0.text', 'Le texte de la strophe est invalide.',],
+            'strophe qui n\'est pas un objet' => [['title' => 'Gloria', 'sections' => ['Gloria',],], 'sections.0', 'Une strophe est invalide.',],
         ];
     }
 

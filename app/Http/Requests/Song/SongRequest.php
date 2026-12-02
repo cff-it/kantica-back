@@ -48,6 +48,7 @@ abstract class SongRequest extends FormRequest
 
             // Chaque section est une écriture en base (et une règle `exists` à la modification) : la liste est bornée
             'sections'          => [...$this->sectionsPresenceRules(), 'array', 'min:1', 'max:'.self::SECTIONS_MAX_COUNT,],
+            'sections.*'        => ['array',],
             'sections.*.id'     => $this->sectionIdRules(),
             'sections.*.type'   => ['required', Rule::enum(SectionType::class),],
             'sections.*.number' => ['nullable', 'integer', 'min:1', 'max:999',],
@@ -79,6 +80,7 @@ abstract class SongRequest extends FormRequest
             'sections.min'             => 'Un chant doit avoir au moins une strophe.',
             'sections.array'           => 'Les strophes doivent être envoyées sous forme de liste.',
             'sections.max'             => 'Un chant ne peut pas avoir plus de :max strophes.',
+            'sections.*.array'         => 'Une strophe est invalide.',
             'sections.*.text.max'      => 'Le texte d\'une strophe ne peut pas dépasser :max caractères.',
             'sections.*.id.integer'    => 'L\'identifiant de la strophe est invalide.',
             'sections.*.id.distinct'   => 'Une strophe ne peut pas apparaître deux fois dans la liste.',
