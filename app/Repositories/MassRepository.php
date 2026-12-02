@@ -5,6 +5,7 @@ namespace App\Repositories;
 use App\DTOs\Mass\MassSectionOrderItemDTO;
 use App\Enums\MassPeriod;
 use App\Enums\MassRoleName;
+use App\Enums\MassStatus;
 use App\Models\Mass;
 use App\Models\MassPart;
 use App\Models\MassPartType;
@@ -187,31 +188,25 @@ class MassRepository
     }
 
     /**
-     * Lien de partage (KAN-11) : la messe devient publique. Son jeton est gardé s'il existe (même lien à chaque partage),
-     * créé sinon : 32 caractères aléatoires (`Str::random`, générateur cryptographique), impossibles à deviner.
+     * Statut du programme (KAN-110). Un programme prêt a toujours un lien de partage : son jeton est gardé s'il existe (même
+     * lien d'un statut à l'autre), créé sinon : 32 caractères aléatoires (`Str::random`, générateur cryptographique),
+     * impossibles à deviner. Repassé en brouillon, il garde son jeton, mais le lien ne mène plus nulle part (404).
      */
-    public function share(Mass $mass): void
+    public function setStatus(Mass $mass, MassStatus $status): void
     {
         $mass->forceFill([
-            'is_public'   => true,
-            'share_token' => $mass->share_token ?? Str::random(32),
+            'status'      => $status,
+            'share_token' => $status === MassStatus::Ready ? ($mass->share_token ?? Str::random(32)) : $mass->share_token,
         ])->save();
     }
 
-    // Partage arrêté (KAN-11) : la messe redevient privée et son jeton est effacé ; l'ancien lien ne mène plus nulle part, un
-    // nouveau partage en crée un autre
-    public function unshare(Mass $mass): void
-    {
-        $mass->forceFill(['is_public' => false, 'share_token' => null,])->save();
-    }
-
-    // Messe d'un lien de partage (KAN-11), seulement si elle est publique : 404 sinon, sans dire si la messe existe. Avec ses
-    // parties, leur cantique et son ordre de chant (paroles publiques)
+    // Messe d'un lien de partage (KAN-11), seulement si son programme n'est pas un brouillon (KAN-110) : 404 sinon, sans dire
+    // si la messe existe. Avec ses parties, leur chant et son ordre de chant (paroles publiques)
     public function findPublicByToken(string $token): Mass
     {
         return Mass::query()
             ->where('share_token', $token)
-            ->where('is_public', true)
+            ->where('status', MassStatus::Ready)
             ->with([
                 'parts.type',
                 'parts.massSong.song.sections',

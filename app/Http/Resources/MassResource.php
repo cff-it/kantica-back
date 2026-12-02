@@ -20,7 +20,8 @@ class MassResource extends JsonResource
             // Temps liturgique (KAN-21) : calculé d'après la date (LiturgicalCalendar), jamais saisi
             'liturgical_season' => $this->liturgicalSeason()->value,
             'notes'             => $this->notes,
-            'is_public'         => $this->is_public,
+            // Statut du programme (KAN-110) : `draft`, `ready` ou `done` (prêt et date passée)
+            'status'            => $this->effectiveStatus()->value,
             // Liste des messes (KAN-21, colonne « Chants » : « 5 / 7 parties ») : parties, et celles qui ont un cantique
             'parts_count'       => $this->whenCounted('parts'),
             'ready_parts_count' => $this->whenCounted('ready_parts'),

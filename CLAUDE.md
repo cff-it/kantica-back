@@ -186,7 +186,7 @@ public function toDTO(): CheckInDTO
 | Module | Actions principales |
 |---|---|
 | **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=` ; KAN-96 : `?libretto=`, tri par page, un nombre seul trouve la page ; KAN-98 : noms usuels cherchés, `matched_alias` ; KAN-99 : `?mass_setting=` ; KAN-101 : recherche en SQL dans tout le chant, `match` ; KAN-102 : `categories[]`, `with_score`, `with_video`), `RefreshSongSearchAction` (`app:refresh-song-search`, KAN-101), `ListMassSettingsAction`, `ShowMassSettingAction`, `CreateMassSettingAction`, `UpdateMassSettingAction`, `DeleteMassSettingAction` (`/api/mass-settings`, KAN-99 : messes chantées), `StoreSongScoreAction`, `UpdateSongScoreAction`, `DeleteSongScoreAction`, `OpenSongScoreAction` (partitions, KAN-100), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ListLibrettiAction`, `CreateLibrettoAction`, `UpdateLibrettoAction`, `DeleteLibrettoAction` (`/api/libretti`, KAN-96 : livrets et page d'un chant dans chacun), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
-| **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `PublishMassAction` et `UnpublishMassAction` (`POST` et `DELETE /api/masses/{mass}/publish`, KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{token}` et `/parts/{part}`, sans connexion, KAN-11), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) |
+| **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `SetMassStatusAction` (`PUT /api/masses/{mass}/status`, KAN-110 : statut du programme, qui remplace le partage de KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{token}` et `/parts/{part}`, sans connexion, KAN-11), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) |
 | **Préférences** | `ShowPreferencesAction`, `UpdatePreferencesAction` (`GET` et `PATCH /api/me/preferences`, KAN-103 : informations de la liste du répertoire, thème, taille du texte des paroles) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté) |
@@ -788,7 +788,8 @@ public function toDTO(): CheckInDTO
   `ValidatesPage`) et `DeleteMassRequest` ; DTO `MassDTO` (création et modification) et `ListMassesDTO`.
 - Champs : `date` (`AAAA-MM-JJ`, entre 2000 et 2100), `liturgical_name` (255 au plus) et `prayer_cycle` (`LiturgicalCycle` :
   `A`, `B`, `C`), tous obligatoires. `notes` et `is_public` ne se saisissent pas (aucun écran) : valeur par défaut de la base à
-  la création (`is_public` faux depuis KAN-11, qui en fait l'indicateur du partage), inchangés à la modification. Plusieurs messes le même jour sont permises (veillée et messe du jour, décision du
+  la création (`is_public` faux depuis KAN-11, qui en fait l'indicateur du partage, et plus lu depuis KAN-110 : le statut du
+  programme le remplace, brouillon à la création), inchangés à la modification. Plusieurs messes le même jour sont permises (veillée et messe du jour, décision du
   cadrage). Le back ne calcule jamais le cycle : le front le propose d'après la date.
 - Parties : à la création, une partie vide par type de partie, dans l'ordre de `mass_part_types.position`. La migration
   `2026_11_30_000001` ajoute cette colonne et crée les sept types de la maquette de composition (Entrée, Kyrie, Offertoire,
@@ -915,6 +916,10 @@ public function toDTO(): CheckInDTO
 
 ### Programme public d'une messe (KAN-11)
 
+> **Depuis KAN-110** (voir « Statuts du programme ») : le partage est remplacé par le statut du programme. `is_public` n'est
+> plus lu, `POST` et `DELETE /api/masses/{mass}/publish` sont retirés, et la lecture publique par le jeton refuse un
+> brouillon. Le reste de cette section décrit KAN-11 tel qu'il a été livré.
+
 - Décisions du cadrage (30 novembre 2026) : le programme d'une messe se partage par un **lien public, ouvert sans connexion**
   (fidèles) ; **tout membre validé** peut partager, comme il compose la messe ; les paroles publiques sont les **sections cochées
   dans l'ordre de la messe**.
@@ -953,6 +958,35 @@ public function toDTO(): CheckInDTO
   (visibilité par défaut fausse, jamais saisie) ; suite complète sous SQLite et PostgreSQL, `pint --test`. Sur la base de dev
   (migration jouée) : partage depuis l'écran du front, programme public et paroles sans connexion, jeton inconnu.
   **Non vérifié** : la préprod Railway.
+
+### Statuts du programme (KAN-110, lot 6)
+
+- Statut du programme d'une messe (décisions du cadrage du lot 6, 2 décembre 2026) : **Brouillon, Prêt, Terminé**
+  (`App\Enums\MassStatus` : `draft`, `ready`, `done`). Seuls `draft` et `ready` sont rangés (`masses.status`, migration
+  `2026_12_02_000009`, `draft` par défaut) : « Terminé » se calcule à la lecture, sans tâche planifiée
+  (`MassStatus::effective`, `Mass::effectiveStatus`) : un programme prêt est terminé le lendemain de la messe, à l'heure de la
+  chorale (`ChoirTime::today`) ; un brouillon reste un brouillon, même une fois la date passée.
+- Une nouvelle messe et une copie (KAN-24) sont des brouillons. `PUT /api/masses/{mass}/status` (`SetMassStatusAction`,
+  `UpdateMassStatusRequest`) avec `{status: "draft" | "ready"}` : « Terminé » ne se choisit pas (422, message en français).
+  Ouvert à toute personne qui peut modifier la messe (`MassPolicy::update` sur la route, trois rôles, 403 avant tout 404 ; la
+  messe est lue avant la validation : 404 même avec un statut invalide). La messe est verrouillée (`findByIdForUpdate`).
+- Le statut **remplace le partage** de KAN-11 : `POST` et `DELETE /api/masses/{mass}/publish` sont retirés (avec
+  `PublishMassAction` et `UnpublishMassAction`), `is_public` n'est plus lu ni écrit (colonne gardée, retirée de `$fillable`).
+  Un programme prêt a toujours un lien : `MassRepository::setStatus` crée le jeton s'il n'existe pas et le garde d'un statut à
+  l'autre ; repassé en brouillon, le lien ne mène plus nulle part (404). La lecture publique par le jeton
+  (`findPublicByToken`) exige un statut rangé `ready` (donc prêt ou terminé). Les adresses par UUID viendront avec KAN-105.
+- Réponses : `status` (statut affiché) dans `MassResource` (liste, fiche, création, modification, duplication) et dans le
+  programme (`MassProgramResource`, avec `share_token`, `null` pour un brouillon) ; `MassShareResource` (`id`, `status`,
+  `share_token`) pour le changement de statut. `is_public` a disparu des réponses.
+- Messes existantes (migration) : passées, prêtes (donc terminées) ; à venir et partagées (`is_public` et un jeton), prêtes ;
+  les autres, brouillons. Une messe rangée prête sans jeton en reçoit un, pour que « Partager » ait une adresse à copier.
+- Requête Bruno `masses/status` (remplace `publish` et `unpublish`, range `shareToken`).
+- **Vérifié** : `MassStatusTest` (nouvelle messe en brouillon, « Prête » avec un lien, retour en brouillon puis même lien,
+  « Terminé » le lendemain à minuit à Antananarivo sans rien écrire, brouillon passé resté brouillon, statut dans la liste et
+  le programme, cinq statuts invalides dont « done », messe inconnue avant la validation, trois rôles sur la messe d'un autre,
+  sans rôle, en attente, invité, statut jamais repris de la modification, copie en brouillon, verrou sous PostgreSQL,
+  migration des messes existantes), `PublicMassTest`, `CreateMassTest` et `UpdateMassTest` mis à jour ; `tests/Feature/Mass`
+  sous SQLite ; `pint --test` ; migration jouée sur la base de dev.
 
 ### Programme et PPTX d'une messe (KAN-5, KAN-19)
 

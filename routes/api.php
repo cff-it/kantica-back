@@ -218,10 +218,9 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
         // « Animation ») ; la réponse est la messe composée
         Route::put('/{mass}/animators', [MassController::class, 'setAnimators'])
             ->can('assignAnimators', Mass::class);
-        // Partage du programme (KAN-11) : tout membre validé publie la messe (lien public) ou arrête le partage
-        Route::post('/{mass}/publish', [MassController::class, 'publish'])
-            ->can('update', Mass::class);
-        Route::delete('/{mass}/publish', [MassController::class, 'unpublish'])
+        // Statut du programme (KAN-110) : brouillon ou prêt, par toute personne qui peut modifier la messe. Il remplace le
+        // partage de KAN-11 (`POST` et `DELETE /{mass}/publish`, retirés) : un programme prêt est lisible par son lien
+        Route::put('/{mass}/status', [MassController::class, 'setStatus'])
             ->can('update', Mass::class);
         // Programme (KAN-5) et PPTX (KAN-19) : lecture seule, tout membre validé
         Route::get('/{mass}/program', [MassController::class, 'program'])

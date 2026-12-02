@@ -23,8 +23,8 @@ tests {
 }
 
 docs {
-  Programme public d'une messe (KAN-11) : **sans connexion**, par le jeton de son lien (lancer d'abord `masses/publish`, qui
-  range `shareToken`). 60 appels par minute et par adresse (429 au-delà).
+  Programme public d'une messe (KAN-11) : **sans connexion**, par le jeton de son lien (lancer d'abord `masses/status`, qui
+  range `shareToken` ; un brouillon donne un 404). 60 appels par minute et par adresse (429 au-delà).
 
   - `date`, `liturgical_name`, `prayer_cycle`, `liturgical_season`, puis `parts[]` (`id`, `name`, `title`) : les parties que
     le PPTX projette, dans l'ordre (une partie sans cantique, ou sans section cochée, n'y est pas)

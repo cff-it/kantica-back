@@ -40,7 +40,7 @@ class CreateMassTest extends TestCase
             ->assertJsonPath('data.liturgical_name', '1er dimanche de l\'Avent')
             ->assertJsonPath('data.prayer_cycle', 'B')
             ->assertJsonPath('data.liturgical_season', 'advent')
-            ->assertJsonPath('data.is_public', false)
+            ->assertJsonPath('data.status', 'draft')
             ->assertJsonPath('data.notes', null);
 
         $mass = Mass::findOrFail($response->json('data.id'));
@@ -97,15 +97,16 @@ class CreateMassTest extends TestCase
             ->assertJsonPath('data.prayer_cycle', 'C');
     }
 
-    // Les notes et la visibilité publique ne se saisissent pas ici : la messe garde les valeurs par défaut
-    public function test_notes_and_visibility_are_not_entered_here(): void
+    // Les notes et le statut du programme (KAN-110) ne se saisissent pas ici : la messe garde les valeurs par défaut, un
+    // programme en brouillon
+    public function test_notes_and_status_are_not_entered_here(): void
     {
         $this->actingAsRole(RoleName::Member);
 
-        $this->postJson('/api/masses', [...$this->payload(), 'notes' => 'Chorale au complet', 'is_public' => true,])
+        $this->postJson('/api/masses', [...$this->payload(), 'notes' => 'Chorale au complet', 'status' => 'ready',])
             ->assertCreated()
             ->assertJsonPath('data.notes', null)
-            ->assertJsonPath('data.is_public', false);
+            ->assertJsonPath('data.status', 'draft');
     }
 
     // Espaces retirés autour du nom ; 255 caractères au plus
