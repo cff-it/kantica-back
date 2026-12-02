@@ -6,6 +6,7 @@ use App\DTOs\Song\SongCategoryDTO;
 use App\Enums\SongCategoryFamily;
 use App\Models\SongCategory;
 use App\Repositories\SongCategoryRepository;
+use App\Repositories\SongRepository;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -17,12 +18,15 @@ use Illuminate\Validation\ValidationException;
 // la PR)
 readonly class UpdateSongCategoryAction
 {
-    public function __construct(private SongCategoryRepository $categories) {}
+    public function __construct(
+        private SongCategoryRepository $categories,
+        private SongRepository $songs,
+    ) {}
 
     public function __invoke(SongCategoryDTO $dto): SongCategory
     {
         try {
-            return DB::transaction(function () use ($dto): SongCategory {
+            $category = DB::transaction(function () use ($dto): SongCategory {
                 $category = $this->categories->findByIdForUpdate((int) $dto->id);
 
                 if ($category->family === SongCategoryFamily::Season) {
@@ -43,5 +47,12 @@ readonly class UpdateSongCategoryAction
 
             throw ValidationException::withMessages(['name' => ['Cette catégorie existe déjà dans cette famille.',],]);
         }
+
+        // Son nom est dans le texte de recherche de ses chants (KAN-101) : recalculé une fois le changement validé, hors de la
+        // transaction, pour ne pas tenir ce verrou en écrivant les chants (un chant enregistré en même temps les verrouille dans
+        // l'ordre inverse)
+        $this->songs->refreshSearchAfterCommit($this->songs->idsWithCategory($category->id));
+
+        return $category;
     }
 }

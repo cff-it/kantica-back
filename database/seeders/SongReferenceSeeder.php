@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Actions\Song\RefreshSongSearchAction;
 use App\Models\Song;
 use App\Models\SongCategory;
 use Illuminate\Database\Seeder;
@@ -52,6 +53,9 @@ class SongReferenceSeeder extends Seeder
                 $categorized++;
             }
         }
+
+        // Texte de recherche (KAN-101) : les catégories viennent d'être posées hors des actions
+        app(RefreshSongSearchAction::class)(all: true);
 
         $this->command?->info(
             $created.' chant(s) de démonstration créé(s), '.$categorized.' catégorie(s) posée(s), '.Song::count().' au répertoire.',
