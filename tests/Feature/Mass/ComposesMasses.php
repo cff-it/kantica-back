@@ -19,9 +19,24 @@ use App\Models\SongSection;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 
-// Données des tests de composition (KAN-7, KAN-17) : comptes, messe avec ses sept parties, cantiques et leurs sections
+// Données des tests de composition (KAN-7, KAN-17) : comptes, messe avec les éléments de la structure (KAN-107), chants et
+// leurs strophes
 trait ComposesMasses
 {
+    // Structure de départ de la CFF (KAN-107) : les éléments d'une nouvelle messe, dans l'ordre
+    private const array STRUCTURE_LABELS = [
+        'Chant d\'entrée', 'Kyrie', 'Gloria', '1re lecture', 'Psaume', '2e lecture', 'Acclamation', 'Évangile', 'Credo',
+        'Prière universelle', 'Quête', 'Offertoire', 'Sanctus', 'Anamnèse', 'Pater noster', 'Paix', 'Agnus Dei',
+        'Communion (chant 1)', 'Communion (chant 2)', 'Action de grâce', 'Envoi',
+    ];
+
+    // Les éléments qui acceptent un chant (chants, psaume, prière universelle) : ceux du programme et du compte des chants
+    private const array SONG_LABELS = [
+        'Chant d\'entrée', 'Kyrie', 'Gloria', 'Psaume', 'Acclamation', 'Credo', 'Prière universelle', 'Quête', 'Offertoire',
+        'Sanctus', 'Anamnèse', 'Pater noster', 'Paix', 'Agnus Dei', 'Communion (chant 1)', 'Communion (chant 2)',
+        'Action de grâce', 'Envoi',
+    ];
+
     private function userWithRole(RoleName $role): User
     {
         $user = User::factory()->create();
@@ -38,10 +53,10 @@ trait ComposesMasses
         );
     }
 
-    // Partie de la messe par son nom (Entrée, Kyrie…)
-    private function part(Mass $mass, string $name): MassPart
+    // Élément de la messe par son libellé (« Chant d'entrée », « Kyrie »… : structure de la CFF, KAN-107)
+    private function part(Mass $mass, string $label): MassPart
     {
-        return $mass->parts()->whereHas('type', fn ($type) => $type->where('name', $name))->firstOrFail();
+        return $mass->parts()->where('label', $label)->firstOrFail();
     }
 
     /**

@@ -1,0 +1,54 @@
+meta {
+  name: parts-add
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/masses/{{massUuid}}/parts
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "label": "Annonces",
+    "kind": "annonce",
+    "category_id": null,
+    "allows_song": false,
+    "allows_text": true
+  }
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("addedPartId", res.body.data.parts[res.body.data.parts.length - 1].id);
+  }
+}
+
+tests {
+  test("élément ajouté en dernier", function () {
+    expect(res.status).to.equal(200);
+    const last = res.body.data.parts[res.body.data.parts.length - 1];
+    expect(last.label).to.equal("Annonces");
+    expect(last.position).to.equal(res.body.data.parts.length);
+  });
+}
+
+docs {
+  Ajoute un élément à une messe (KAN-107) : tout compte validé qui a un rôle (403 sinon). Lancer d'abord `create`. Range
+  l'identifiant de l'élément dans `addedPartId`, pour `parts-update` et `parts-remove`.
+
+  - `label` (obligatoire, 100 caractères), `kind` (`chant`, `lecture`, `priere`, `annonce`, `antienne`, `autre`),
+    `category_id` (ordinaire de la liturgie, gardé seulement si l'élément accepte un chant), `allows_song`, `allows_text`
+    (ramenés au type comme la structure)
+  - L'élément prend la dernière place ; 100 éléments au plus par messe. Réponse : la messe composée
+}

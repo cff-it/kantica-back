@@ -46,8 +46,8 @@ class MassProgramTest extends TestCase
             [SectionType::Verse, 'Que nos soupirs soient entendus !',],
         ]);
         [$chorus, $verse1, $verse2, $verse3] = $venez->sections->all();
-        $this->assignSong($this->mass, 'Entrée', $venez);
-        $this->orderSections($this->mass, 'Entrée', [
+        $this->assignSong($this->mass, 'Chant d\'entrée', $venez);
+        $this->orderSections($this->mass, 'Chant d\'entrée', [
             [$chorus, true,], [$verse1, true,], [$chorus, true,], [$verse2, true,], [$verse3, false,],
         ]);
         $this->assignSong($this->mass, 'Kyrie', $this->song('Kyrie XVII', [[SectionType::Verse, "Kyrie eleison.\nChriste eleison.",],]));
@@ -61,34 +61,34 @@ class MassProgramTest extends TestCase
             ->assertJsonPath('data.prayer_cycle', 'B')
             ->assertJsonPath('data.liturgical_season', 'advent');
         $this->assertSame(
+            // Les éléments qui acceptent un chant (KAN-107), dans leur ordre : les lectures n'ont pas encore de diapositive
             [
-                [1, 'Entrée', 'Venez, divin Messie', 'R · C1 · R · C2', 4,],
+                [1, 'Chant d\'entrée', 'Venez, divin Messie', 'R · C1 · R · C2', 4,],
                 [2, 'Kyrie', 'Kyrie XVII', 'Texte complet', 1,],
-                [3, 'Offertoire', null, null, 0,],
-                [4, 'Sanctus', null, null, 0,],
-                [5, 'Agnus Dei', null, null, 0,],
-                [6, 'Communion', null, null, 0,],
-                [7, 'Envoi', null, null, 0,],
+                ...array_map(
+                    fn (int $index) => [$index + 1, self::SONG_LABELS[$index], null, null, 0,],
+                    range(2, count(self::SONG_LABELS) - 1),
+                ),
             ],
             array_map(fn (array $part) => [
                 $part['number'], $part['name'], $part['song']['title'] ?? null, $part['summary'], $part['slides_count'],
             ], $response->json('data.parts')),
         );
-        $this->assertSame($this->part($this->mass, 'Entrée')->id, $response->json('data.parts.0.id'));
+        $this->assertSame($this->part($this->mass, 'Chant d\'entrée')->id, $response->json('data.parts.0.id'));
         $this->assertSame($venez->id, $response->json('data.parts.0.song.id'));
 
         $this->assertSame(
             [
-                ['Entrée · Refrain', explode("\n", self::CHORUS), 50,],
-                ['Entrée · Couplet 1', ['Ah ! descendez, hâtez vos pas ;', 'Sauvez les hommes du trépas,',], 50,],
-                ['Entrée · Refrain', explode("\n", self::CHORUS), 50,],
-                ['Entrée · Couplet 2', ['Ah ! désarmez votre courroux ;', 'Nous soupirons à vos genoux,',], 50,],
+                ['Chant d\'entrée · Refrain', explode("\n", self::CHORUS), 50,],
+                ['Chant d\'entrée · Couplet 1', ['Ah ! descendez, hâtez vos pas ;', 'Sauvez les hommes du trépas,',], 50,],
+                ['Chant d\'entrée · Refrain', explode("\n", self::CHORUS), 50,],
+                ['Chant d\'entrée · Couplet 2', ['Ah ! désarmez votre courroux ;', 'Nous soupirons à vos genoux,',], 50,],
                 ['Kyrie', ['Kyrie eleison.', 'Christe eleison.',], 50,],
             ],
             array_map(fn (array $slide) => [$slide['label'], $slide['lines'], $slide['font_size'],], $response->json('data.slides')),
         );
         $this->assertSame(
-            array_fill(0, 4, $this->part($this->mass, 'Entrée')->id),
+            array_fill(0, 4, $this->part($this->mass, 'Chant d\'entrée')->id),
             array_slice(array_column($response->json('data.slides'), 'part_id'), 0, 4),
         );
     }
@@ -103,9 +103,9 @@ class MassProgramTest extends TestCase
 
         $this->getJson("/api/masses/{$this->mass->uuid}/program")
             ->assertOk()
-            ->assertJsonPath('data.parts.2.song.title', 'Rorate caeli')
-            ->assertJsonPath('data.parts.2.summary', '')
-            ->assertJsonPath('data.parts.2.slides_count', 0)
+            ->assertJsonPath('data.parts.8.song.title', 'Rorate caeli')
+            ->assertJsonPath('data.parts.8.summary', '')
+            ->assertJsonPath('data.parts.8.slides_count', 0)
             ->assertJsonPath('data.slides', []);
     }
 
@@ -123,7 +123,7 @@ class MassProgramTest extends TestCase
         $response = $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertOk();
 
         $this->assertSame(['Envoi · Couplet 3', 'Envoi · Pont', 'Envoi · Couplet 4',], array_column($response->json('data.slides'), 'label'));
-        $response->assertJsonPath('data.parts.6.summary', 'C3 · Pont · C4');
+        $response->assertJsonPath('data.parts.17.summary', 'C3 · Pont · C4');
     }
 
     // Plusieurs refrains : « Refrain 1 », « Refrain 2 » sur les diapositives, « R1 », « R2 » dans le résumé (KAN-97)
@@ -140,44 +140,44 @@ class MassProgramTest extends TestCase
         $response = $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertOk();
 
         $this->assertSame(['Envoi · Refrain 1', 'Envoi · Couplet 1', 'Envoi · Refrain 2',], array_column($response->json('data.slides'), 'label'));
-        $response->assertJsonPath('data.parts.6.summary', 'R1 · C1 · R2');
+        $response->assertJsonPath('data.parts.17.summary', 'R1 · C1 · R2');
     }
 
     // Section trop longue : réduite puis continuée sur une autre diapositive, avec le même surtitre et la même taille
     public function test_a_long_section_continues_on_another_slide(): void
     {
         $lyrics = implode("\n", array_map(fn (int $i) => 'Vers '.$i, range(1, 10)));
-        $this->assignSong($this->mass, 'Communion', $this->song('Long cantique', [[SectionType::Verse, $lyrics,], [SectionType::Chorus, 'Alléluia !',],]));
+        $this->assignSong($this->mass, 'Communion (chant 1)', $this->song('Long cantique', [[SectionType::Verse, $lyrics,], [SectionType::Chorus, 'Alléluia !',],]));
         Sanctum::actingAs($this->member);
 
         $response = $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertOk();
 
         $this->assertSame(
             [
-                ['Communion · Couplet 1', ['Vers 1', 'Vers 2', 'Vers 3', 'Vers 4', 'Vers 5',], 44,],
-                ['Communion · Couplet 1', ['Vers 6', 'Vers 7', 'Vers 8', 'Vers 9', 'Vers 10',], 44,],
-                ['Communion · Refrain', ['Alléluia !',], 50,],
+                ['Communion (chant 1) · Couplet 1', ['Vers 1', 'Vers 2', 'Vers 3', 'Vers 4', 'Vers 5',], 44,],
+                ['Communion (chant 1) · Couplet 1', ['Vers 6', 'Vers 7', 'Vers 8', 'Vers 9', 'Vers 10',], 44,],
+                ['Communion (chant 1) · Refrain', ['Alléluia !',], 50,],
             ],
             array_map(fn (array $slide) => [$slide['label'], $slide['lines'], $slide['font_size'],], $response->json('data.slides')),
         );
-        $response->assertJsonPath('data.parts.5.slides_count', 3);
+        $response->assertJsonPath('data.parts.14.slides_count', 3);
     }
 
-    // Messe vide : sept parties ignorées, aucune diapositive
+    // Messe vide : les éléments chantés ignorés, aucune diapositive
     public function test_an_empty_mass_has_no_slide(): void
     {
         Sanctum::actingAs($this->member);
 
         $response = $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertOk()->assertJsonPath('data.slides', []);
 
-        $this->assertSame([0, 0, 0, 0, 0, 0, 0,], array_column($response->json('data.parts'), 'slides_count'));
-        $this->assertSame([1, 2, 3, 4, 5, 6, 7,], array_column($response->json('data.parts'), 'number'));
+        $this->assertSame(array_fill(0, 18, 0), array_column($response->json('data.parts'), 'slides_count'));
+        $this->assertSame(range(1, 18), array_column($response->json('data.parts'), 'number'));
     }
 
     // Lecture seule : le programme n'écrit rien
     public function test_reading_the_program_writes_nothing(): void
     {
-        $this->assignSong($this->mass, 'Entrée', $this->venezDivinMessie());
+        $this->assignSong($this->mass, 'Chant d\'entrée', $this->venezDivinMessie());
         Sanctum::actingAs($this->member);
         DB::enableQueryLog();
 
@@ -194,12 +194,12 @@ class MassProgramTest extends TestCase
     // Le nombre de requêtes ne dépend pas du nombre de cantiques
     public function test_the_program_runs_the_same_queries_whatever_the_number_of_songs(): void
     {
-        $this->assignSong($this->mass, 'Entrée', $this->venezDivinMessie());
+        $this->assignSong($this->mass, 'Chant d\'entrée', $this->venezDivinMessie());
         Sanctum::actingAs($this->member);
         $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertOk();
         $few = $this->countQueries(fn () => $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertOk());
 
-        foreach (['Kyrie', 'Offertoire', 'Sanctus', 'Agnus Dei', 'Communion', 'Envoi',] as $name) {
+        foreach (['Kyrie', 'Offertoire', 'Sanctus', 'Agnus Dei', 'Communion (chant 1)', 'Envoi',] as $name) {
             $this->assignSong($this->mass, $name, $this->venezDivinMessie());
         }
         $many = $this->countQueries(fn () => $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertOk());
@@ -212,7 +212,7 @@ class MassProgramTest extends TestCase
     {
         Sanctum::actingAs($this->userWithRole($role));
 
-        $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertOk()->assertJsonCount(7, 'data.parts');
+        $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertOk()->assertJsonCount(18, 'data.parts');
     }
 
     /**

@@ -1,0 +1,41 @@
+meta {
+  name: parts-update
+  type: http
+  seq: 15
+}
+
+put {
+  url: {{baseUrl}}/masses/{{massUuid}}/parts/{{addedPartId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "label": "Annonces de la semaine",
+    "text": "Répétition jeudi à 18 h."
+  }
+}
+
+tests {
+  test("libellé et texte enregistrés", function () {
+    expect(res.status).to.equal(200);
+    const part = res.body.data.parts.find((item) => item.id === Number(bru.getVar("addedPartId")));
+    expect(part.text).to.equal("Répétition jeudi à 18 h.");
+  });
+}
+
+docs {
+  Libellé et texte d'un élément d'une messe (KAN-107). Lancer d'abord `parts-add` (range `addedPartId`).
+
+  - `label` (100 caractères) et `text` (20 000 caractères), l'un ou l'autre ou les deux ; un texte vide le retire
+  - Un texte sur un élément qui n'en porte pas (un chant non récité) : 422 ; élément d'une autre messe : 404
+}

@@ -84,6 +84,7 @@ class SongLastSungTest extends TestCase
         $partId = DB::table('mass_parts')->insertGetId([
             'mass_id'           => $massId,
             'mass_part_type_id' => DB::table('mass_part_types')->value('id'),
+            'label'             => 'Chant d\'entrée',
             'uuid'              => (string) str()->uuid(),
             'created_at'        => now(),
             'updated_at'        => now(),

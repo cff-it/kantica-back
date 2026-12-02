@@ -54,6 +54,6 @@ readonly class ShowPublicMassLyricsAction
             throw (new ModelNotFoundException())->setModel(MassPart::class, [$partId,]);
         }
 
-        return new PublicLyricsDTO($part->id, $part->type->name, $massSong->song->title, $massSong->song->author, $lyrics);
+        return new PublicLyricsDTO($part->id, $part->label, $massSong->song->title, $massSong->song->author, $lyrics);
     }
 }

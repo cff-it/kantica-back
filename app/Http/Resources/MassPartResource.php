@@ -8,19 +8,24 @@ use App\Support\SectionOrderSummary;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-// Partie d'une messe composée (KAN-7, KAN-17) : son type (Entrée, Kyrie…), son cantique (un seul, ou null) avec ses
-// sections dans l'ordre du répertoire et ses thèmes, l'ordre de chant (`order`, chaque élément renvoie à une section du
-// cantique, cochée ou non) et son résumé (« R · C1 · R · C2 »)
+// Élément d'une messe composée (KAN-7, KAN-17 ; KAN-107) : sa place, son libellé (« Chant d'entrée », « 1re lecture »), son
+// type (`chant`, `lecture`, `priere`, `annonce`, `antienne`, `autre`), la catégorie de l'ordinaire d'un chant, ce qu'il
+// accepte (`allows_song`, `allows_text`) et son texte ; puis son chant (un seul, ou null) avec ses strophes dans l'ordre du
+// répertoire et ses catégories, l'ordre de chant (`order`, chaque entrée renvoie à une strophe du chant, cochée ou non) et
+// son résumé (« R · C1 · R · C2 »)
 class MassPartResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
         return [
-            'id'      => $this->id,
-            'type'    => $this->whenLoaded('type', fn () => [
-                'id'   => $this->type->id,
-                'name' => $this->type->name,
-            ]),
+            'id'          => $this->id,
+            'position'    => $this->position,
+            'label'       => $this->label,
+            'kind'        => $this->kind->value,
+            'category_id' => $this->song_category_id,
+            'allows_song' => $this->allows_song,
+            'allows_text' => $this->allows_text,
+            'text'        => $this->text,
             // `when` plutôt que `whenLoaded` : celui-ci renvoie `null` pour une partie vide, sans appeler la fonction, alors que
             // l'ordre d'une partie vide est une liste vide
             'song'    => $this->when($this->relationLoaded('massSong'), fn () => $this->massSong === null

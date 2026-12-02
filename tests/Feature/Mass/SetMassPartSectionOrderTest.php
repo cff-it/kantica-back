@@ -41,7 +41,7 @@ class SetMassPartSectionOrderTest extends TestCase
         $this->seed(RoleSeeder::class);
         $this->member = $this->userWithRole(RoleName::Member);
         $this->mass = $this->createMass($this->member);
-        $this->entry = $this->part($this->mass, 'Entrée');
+        $this->entry = $this->part($this->mass, 'Chant d\'entrée');
         $this->song = $this->venezDivinMessie();
         $this->sections = $this->song->sections->pluck('id')->all();
         Sanctum::actingAs($this->member);

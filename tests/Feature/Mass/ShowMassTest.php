@@ -38,17 +38,26 @@ class ShowMassTest extends TestCase
     {
         $song = $this->venezDivinMessie();
         $song->categories()->create(['name' => 'Préparation', 'color' => '#123456', 'family' => 'theme',]);
-        $this->assign('Entrée', $song->id);
+        $this->assign('Chant d\'entrée', $song->id);
         Sanctum::actingAs($this->member);
 
         $response = $this->getJson("/api/masses/{$this->mass->uuid}")->assertOk();
 
-        $this->assertSame(
-            ['Entrée', 'Kyrie', 'Offertoire', 'Sanctus', 'Agnus Dei', 'Communion', 'Envoi',],
-            array_column(array_column($response->json('data.parts'), 'type'), 'name'),
-        );
+        // Les éléments de la structure (KAN-107), dans leur ordre, avec leur type et ce qu'ils acceptent
+        $this->assertSame(self::STRUCTURE_LABELS, array_column($response->json('data.parts'), 'label'));
+        $this->assertSame(range(1, 21), array_column($response->json('data.parts'), 'position'));
+        $response->assertJsonPath('data.parts.3.kind', 'lecture')
+            ->assertJsonPath('data.parts.3.allows_song', false)
+            ->assertJsonPath('data.parts.3.allows_text', true)
+            ->assertJsonPath('data.parts.3.text', null)
+            ->assertJsonPath('data.parts.4.label', 'Psaume')
+            ->assertJsonPath('data.parts.4.allows_song', true)
+            ->assertJsonPath('data.parts.8.label', 'Credo')
+            ->assertJsonPath('data.parts.8.allows_text', true)
+            ->assertJsonPath('data.parts.1.category_id', DB::table('song_categories')->where('name', 'Kyrie')->value('id'));
 
         $entry = $response->json('data.parts.0');
+        $this->assertSame('chant', $entry['kind']);
         $this->assertSame('Venez, divin Messie', $entry['song']['title']);
         $this->assertSame(['Préparation',], array_column($entry['song']['categories'], 'name'));
         $this->assertSame(['refrain', 'couplet', 'couplet', 'couplet',], array_column($entry['song']['sections'], 'type'));
@@ -68,12 +77,12 @@ class ShowMassTest extends TestCase
     // Le nombre de requêtes ne dépend pas du nombre de parties composées
     public function test_the_composition_runs_the_same_queries_whatever_the_number_of_songs(): void
     {
-        $this->assign('Entrée', $this->venezDivinMessie()->id);
+        $this->assign('Chant d\'entrée', $this->venezDivinMessie()->id);
         Sanctum::actingAs($this->member);
         $this->getJson("/api/masses/{$this->mass->uuid}")->assertOk();
         $few = $this->countQueries(fn () => $this->getJson("/api/masses/{$this->mass->uuid}")->assertOk());
 
-        foreach (['Kyrie', 'Offertoire', 'Sanctus', 'Agnus Dei', 'Communion', 'Envoi',] as $name) {
+        foreach (['Kyrie', 'Offertoire', 'Sanctus', 'Agnus Dei', 'Communion (chant 1)', 'Envoi',] as $name) {
             $this->assign($name, $this->venezDivinMessie()->id);
         }
         $many = $this->countQueries(fn () => $this->getJson("/api/masses/{$this->mass->uuid}")->assertOk());
@@ -86,7 +95,7 @@ class ShowMassTest extends TestCase
     {
         Sanctum::actingAs($this->userWithRole($role));
 
-        $this->getJson("/api/masses/{$this->mass->uuid}")->assertOk()->assertJsonCount(7, 'data.parts');
+        $this->getJson("/api/masses/{$this->mass->uuid}")->assertOk()->assertJsonCount(21, 'data.parts');
     }
 
     /**

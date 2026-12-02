@@ -15,8 +15,11 @@ class MassPartTypesMigrationTest extends TestCase
 {
     use RefreshDatabase;
 
+    // Avant la structure des messes (KAN-107), dont le retour arrière rend les sept parties de KAN-21
     public function test_the_seven_parts_are_created_in_liturgical_order(): void
     {
+        $this->structureMigration()->down();
+
         $types = MassPartType::orderBy('position')->get();
 
         $this->assertSame(
@@ -73,6 +76,11 @@ class MassPartTypesMigrationTest extends TestCase
         $this->expectException(UniqueConstraintViolationException::class);
 
         DB::table('mass_part_types')->insert(['name' => 'Kyrie', 'position' => 9, 'created_at' => now(), 'updated_at' => now(),]);
+    }
+
+    private function structureMigration(): Migration
+    {
+        return require database_path('migrations/2026_12_02_000011_turn_mass_part_types_into_mass_structure.php');
     }
 
     private function migration(): Migration

@@ -107,7 +107,7 @@ class MassAddressTest extends TestCase
     {
         Sanctum::actingAs($this->userWithRole(RoleName::Admin));
         $song = $this->createSong('Venez, divin Messie', [[SectionType::Verse,],]);
-        $part = $this->part($this->mass, 'Entrée');
+        $part = $this->part($this->mass, 'Chant d\'entrée');
         $body = [
             'date'            => '2026-12-06',
             'liturgical_name' => '2e dimanche de l\'Avent',
@@ -116,6 +116,13 @@ class MassAddressTest extends TestCase
             'items'           => [],
             'member_ids'      => [],
             'status'          => 'ready',
+            // Éléments d'une messe (KAN-107)
+            'label'           => 'Annonces',
+            'kind'            => 'annonce',
+            'allows_song'     => false,
+            'allows_text'     => true,
+            'text'            => 'Quête pour les missions.',
+            'part_ids'        => [$part->id,],
         ];
         $routes = collect(Route::getRoutes()->getRoutes())->filter(fn (RoutingRoute $route) => str_contains($route->uri(), '{mass}'));
         $calls = 0;
@@ -130,8 +137,8 @@ class MassAddressTest extends TestCase
             }
         }
 
-        // Les onze routes de KAN-105, au moins
-        $this->assertGreaterThanOrEqual(11, $calls);
+        // Les onze routes de KAN-105 et les quatre des éléments (KAN-107), au moins
+        $this->assertGreaterThanOrEqual(15, $calls);
     }
 
     // Une copie (KAN-24) a sa propre adresse

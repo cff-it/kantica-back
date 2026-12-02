@@ -61,7 +61,7 @@ class UpdateMassTest extends TestCase
         $this->assertSame($this->mass->created_by, $mass->created_by);
         $this->assertSame('Chorale au complet', $mass->notes);
         $this->assertSame(MassStatus::Ready, $mass->status);
-        $this->assertSame(7, $mass->parts()->count());
+        $this->assertSame(21, $mass->parts()->count());
     }
 
     /**

@@ -52,7 +52,7 @@ class MassAnimatorsTest extends TestCase
         $this->putJson($this->url(), ['member_ids' => [$tojo->id, $feno->id,],])
             ->assertOk()
             ->assertJsonPath('data.id', $this->mass->id)
-            ->assertJsonCount(7, 'data.parts')
+            ->assertJsonCount(21, 'data.parts')
             // Triés par nom puis prénom, comme la liste des membres
             ->assertJsonPath('data.animators', [
                 ['id' => $feno->id, 'first_name' => 'Feno', 'last_name' => 'Andriamanana',],

@@ -1,0 +1,31 @@
+meta {
+  name: parts-remove
+  type: http
+  seq: 17
+}
+
+delete {
+  url: {{baseUrl}}/masses/{{massUuid}}/parts/{{addedPartId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("élément retiré, les autres renumérotés", function () {
+    expect(res.status).to.equal(200);
+    res.body.data.parts.forEach((part, index) => expect(part.position).to.equal(index + 1));
+  });
+}
+
+docs {
+  Retire un élément d'une messe (KAN-107), avec son chant et son ordre de chant ; la structure ne change pas. Lancer d'abord
+  `parts-add` (range `addedPartId`). Élément d'une autre messe : 404.
+}

@@ -48,6 +48,7 @@ class SongUsageTest extends TestCase
             'uuid'              => (string) Str::uuid(),
             'mass_id'           => $massId,
             'mass_part_type_id' => $typeId,
+            'label'             => $part,
         ]);
 
         DB::table('mass_songs')->insert(['mass_part_id' => $partId, 'song_id' => $song->id,]);

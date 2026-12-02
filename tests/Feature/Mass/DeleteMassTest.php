@@ -66,11 +66,11 @@ class DeleteMassTest extends TestCase
         $this->assertDatabaseCount('mass_songs', 0);
         $this->assertDatabaseCount('mass_song_sections', 0);
         $this->assertDatabaseCount('mass_role_assignments', 0);
-        // Le répertoire, les types de partie et les rôles de messe restent
+        // Le répertoire, la structure des messes (KAN-107) et les rôles de messe restent
         $this->assertModelExists($song);
         $this->assertModelExists($section);
         $this->assertModelExists($role);
-        $this->assertDatabaseCount('mass_part_types', 7);
+        $this->assertDatabaseCount('mass_part_types', 21);
     }
 
     public function test_another_member_cannot_delete_the_mass(): void
@@ -80,7 +80,7 @@ class DeleteMassTest extends TestCase
         $this->deleteJson("/api/masses/{$this->mass->uuid}")->assertForbidden();
 
         $this->assertModelExists($this->mass);
-        $this->assertDatabaseCount('mass_parts', 7);
+        $this->assertDatabaseCount('mass_parts', 21);
     }
 
     public function test_a_secretary_cannot_delete_a_mass_she_did_not_create(): void

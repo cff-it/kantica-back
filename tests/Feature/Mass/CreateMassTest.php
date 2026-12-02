@@ -13,14 +13,18 @@ use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-// POST /api/masses (KAN-21, US-16) : tout membre validé crée une messe (date, nom liturgique, cycle), qui reçoit ses parties
-// vides dans l'ordre liturgique
+// POST /api/masses (KAN-21, US-16) : tout membre validé crée une messe (date, nom liturgique, cycle), qui reçoit la copie de
+// la structure des messes (KAN-107), éléments vides, dans leur ordre
 class CreateMassTest extends TestCase
 {
     use RefreshDatabase;
 
-    // Ordre de la maquette 05-Messes-et-PPTX/web/03-Composition-messe
-    private const array PARTS = ['Entrée', 'Kyrie', 'Offertoire', 'Sanctus', 'Agnus Dei', 'Communion', 'Envoi',];
+    // Structure de départ de la CFF (KAN-107)
+    private const array PARTS = [
+        'Chant d\'entrée', 'Kyrie', 'Gloria', '1re lecture', 'Psaume', '2e lecture', 'Acclamation', 'Évangile', 'Credo',
+        'Prière universelle', 'Quête', 'Offertoire', 'Sanctus', 'Anamnèse', 'Pater noster', 'Paix', 'Agnus Dei',
+        'Communion (chant 1)', 'Communion (chant 2)', 'Action de grâce', 'Envoi',
+    ];
 
     protected function setUp(): void
     {
@@ -60,18 +64,20 @@ class CreateMassTest extends TestCase
         ];
     }
 
-    // Les sept parties de la maquette, vides (aucun cantique), dans l'ordre liturgique, renvoyées avec la messe
+    // Les éléments de la structure (KAN-107), vides (aucun chant, aucun texte), dans leur ordre, renvoyés avec la messe
     public function test_the_parts_are_created_empty_in_liturgical_order(): void
     {
         $this->actingAsRole(RoleName::Member);
 
         $response = $this->postJson('/api/masses', $this->payload())->assertCreated();
 
-        $this->assertSame(self::PARTS, array_column(array_column($response->json('data.parts'), 'type'), 'name'));
+        $this->assertSame(self::PARTS, array_column($response->json('data.parts'), 'label'));
+        $this->assertSame(range(1, 21), array_column($response->json('data.parts'), 'position'));
 
         $parts = MassPart::where('mass_id', $response->json('data.id'))->get();
-        $this->assertCount(7, $parts);
-        $this->assertCount(7, $parts->pluck('uuid')->filter()->unique());
+        $this->assertCount(21, $parts);
+        $this->assertCount(21, $parts->pluck('uuid')->filter()->unique());
+        $this->assertSame([], $parts->pluck('text')->filter()->all());
         $this->assertDatabaseCount('mass_songs', 0);
     }
 
@@ -84,7 +90,7 @@ class CreateMassTest extends TestCase
         $this->postJson('/api/masses', [...$this->payload(), 'liturgical_name' => 'Messe du soir',])->assertCreated();
 
         $this->assertDatabaseCount('masses', 2);
-        $this->assertDatabaseCount('mass_parts', 14);
+        $this->assertDatabaseCount('mass_parts', 42);
     }
 
     // Le cycle est saisi (le front le propose d'après la date) : il n'est pas recalculé, même s'il ne suit pas la date

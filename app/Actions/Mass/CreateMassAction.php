@@ -8,8 +8,8 @@ use App\Models\User;
 use App\Repositories\MassRepository;
 use Illuminate\Support\Facades\DB;
 
-// Nouvelle messe (KAN-21, US-16) : créée avec ses parties vides, dans l'ordre liturgique (Entrée … Envoi), prêtes pour la
-// composition (KAN-7), et son programme en brouillon (KAN-110, valeur par défaut de la base). Son créateur est gardé : lui et
+// Nouvelle messe (KAN-21, US-16) : créée avec la copie de la structure des messes (KAN-107), éléments vides dans leur ordre,
+// prêts pour la composition (KAN-7), et son programme en brouillon (KAN-110, valeur par défaut de la base). Son créateur est gardé : lui et
 // l'admin peuvent la supprimer (MassPolicy::delete)
 readonly class CreateMassAction
 {

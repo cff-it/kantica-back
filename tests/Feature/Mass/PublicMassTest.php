@@ -42,8 +42,8 @@ class PublicMassTest extends TestCase
             [SectionType::Verse, 'Que nos soupirs soient entendus !',],
         ]);
         [$chorus, $verse1, $verse2, $verse3] = $this->venez->sections->all();
-        $this->assignSong($this->mass, 'Entrée', $this->venez);
-        $this->orderSections($this->mass, 'Entrée', [
+        $this->assignSong($this->mass, 'Chant d\'entrée', $this->venez);
+        $this->orderSections($this->mass, 'Chant d\'entrée', [
             [$chorus, true,], [$verse1, true,], [$chorus, true,], [$verse2, true,], [$verse3, false,],
         ]);
         $this->assignSong($this->mass, 'Kyrie', $this->song('Kyrie XVII', null, [[SectionType::Verse, 'Kyrie eleison.',],]));
@@ -69,7 +69,7 @@ class PublicMassTest extends TestCase
             'prayer_cycle'      => 'B',
             'liturgical_season' => 'advent',
             'parts'             => [
-                ['id' => $this->part($this->mass, 'Entrée')->id, 'name' => 'Entrée', 'title' => 'Venez, divin Messie',],
+                ['id' => $this->part($this->mass, 'Chant d\'entrée')->id, 'name' => 'Chant d\'entrée', 'title' => 'Venez, divin Messie',],
                 ['id' => $this->part($this->mass, 'Kyrie')->id, 'name' => 'Kyrie', 'title' => 'Kyrie XVII',],
             ],
         ],]);
@@ -95,12 +95,12 @@ class PublicMassTest extends TestCase
     // Paroles dans l'ordre de chant de la messe : refrain répété, couplet décoché absent, numéros des pastilles
     public function test_the_lyrics_follow_the_mass_order(): void
     {
-        $entry = $this->part($this->mass, 'Entrée');
+        $entry = $this->part($this->mass, 'Chant d\'entrée');
 
         $this->getJson("/api/public/masses/{$this->uuid}/parts/{$entry->id}")
             ->assertOk()
             ->assertExactJson(['data' => [
-                'part'     => ['id' => $entry->id, 'name' => 'Entrée',],
+                'part'     => ['id' => $entry->id, 'name' => 'Chant d\'entrée',],
                 'song'     => ['title' => 'Venez, divin Messie', 'author' => 'Abbé Pellegrin',],
                 'sections' => [
                     ['type' => 'refrain', 'number' => null, 'label' => 'Refrain', 'text' => "Venez, divin Messie,\nSauver nos jours infortunés ;",],
@@ -116,9 +116,9 @@ class PublicMassTest extends TestCase
     {
         $other = $this->createMass($this->userWithRole(RoleName::Member), '2026-12-06');
 
-        $this->getJson("/api/public/masses/{$this->uuid}/parts/{$this->part($this->mass, 'Communion')->id}")->assertNotFound();
+        $this->getJson("/api/public/masses/{$this->uuid}/parts/{$this->part($this->mass, 'Communion (chant 1)')->id}")->assertNotFound();
         $this->getJson("/api/public/masses/{$this->uuid}/parts/{$this->part($this->mass, 'Offertoire')->id}")->assertNotFound();
-        $this->getJson("/api/public/masses/{$this->uuid}/parts/{$this->part($other, 'Entrée')->id}")->assertNotFound();
+        $this->getJson("/api/public/masses/{$this->uuid}/parts/{$this->part($other, 'Chant d\'entrée')->id}")->assertNotFound();
         $this->getJson("/api/public/masses/{$this->uuid}/parts/999")->assertNotFound();
         $this->getJson("/api/public/masses/{$this->uuid}/parts/abc")->assertNotFound();
     }
@@ -159,7 +159,7 @@ class PublicMassTest extends TestCase
         $this->mass->refresh()->forceFill(['status' => 'draft',])->save();
 
         $this->getJson("/api/public/masses/{$this->uuid}")->assertNotFound()->assertJsonPath('code', 'MASS_NOT_PUBLISHED');
-        $this->getJson("/api/public/masses/{$this->uuid}/parts/{$this->part($this->mass, 'Entrée')->id}")
+        $this->getJson("/api/public/masses/{$this->uuid}/parts/{$this->part($this->mass, 'Chant d\'entrée')->id}")
             ->assertNotFound()
             ->assertJsonPath('code', 'MASS_NOT_PUBLISHED');
     }

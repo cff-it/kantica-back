@@ -31,7 +31,7 @@ class RemoveSongFromMassPartTest extends TestCase
         $this->seed(RoleSeeder::class);
         $this->member = $this->userWithRole(RoleName::Member);
         $this->mass = $this->createMass($this->member);
-        $this->entry = $this->part($this->mass, 'Entrée');
+        $this->entry = $this->part($this->mass, 'Chant d\'entrée');
         Sanctum::actingAs($this->member);
     }
 
@@ -64,10 +64,10 @@ class RemoveSongFromMassPartTest extends TestCase
     public function test_a_part_of_another_mass_is_not_found(): void
     {
         $other = $this->createMass($this->member, '2026-12-06');
-        $this->putJson("/api/masses/{$other->uuid}/parts/{$this->part($other, 'Entrée')->id}/song", ['song_id' => $this->venezDivinMessie()->id,])
+        $this->putJson("/api/masses/{$other->uuid}/parts/{$this->part($other, 'Chant d\'entrée')->id}/song", ['song_id' => $this->venezDivinMessie()->id,])
             ->assertOk();
 
-        $this->deleteJson("/api/masses/{$this->mass->uuid}/parts/{$this->part($other, 'Entrée')->id}/song")->assertNotFound();
+        $this->deleteJson("/api/masses/{$this->mass->uuid}/parts/{$this->part($other, 'Chant d\'entrée')->id}/song")->assertNotFound();
 
         $this->assertDatabaseCount('mass_songs', 1);
     }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Mass\AddMassPartAction;
 use App\Actions\Mass\AssignSongToMassPartAction;
 use App\Actions\Mass\BuildMassProgramAction;
 use App\Actions\Mass\CreateMassAction;
@@ -9,19 +10,25 @@ use App\Actions\Mass\DeleteMassAction;
 use App\Actions\Mass\DuplicateMassAction;
 use App\Actions\Mass\GenerateMassPptxAction;
 use App\Actions\Mass\ListMassesAction;
+use App\Actions\Mass\RemoveMassPartAction;
 use App\Actions\Mass\RemoveSongFromMassPartAction;
 use App\Actions\Mass\SetMassAnimatorsAction;
+use App\Actions\Mass\SetMassPartOrderAction;
 use App\Actions\Mass\SetMassPartSectionOrderAction;
 use App\Actions\Mass\SetMassStatusAction;
 use App\Actions\Mass\ShowMassAction;
 use App\Actions\Mass\UpdateMassAction;
+use App\Actions\Mass\UpdateMassPartAction;
+use App\Http\Requests\Mass\AddMassPartRequest;
 use App\Http\Requests\Mass\AssignSongToMassPartRequest;
 use App\Http\Requests\Mass\CreateMassRequest;
 use App\Http\Requests\Mass\DeleteMassRequest;
 use App\Http\Requests\Mass\DuplicateMassRequest;
 use App\Http\Requests\Mass\ListMassesRequest;
 use App\Http\Requests\Mass\SetMassAnimatorsRequest;
+use App\Http\Requests\Mass\SetMassPartOrderRequest;
 use App\Http\Requests\Mass\SetMassPartSectionOrderRequest;
+use App\Http\Requests\Mass\UpdateMassPartRequest;
 use App\Http\Requests\Mass\UpdateMassRequest;
 use App\Http\Requests\Mass\UpdateMassStatusRequest;
 use App\Http\Resources\MassProgramResource;
@@ -73,6 +80,30 @@ class MassController extends Controller
         $action($mass);
 
         return response()->json(null, 204);
+    }
+
+    // Élément ajouté à la messe (KAN-107), en dernier ; la réponse est la messe composée
+    public function addPart(AddMassPartRequest $request, int $mass, AddMassPartAction $action): MassResource
+    {
+        return MassResource::make($action($request->toDTO()));
+    }
+
+    // Libellé et texte d'un élément (KAN-107) ; la réponse est la messe composée
+    public function updatePart(UpdateMassPartRequest $request, int $mass, int $part, UpdateMassPartAction $action): MassResource
+    {
+        return MassResource::make($action($request->toDTO()));
+    }
+
+    // Élément retiré de la messe (KAN-107) ; la réponse est la messe composée
+    public function removePart(int $mass, int $part, RemoveMassPartAction $action): MassResource
+    {
+        return MassResource::make($action($mass, $part));
+    }
+
+    // Ordre des éléments (KAN-107, glisser-déposer) ; la réponse est la messe composée
+    public function setPartOrder(SetMassPartOrderRequest $request, int $mass, SetMassPartOrderAction $action): MassResource
+    {
+        return MassResource::make($action($request->toDTO()));
     }
 
     // Cantique d'une partie (KAN-7) : associé ou remplacé ; la réponse est la messe composée

@@ -62,7 +62,7 @@ class GenerateMassPptxTest extends TestCase
             array_map(fn (array $slide) => [mb_strtoupper($slide['label']), ...$slide['lines'],], $program),
             $slides,
         );
-        $this->assertSame(['ENTRÉE · REFRAIN', 'Venez, divin Messie,', 'Sauver nos jours infortunés ;', 'Venez, source de vie,', 'Venez, venez, venez !',], $slides[0]);
+        $this->assertSame(['CHANT D\'ENTRÉE · REFRAIN', 'Venez, divin Messie,', 'Sauver nos jours infortunés ;', 'Venez, source de vie,', 'Venez, venez, venez !',], $slides[0]);
         $this->assertSame('KYRIE', $slides[4][0]);
         $this->assertCount(6, $slides);
     }
@@ -105,15 +105,15 @@ class GenerateMassPptxTest extends TestCase
     public function test_a_long_section_continues_on_the_next_slide(): void
     {
         $lyrics = implode("\n", array_map(fn (int $i) => 'Vers '.$i, range(1, 12)));
-        $this->assignSong($this->mass, 'Entrée', $this->song('Long cantique', [[SectionType::Verse, $lyrics,],]));
+        $this->assignSong($this->mass, 'Chant d\'entrée', $this->song('Long cantique', [[SectionType::Verse, $lyrics,],]));
         Sanctum::actingAs($this->member);
 
         $response = $this->get("/api/masses/{$this->mass->uuid}/pptx")->assertOk();
 
         $this->assertSame(
             [
-                ['ENTRÉE', 'Vers 1', 'Vers 2', 'Vers 3', 'Vers 4', 'Vers 5', 'Vers 6',],
-                ['ENTRÉE', 'Vers 7', 'Vers 8', 'Vers 9', 'Vers 10', 'Vers 11', 'Vers 12',],
+                ['CHANT D\'ENTRÉE', 'Vers 1', 'Vers 2', 'Vers 3', 'Vers 4', 'Vers 5', 'Vers 6',],
+                ['CHANT D\'ENTRÉE', 'Vers 7', 'Vers 8', 'Vers 9', 'Vers 10', 'Vers 11', 'Vers 12',],
             ],
             $this->slides($response),
         );
@@ -139,7 +139,7 @@ class GenerateMassPptxTest extends TestCase
     // Nom du fichier : date puis nom liturgique, l'apostrophe typographique comprise ; la date seule sans nom
     public function test_the_file_name_follows_the_date_and_the_liturgical_name(): void
     {
-        $this->assignSong($this->mass, 'Entrée', $this->venezDivinMessie());
+        $this->assignSong($this->mass, 'Chant d\'entrée', $this->venezDivinMessie());
         $this->mass->update(['liturgical_name' => 'Noël : messe de l’aurore',]);
         Sanctum::actingAs($this->member);
 
@@ -155,7 +155,7 @@ class GenerateMassPptxTest extends TestCase
     // Le fichier temporaire est supprimé une fois lu
     public function test_no_temporary_file_is_left_behind(): void
     {
-        $this->assignSong($this->mass, 'Entrée', $this->venezDivinMessie());
+        $this->assignSong($this->mass, 'Chant d\'entrée', $this->venezDivinMessie());
         Sanctum::actingAs($this->member);
         $before = glob(sys_get_temp_dir().'/kantica-pptx-*') ?: [];
 
@@ -167,7 +167,7 @@ class GenerateMassPptxTest extends TestCase
     #[DataProvider('roles')]
     public function test_every_role_downloads_the_pptx(RoleName $role): void
     {
-        $this->assignSong($this->mass, 'Entrée', $this->venezDivinMessie());
+        $this->assignSong($this->mass, 'Chant d\'entrée', $this->venezDivinMessie());
         Sanctum::actingAs($this->userWithRole($role));
 
         $this->get("/api/masses/{$this->mass->uuid}/pptx")->assertOk();
@@ -220,8 +220,8 @@ class GenerateMassPptxTest extends TestCase
             [SectionType::Verse, "Ah ! désarmez votre courroux ;\nNous soupirons à vos genoux,",],
         ]);
         [$chorus, $verse1, $verse2] = $venez->sections->all();
-        $this->assignSong($this->mass, 'Entrée', $venez);
-        $this->orderSections($this->mass, 'Entrée', [[$chorus, true,], [$verse1, true,], [$chorus, true,], [$verse2, true,],]);
+        $this->assignSong($this->mass, 'Chant d\'entrée', $venez);
+        $this->orderSections($this->mass, 'Chant d\'entrée', [[$chorus, true,], [$verse1, true,], [$chorus, true,], [$verse2, true,],]);
         $this->assignSong($this->mass, 'Kyrie', $this->song('Kyrie XVII', [[SectionType::Verse, "Kyrie eleison.\n\nChriste eleison.",],]));
         $this->assignSong($this->mass, 'Envoi', $this->song('Alma Redemptoris Mater', [[SectionType::Chorus, 'Alma Redemptoris Mater,',],]));
     }

@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\DTOs\Mass\MassSectionOrderItemDTO;
+use App\Enums\MassElementKind;
 use App\Enums\MassPeriod;
 use App\Enums\MassRoleName;
 use App\Enums\MassStatus;
@@ -24,13 +25,14 @@ class MassRepository
 {
     /**
      * Liste des messes (KAN-21) : « À venir » à partir de `$today` compris, de la plus proche à la plus lointaine ;
-     * « Passées » de la plus récente à la plus ancienne. Chaque messe compte ses parties, et celles qui ont un cantique
-     * (colonne « Chants » du web : « 5 / 7 parties »). `$today` est la date du jour de la chorale (« 2026-11-30 »)
+     * « Passées » de la plus récente à la plus ancienne. Chaque messe compte ses éléments qui acceptent un chant (KAN-107 : les
+     * lectures et les annonces n'en ont jamais), et ceux qui en ont un (colonne « Chants » du web : « 5 / 17 chants »).
+     * `$today` est la date du jour de la chorale (« 2026-11-30 »)
      */
     public function paginateForPeriod(MassPeriod $period, string $today, int $page, int $perPage): LengthAwarePaginator
     {
         $query = Mass::query()->withCount([
-            'parts',
+            'parts'                      => fn (Builder $parts) => $parts->where('allows_song', true),
             'parts as ready_parts_count' => fn (Builder $parts) => $parts->has('massSongs'),
         ]);
 
@@ -87,6 +89,7 @@ class MassRepository
     {
         $parts = MassPart::query()
             ->where('mass_id', $massId)
+            ->orderBy('position')
             ->orderBy('id')
             ->lockForUpdate()
             ->get();
@@ -100,14 +103,19 @@ class MassRepository
         return $parts->load('massSong.sections');
     }
 
-    // Copie d'une partie dans une autre messe (KAN-24) : même type, même prière, même antienne ; son cantique et son ordre de
-    // chant, cases comprises, avec de nouveaux identifiants
+    // Copie d'un élément dans une autre messe (KAN-24) : même place, même libellé, même type, même catégorie, même texte
+    // (KAN-107) ; son chant et son ordre de chant, cases comprises, avec de nouveaux identifiants
     public function copyPart(MassPart $source, Mass $target): void
     {
         $part = $target->parts()->create([
             'mass_part_type_id' => $source->mass_part_type_id,
-            'prayer_id'         => $source->prayer_id,
-            'antiphon'          => $source->antiphon,
+            'position'          => $source->position,
+            'label'             => $source->label,
+            'kind'              => $source->kind,
+            'song_category_id'  => $source->song_category_id,
+            'allows_song'       => $source->allows_song,
+            'allows_text'       => $source->allows_text,
+            'text'              => $source->text,
         ]);
 
         if ($source->massSong === null) {
@@ -127,7 +135,7 @@ class MassRepository
     // Nouvelle messe (KAN-21) : avec ses parties dans l'ordre et leur type
     public function findWithParts(int $id): Mass
     {
-        return Mass::with(['parts.type',])->findOrFail($id);
+        return Mass::with(['parts',])->findOrFail($id);
     }
 
     // Messe composée (KAN-7, KAN-17) : parties dans l'ordre, cantique de chaque partie avec ses sections et ses thèmes, et
@@ -136,7 +144,6 @@ class MassRepository
     public function findWithComposition(int $id): Mass
     {
         return Mass::with([
-            'parts.type',
             'parts.massSong.song.sections',
             'parts.massSong.song.categories',
             'parts.massSong.sections',
@@ -224,7 +231,6 @@ class MassRepository
         }
 
         return $mass->load([
-            'parts.type',
             'parts.massSong.song.sections',
             'parts.massSong.sections',
         ]);
@@ -247,7 +253,6 @@ class MassRepository
     public function findForProgram(int $id): Mass
     {
         return Mass::with([
-            'parts.type',
             'parts.massSong.song.sections',
             'parts.massSong.sections',
         ])->findOrFail($id);
@@ -255,6 +260,64 @@ class MassRepository
 
     // Partie d'une messe, verrouillée jusqu'à la fin de la transaction : deux compositions de la même partie passent l'une
     // après l'autre. Une partie d'une autre messe donne un 404
+    /**
+     * Élément ajouté en dernier à une messe (KAN-107), copie de ce qu'on lui donne.
+     *
+     * @param  array{label: string, kind: MassElementKind, song_category_id: int|null, allows_song: bool, allows_text: bool}  $attributes
+     */
+    public function addPart(Mass $mass, array $attributes): MassPart
+    {
+        return $mass->parts()->create([
+            ...$attributes,
+            'position' => (int) MassPart::query()->where('mass_id', $mass->id)->max('position') + 1,
+        ]);
+    }
+
+    public function countParts(int $massId): int
+    {
+        return MassPart::query()->where('mass_id', $massId)->count();
+    }
+
+    /**
+     * Identifiants des éléments d'une messe, dans leur ordre.
+     *
+     * @return list<int>
+     */
+    public function partIds(int $massId): array
+    {
+        return MassPart::query()
+            ->where('mass_id', $massId)
+            ->orderBy('position')
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    /**
+     * Places des éléments d'une messe (KAN-107) : 1, 2, 3… dans l'ordre donné.
+     *
+     * @param  list<int>  $partIds
+     */
+    public function setPartPositions(int $massId, array $partIds): void
+    {
+        foreach ($partIds as $index => $partId) {
+            MassPart::query()->where('mass_id', $massId)->whereKey($partId)->update(['position' => $index + 1,]);
+        }
+    }
+
+    // Libellé et texte d'un élément (KAN-107)
+    public function updatePart(MassPart $part, array $attributes): void
+    {
+        $part->forceFill($attributes)->save();
+    }
+
+    // L'élément part avec son chant et son ordre de chant (cascades de la base)
+    public function deletePart(MassPart $part): void
+    {
+        $part->delete();
+    }
+
     public function findPartOfMassForUpdate(int $massId, int $partId): MassPart
     {
         return MassPart::query()
@@ -329,13 +392,24 @@ class MassRepository
     }
 
     // Parties d'une nouvelle messe (KAN-21) : une par type, vides, dans l'ordre liturgique des types (`position`)
+    // Éléments d'une nouvelle messe (KAN-107) : la copie de la structure de la chorale, dans son ordre. Chaque élément garde
+    // le libellé, le type, la catégorie et ce qu'accepte l'élément de la structure au moment de la création
     public function createParts(Mass $mass): void
     {
         MassPartType::query()
             ->orderBy('position')
             ->orderBy('id')
             ->get()
-            ->each(fn (MassPartType $type) => $mass->parts()->create(['mass_part_type_id' => $type->id,]));
+            ->values()
+            ->each(fn (MassPartType $element, int $index) => $mass->parts()->create([
+                'mass_part_type_id' => $element->id,
+                'position'          => $index + 1,
+                'label'             => $element->name,
+                'kind'              => $element->kind,
+                'song_category_id'  => $element->song_category_id,
+                'allows_song'       => $element->allows_song,
+                'allows_text'       => $element->allows_text,
+            ]));
     }
 
     public function update(Mass $mass, array $data): void
