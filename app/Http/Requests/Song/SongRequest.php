@@ -9,7 +9,8 @@ use Illuminate\Validation\Rule;
 
 /**
  * Champs et validations communs à l'ajout (CreateSongRequest) et à la modification (UpdateSongRequest) d'un cantique,
- * avec la liste ordonnée de ses sections : `sections: [{id?, type: "couplet"|"refrain"|"pont", number?, text}]`.
+ * avec la liste ordonnée de ses strophes : `sections: [{id?, type: "couplet"|"refrain"|"autre", label?, number?, text}]`.
+ * `label` : libellé d'une strophe « autre » (« Pont », « Coda »), obligatoire pour ce type et refusé pour les autres (KAN-97).
  *
  * L'ordre de la liste est l'ordre des sections. Le numéro (Couplet 1, 2, 3) est saisi, facultatif et sans contrôle d'unicité.
  * Un cantique a au moins une section (KAN-13) : obligatoires à l'ajout ; à la modification, `sections` absent ou `null`
@@ -29,6 +30,9 @@ abstract class SongRequest extends FormRequest
     private const SECTIONS_MAX_COUNT = 100;
 
     private const SECTION_TEXT_MAX_LENGTH = 5000;
+
+    // Libellé d'une strophe « autre » : un mot ou deux (« Pont », « Antienne d'ouverture »), au-dessus de la strophe
+    private const SECTION_LABEL_MAX_LENGTH = 50;
 
     private const NOTES_MAX_LENGTH = 2000;
 
@@ -56,6 +60,14 @@ abstract class SongRequest extends FormRequest
             'sections.*'        => ['array',],
             'sections.*.id'     => $this->sectionIdRules(),
             'sections.*.type'   => ['required', Rule::enum(SectionType::class),],
+            // Libellé d'une strophe « autre » (KAN-97) : obligatoire pour ce type, refusé pour un couplet ou un refrain
+            'sections.*.label'  => [
+                'nullable',
+                'required_if:sections.*.type,'.SectionType::Other->value,
+                'prohibited_unless:sections.*.type,'.SectionType::Other->value,
+                'string',
+                'max:'.self::SECTION_LABEL_MAX_LENGTH,
+            ],
             'sections.*.number' => ['nullable', 'integer', 'min:1', 'max:999',],
             'sections.*.text'   => ['required', 'string', 'max:'.self::SECTION_TEXT_MAX_LENGTH,],
         ];
@@ -94,7 +106,11 @@ abstract class SongRequest extends FormRequest
             'sections.*.id.exists'     => 'Cette strophe n\'appartient pas à ce chant.',
             'sections.*.id.prohibited' => 'Un nouveau chant ne peut pas reprendre une strophe existante.',
             'sections.*.type.required' => 'Le type de la strophe est obligatoire.',
-            'sections.*.type.enum'     => 'Le type de la strophe doit être "couplet", "refrain" ou "pont".',
+            'sections.*.type.enum'     => 'Le type de la strophe doit être "couplet", "refrain" ou "autre".',
+            'sections.*.label.required_if'       => 'Le libellé d\'une strophe « Autre » est obligatoire.',
+            'sections.*.label.prohibited_unless' => 'Seule une strophe « Autre » porte un libellé.',
+            'sections.*.label.string'            => 'Le libellé de la strophe doit être un texte.',
+            'sections.*.label.max'               => 'Le libellé d\'une strophe ne peut pas dépasser :max caractères.',
             'sections.*.number.integer' => 'Le numéro de la strophe doit être un nombre entier.',
             'sections.*.number.min'    => 'Le numéro de la strophe doit être au moins :min.',
             'sections.*.number.max'    => 'Le numéro de la strophe ne peut pas dépasser :max.',
@@ -144,6 +160,7 @@ abstract class SongRequest extends FormRequest
                 type: SectionType::from($section['type']),
                 number: isset($section['number']) ? (int) $section['number'] : null,
                 text: $section['text'],
+                label: $section['label'] ?? null,
             ),
             array_values($sections),
         );

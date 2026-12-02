@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $song_id
  * @property string|null $lyrics
  * @property SectionType|null $type
+ * @property string|null $label
  * @property int|null $number
  * @property int $position
  * @property Carbon $created_at
@@ -24,7 +25,7 @@ class SongSection extends Model
 {
     use HasFactory, HasUuids;
 
-    protected $fillable = ['song_id', 'lyrics', 'type', 'number', 'position'];
+    protected $fillable = ['song_id', 'lyrics', 'type', 'label', 'number', 'position'];
 
     protected function casts(): array
     {

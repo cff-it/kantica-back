@@ -101,10 +101,10 @@ class PublicMassTest extends TestCase
                 'part'     => ['id' => $entry->id, 'name' => 'Entrée',],
                 'song'     => ['title' => 'Venez, divin Messie', 'author' => 'Abbé Pellegrin',],
                 'sections' => [
-                    ['type' => 'refrain', 'number' => null, 'text' => "Venez, divin Messie,\nSauver nos jours infortunés ;",],
-                    ['type' => 'couplet', 'number' => 1, 'text' => 'Ah ! descendez, hâtez vos pas ;',],
-                    ['type' => 'refrain', 'number' => null, 'text' => "Venez, divin Messie,\nSauver nos jours infortunés ;",],
-                    ['type' => 'couplet', 'number' => 2, 'text' => 'Ah ! désarmez votre courroux ;',],
+                    ['type' => 'refrain', 'number' => null, 'label' => 'Refrain', 'text' => "Venez, divin Messie,\nSauver nos jours infortunés ;",],
+                    ['type' => 'couplet', 'number' => 1, 'label' => 'Couplet 1', 'text' => 'Ah ! descendez, hâtez vos pas ;',],
+                    ['type' => 'refrain', 'number' => null, 'label' => 'Refrain', 'text' => "Venez, divin Messie,\nSauver nos jours infortunés ;",],
+                    ['type' => 'couplet', 'number' => 2, 'label' => 'Couplet 2', 'text' => 'Ah ! désarmez votre courroux ;',],
                 ],
             ],]);
     }

@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\SongSection;
+use App\Support\SectionLabels;
 use App\Support\VerseNumbering;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -27,9 +28,11 @@ class SongResource extends JsonResource
     }
 
     /**
-     * Sections dans l'ordre de saisie. `number` est le numéro saisi (Couplet 1, 2, 3) : null s'il n'y en a pas ; c'est
-     * lui que relit le formulaire de modification. `display_number` est le numéro de la pastille de la fiche (KAN-25) :
-     * le numéro saisi, sinon la suite du couplet précédent, et null pour un refrain ou un pont (voir VerseNumbering).
+     * Strophes dans l'ordre de saisie. `number` est le numéro saisi (Couplet 1, 2, 3) : null s'il n'y en a pas ; c'est
+     * lui que relit le formulaire de modification, comme `label` (libellé saisi d'une strophe « autre », KAN-97).
+     * `display_number` est le numéro affiché : le numéro saisi, sinon la suite du couplet précédent, ou du refrain
+     * précédent quand il y en a plusieurs (voir VerseNumbering). `display_label` est le libellé affiché au-dessus de la
+     * strophe : « Couplet 2 », « Refrain », « Pont » (voir SectionLabels).
      *
      * @return list<array<string, mixed>>
      */
@@ -37,13 +40,16 @@ class SongResource extends JsonResource
     {
         $sections = $this->sections->values();
         $displayNumbers = VerseNumbering::displayNumbers($sections);
+        $displayLabels = SectionLabels::of($sections);
 
         return $sections->map(fn (SongSection $section, int $index) => [
             'id'             => $section->id,
             'uuid'           => $section->uuid,
             'type'           => $section->type,
+            'label'          => $section->label,
             'number'         => $section->number,
             'display_number' => $displayNumbers[$index],
+            'display_label'  => $displayLabels[$index],
             'text'           => $section->lyrics,
             'position'       => $section->position,
         ])->all();

@@ -109,12 +109,12 @@ class MassProgramTest extends TestCase
             ->assertJsonPath('data.slides', []);
     }
 
-    // Numéro de la pastille de la fiche (numéro saisi, puis la suite), et pont
+    // Libellés de la fiche (KAN-97) : numéro saisi puis la suite, et une strophe « autre » sous son libellé
     public function test_section_labels_follow_the_song_sheet(): void
     {
         $song = $this->song('Alma Redemptoris Mater', [
             [SectionType::Verse, 'Alma Redemptoris Mater,', 3,],
-            [SectionType::Bridge, 'Ave, Regina caelorum,',],
+            [SectionType::Other, 'Ave, Regina caelorum,', null, 'Pont',],
             [SectionType::Verse, 'Tu quae genuisti,',],
         ]);
         $this->assignSong($this->mass, 'Envoi', $song);
@@ -123,7 +123,24 @@ class MassProgramTest extends TestCase
         $response = $this->getJson("/api/masses/{$this->mass->id}/program")->assertOk();
 
         $this->assertSame(['Envoi · Couplet 3', 'Envoi · Pont', 'Envoi · Couplet 4',], array_column($response->json('data.slides'), 'label'));
-        $response->assertJsonPath('data.parts.6.summary', 'C3 · P · C4');
+        $response->assertJsonPath('data.parts.6.summary', 'C3 · Pont · C4');
+    }
+
+    // Plusieurs refrains : « Refrain 1 », « Refrain 2 » sur les diapositives, « R1 », « R2 » dans le résumé (KAN-97)
+    public function test_several_choruses_are_numbered_on_the_slides(): void
+    {
+        $song = $this->song('Litanies', [
+            [SectionType::Chorus, 'Kyrie eleison',],
+            [SectionType::Verse, 'Christe audi nos',],
+            [SectionType::Chorus, 'Christe eleison',],
+        ]);
+        $this->assignSong($this->mass, 'Envoi', $song);
+        Sanctum::actingAs($this->member);
+
+        $response = $this->getJson("/api/masses/{$this->mass->id}/program")->assertOk();
+
+        $this->assertSame(['Envoi · Refrain 1', 'Envoi · Couplet 1', 'Envoi · Refrain 2',], array_column($response->json('data.slides'), 'label'));
+        $response->assertJsonPath('data.parts.6.summary', 'R1 · C1 · R2');
     }
 
     // Section trop longue : réduite puis continuée sur une autre diapositive, avec le même surtitre et la même taille
@@ -243,7 +260,7 @@ class MassProgramTest extends TestCase
     }
 
     /**
-     * @param  list<array{0: SectionType, 1: string, 2?: int}>  $sections  [type, paroles, numéro saisi]
+     * @param  list<array{0: SectionType, 1: string, 2?: int|null, 3?: string}>  $sections  [type, paroles, numéro saisi, libellé]
      */
     private function song(string $title, array $sections): Song
     {
@@ -254,6 +271,7 @@ class MassProgramTest extends TestCase
                 'type'     => $section[0],
                 'lyrics'   => $section[1],
                 'number'   => $section[2] ?? null,
+                'label'    => $section[3] ?? null,
                 'position' => $position,
             ]);
         }

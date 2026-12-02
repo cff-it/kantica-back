@@ -5,6 +5,7 @@ namespace App\Actions\Mass;
 use App\DTOs\Mass\PublicLyricsDTO;
 use App\Models\MassPart;
 use App\Repositories\MassRepository;
+use App\Support\SectionLabels;
 use App\Support\VerseNumbering;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
@@ -28,6 +29,7 @@ readonly class ShowPublicMassLyricsAction
 
         $sections = $massSong->song->sections->values();
         $numbers = array_combine($sections->pluck('id')->all(), VerseNumbering::displayNumbers($sections));
+        $labels = array_combine($sections->pluck('id')->all(), SectionLabels::of($sections));
         $byId = $sections->keyBy('id');
         $lyrics = [];
 
@@ -41,6 +43,8 @@ readonly class ShowPublicMassLyricsAction
             $lyrics[] = [
                 'type'   => $section->type?->value,
                 'number' => $numbers[$section->id],
+                // Libellé affiché au-dessus de la strophe (KAN-97) : « Couplet 2 », « Refrain », « Pont »
+                'label'  => $labels[$section->id],
                 'text'   => (string) $section->lyrics,
             ];
         }

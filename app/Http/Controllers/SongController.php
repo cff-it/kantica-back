@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Song\CreateSongAction;
 use App\Actions\Song\DeleteSongAction;
+use App\Actions\Song\ListSectionLabelsAction;
 use App\Actions\Song\ListSongsAction;
 use App\Actions\Song\ShowSongAction;
 use App\Actions\Song\UpdateSongAction;
@@ -28,6 +29,12 @@ class SongController extends Controller
         return SongListItemResource::collection($list->songs)->additional([
             'meta' => ['songs_count' => $list->songsCount,],
         ]);
+    }
+
+    // Libellés des strophes « autre » déjà utilisés (KAN-97) : `{data: ["Pont", "Coda"]}`, pour le formulaire de l'admin
+    public function sectionLabels(ListSectionLabelsAction $action): JsonResponse
+    {
+        return response()->json(['data' => $action(),]);
     }
 
     // Le cantique avec ses sections et son historique d'usage (voir SongDetailResource)

@@ -45,6 +45,7 @@ readonly class SyncSongSectionsAction
         foreach ($sections as $position => $section) {
             $attributes = [
                 'type'     => $section->type,
+                'label'    => $section->label,
                 'number'   => $section->number,
                 'lyrics'   => $section->text,
                 'position' => $position,

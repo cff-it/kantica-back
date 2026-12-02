@@ -119,6 +119,10 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
         // FormRequests le vérifient aussi (UpdateSongRequest avec le cantique, lu grâce à la contrainte de `{song}`)
         Route::post('/', [SongController::class, 'store'])
             ->can('create', Song::class);
+        // Libellés des strophes « autre » déjà utilisés (KAN-97), pour le formulaire : admin, comme la saisie d'un chant.
+        // Le segment fixe ne peut pas être pris pour `{song}`, limité à des chiffres
+        Route::get('/section-labels', [SongController::class, 'sectionLabels'])
+            ->can('update', Song::class);
         // Un cantique se lit avec le même droit que la liste : un compte sans rôle reçoit un 403, avant tout 404
         Route::get('/{song}', [SongController::class, 'show'])
             ->can('viewAny', Song::class);

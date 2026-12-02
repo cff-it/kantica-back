@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Enums\SectionType;
 use App\Models\MassSongSection;
 use App\Models\Song;
 use App\Models\SongSection;
@@ -67,5 +68,26 @@ class SongSectionRepository
         }
 
         $song->sections()->whereIn('id', $ids)->delete();
+    }
+
+    /**
+     * Libellés des strophes « autre » déjà saisis (KAN-97), proposés par le formulaire d'un chant : chacun une fois, du plus
+     * utilisé au moins utilisé, puis par ordre alphabétique. 50 au plus.
+     *
+     * @return list<string>
+     */
+    public function otherLabels(): array
+    {
+        return SongSection::query()
+            ->where('type', SectionType::Other->value)
+            ->whereNotNull('label')
+            ->select('label')
+            ->selectRaw('COUNT(*) AS uses')
+            ->groupBy('label')
+            ->orderByDesc('uses')
+            ->orderBy('label')
+            ->limit(50)
+            ->pluck('label')
+            ->all();
     }
 }

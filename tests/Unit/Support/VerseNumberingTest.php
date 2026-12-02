@@ -8,7 +8,7 @@ use App\Support\VerseNumbering;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-// Numéro de la pastille des couplets sur la fiche du cantique (KAN-25)
+// Numéro affiché des strophes (KAN-25, étendu aux refrains par KAN-97)
 class VerseNumberingTest extends TestCase
 {
     /**
@@ -65,9 +65,26 @@ class VerseNumberingTest extends TestCase
                 [[SectionType::Verse, 999,], [SectionType::Verse,],],
                 [999, 1000,],
             ],
-            'refrain et pont sans pastille, même numérotés' => [
-                [[SectionType::Verse,], [SectionType::Chorus, 2,], [SectionType::Bridge, 7,], [SectionType::Verse,],],
-                [1, null, null, 2,],
+            // KAN-97 : un numéro saisi s'affiche aussi pour un refrain ou une strophe « autre », sans interrompre les couplets
+            'refrain et strophe autre numérotés' => [
+                [[SectionType::Verse,], [SectionType::Chorus, 2,], [SectionType::Other, 7,], [SectionType::Verse,],],
+                [1, 2, 7, 2,],
+            ],
+            'refrain unique sans numéro' => [
+                [[SectionType::Chorus,], [SectionType::Verse,],],
+                [null, 1,],
+            ],
+            'plusieurs refrains numérotés d\'après leur ordre' => [
+                [[SectionType::Chorus,], [SectionType::Verse,], [SectionType::Chorus,], [SectionType::Verse,], [SectionType::Chorus,],],
+                [1, 1, 2, 2, 3,],
+            ],
+            'un refrain numéroté relance la suite des refrains' => [
+                [[SectionType::Chorus, 3,], [SectionType::Chorus,],],
+                [3, 4,],
+            ],
+            'strophe autre sans numéro' => [
+                [[SectionType::Other,], [SectionType::Verse,],],
+                [null, 1,],
             ],
         ];
     }

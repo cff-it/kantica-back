@@ -7,10 +7,12 @@ use App\Models\MassSongSection;
 use App\Models\SongSection;
 use Illuminate\Support\Collection;
 
-// Résumé de l'ordre de chant d'un cantique de messe (KAN-7 et KAN-17) : « R · C1 · R · C2 », sur la carte de chaque partie
-// de la composition, puis repris par la prévisualisation (US-20) et le PPTX (US-19). Seules les sections cochées comptent.
-// Un cantique d'une seule section (Kyrie ou Sanctus grégorien, par exemple) se résume « Texte complet », comme sur la
-// maquette. Le numéro d'un couplet est celui de sa pastille sur la fiche (VerseNumbering)
+// Résumé de l'ordre de chant d'un chant de messe (KAN-7 et KAN-17) : « R · C1 · R · C2 », sur la carte de chaque partie
+// de la composition, puis repris par la prévisualisation (US-20) et le PPTX (US-19). Seules les strophes cochées comptent.
+// Un chant d'une seule strophe (Kyrie ou Sanctus grégorien, par exemple) se résume « Texte complet », comme sur la
+// maquette. Numéros de VerseNumbering : « C2 » pour un couplet, « R » pour un refrain unique, « R1 », « R2 » quand le chant
+// en a plusieurs ; une strophe « autre » s'écrit avec son libellé entier, « Pont » ou « Pont 2 » (décision du cadrage de
+// KAN-97, plus lisible qu'une abréviation)
 final class SectionOrderSummary
 {
     public const string FULL_TEXT = 'Texte complet';
@@ -23,6 +25,7 @@ final class SectionOrderSummary
     {
         $sections = $sections->values();
         $numbers = array_combine($sections->pluck('id')->all(), VerseNumbering::displayNumbers($sections));
+        $displayLabels = array_combine($sections->pluck('id')->all(), SectionLabels::of($sections));
         $byId = $sections->keyBy('id');
         $labels = [];
 
@@ -34,9 +37,9 @@ final class SectionOrderSummary
             }
 
             $labels[] = match ($section->type) {
-                SectionType::Chorus => 'R',
+                SectionType::Chorus => 'R'.($numbers[$section->id] ?? ''),
                 SectionType::Verse  => 'C'.$numbers[$section->id],
-                default             => 'P',
+                default             => $displayLabels[$section->id],
             };
         }
 
