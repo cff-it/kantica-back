@@ -4,15 +4,17 @@ namespace App\Actions\Song;
 
 use App\Repositories\SongRepository;
 
-// Recalcule le texte de recherche (KAN-101) de tous les chants, depuis la base : migration qui crée les colonnes, jeu de
-// démonstration, commande `app:refresh-song-search` après une écriture faite hors de l'application (script, console).
-// Renvoie le nombre de chants traités
+// Texte de recherche (KAN-101) recalculé depuis la base. Par défaut, celui des seuls chants qui n'en ont pas encore
+// (`search_title` vide) : étape d'`app:deploy`, jouée à chaque démarrage du conteneur, qui remplit les colonnes créées par la
+// migration sans tout recalculer ni verrouiller à chaque fois (revue de la PR). `$all` : tous les chants, pour la commande
+// `app:refresh-song-search` (après une écriture faite hors de l'application) et le jeu de démonstration. Renvoie le nombre
+// de chants traités
 readonly class RefreshSongSearchAction
 {
     public function __construct(private SongRepository $songs) {}
 
-    public function __invoke(): int
+    public function __invoke(bool $all = false): int
     {
-        return $this->songs->refreshAllSearch();
+        return $this->songs->refreshAllSearch($all);
     }
 }

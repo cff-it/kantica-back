@@ -200,13 +200,15 @@ class SongSearchTest extends TestCase
     }
 
     // La migration ne fait que créer les colonnes, sans dépendre du code de l'application (revue de la PR) : `app:deploy`
-    // les remplit, à chaque déploiement
-    public function test_the_deployment_fills_the_search_text(): void
+    // remplit le texte des chants qui n'en ont pas encore, sans recalculer les autres à chaque démarrage
+    public function test_the_deployment_fills_the_songs_without_search_text(): void
     {
         $this->song(['title' => 'Gloria', 'sections' => [['type' => 'couplet', 'text' => 'Et in terra pax',],],]);
         $migration = require database_path('migrations/2026_12_02_000006_add_search_columns_to_songs_table.php');
         $migration->down();
         $migration->up();
+        $this->song(['title' => 'Kyrie', 'sections' => [['type' => 'couplet', 'text' => 'Eleison',],],]);
+        DB::table('songs')->where('title', 'Kyrie')->update(['search_lyrics' => 'texte laisse tel quel',]);
 
         $this->assertNotFound('pax', 'gloria');
 
@@ -214,7 +216,39 @@ class SongSearchTest extends TestCase
             ->expectsOutputToContain('Texte de recherche des chants')
             ->assertSuccessful();
 
-        $this->assertFound('pax', 'gloria');
+        $this->assertFound('pax', 'gloria', 'laisse');
+        $this->assertNotFound('eleison');
+
+        $this->artisan('app:refresh-song-search')->assertSuccessful();
+
+        $this->assertFound('eleison');
+        $this->assertNotFound('laisse');
+    }
+
+    // Une recherche dont il ne reste aucun mot une fois normalisée ne trouve rien, plutôt que tout le répertoire
+    public function test_a_search_without_usable_characters_finds_nothing(): void
+    {
+        $this->song(['title' => 'Gloria',]);
+
+        $this->assertNotFound('🎵🎶');
+        $this->signIn($this->member);
+        $this->getJson('/api/songs?search='.urlencode('🎵'))->assertOk()->assertJsonPath('meta.total', 0)->assertJsonPath('meta.songs_count', 1);
+    }
+
+    // Un chant lu en partie (`select`) puis enregistré garde son texte : l'observateur ne recalcule que ce qui change et a
+    // été lu (revue de la PR)
+    public function test_a_partially_loaded_song_keeps_its_search_text(): void
+    {
+        $id = $this->song(['title' => 'Gloria', 'author' => 'Grégorien', 'aliases' => ['De Angelis',],]);
+
+        Song::query()->select(['id', 'mass_setting_id',])->findOrFail($id)->forceFill(['mass_setting_id' => null,])->save();
+        $this->assertFound('gloria', 'gregorien', 'angelis');
+
+        $partial = Song::query()->select(['id', 'title',])->findOrFail($id);
+        $partial->title = 'Gloria in excelsis';
+        $partial->save();
+
+        $this->assertFound('excelsis', 'gregorien', 'angelis');
     }
 
     // Seuls les 10 premiers mots distincts comptent (revue de la PR) : un onzième est ignoré, un mot répété compte une fois

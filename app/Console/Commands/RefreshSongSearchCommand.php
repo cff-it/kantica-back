@@ -15,7 +15,7 @@ class RefreshSongSearchCommand extends Command
 
     public function handle(RefreshSongSearchAction $refresh): int
     {
-        $this->info('Texte de recherche recalculé pour '.$refresh().' chant(s).');
+        $this->info('Texte de recherche recalculé pour '.$refresh(all: true).' chant(s).');
 
         return self::SUCCESS;
     }

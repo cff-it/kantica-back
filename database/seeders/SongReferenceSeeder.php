@@ -55,7 +55,7 @@ class SongReferenceSeeder extends Seeder
         }
 
         // Texte de recherche (KAN-101) : les catégories viennent d'être posées hors des actions
-        app(RefreshSongSearchAction::class)();
+        app(RefreshSongSearchAction::class)(all: true);
 
         $this->command?->info(
             $created.' chant(s) de démonstration créé(s), '.$categorized.' catégorie(s) posée(s), '.Song::count().' au répertoire.',

@@ -8,6 +8,8 @@ use App\Models\Libretto;
 use App\Models\Song;
 use App\Repositories\SongRepository;
 use App\Support\SongSearchText;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Pagination\Paginator;
 
 readonly class ListSongsAction
 {
@@ -39,6 +41,17 @@ readonly class ListSongsAction
         $terms = filled($dto->search)
             ? array_slice(array_values(array_unique(SongSearchText::terms($dto->search))), 0, self::MAX_TERMS)
             : [];
+
+        // Une recherche dont il ne reste aucun mot une fois normalisée (émojis, signes que la translittération retire) ne
+        // trouve rien, plutôt que tout le répertoire (revue de la PR)
+        if (filled($dto->search) && $terms === []) {
+            return new SongListResultDTO(
+                songs: (new LengthAwarePaginator([], 0, self::PER_PAGE, $dto->page, ['path' => Paginator::resolveCurrentPath(),]))
+                    ->withQueryString(),
+                songsCount: $this->songs->count(),
+            );
+        }
+
         $page = $this->songs->pageForList($terms, $dto->categoryId, $dto->librettoId, $dto->massSettingId, $dto->page, self::PER_PAGE);
 
         if ($terms !== []) {

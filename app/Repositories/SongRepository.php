@@ -126,10 +126,10 @@ class SongRepository
         ));
     }
 
-    // Tous les chants, par lots de 200 ; renvoie leur nombre
-    public function refreshAllSearch(): int
+    // Tous les chants, ou ceux qui n'ont pas encore de texte (`$all` faux), par lots de 200 ; renvoie leur nombre
+    public function refreshAllSearch(bool $all = true): int
     {
-        $ids = Song::query()->orderBy('id')->pluck('id');
+        $ids = Song::query()->when(!$all, fn (Builder $songs) => $songs->where('search_title', ''))->orderBy('id')->pluck('id');
         $ids->chunk(200)->each(fn ($chunk) => $this->refreshSearch($chunk->values()->all()));
 
         return $ids->count();
