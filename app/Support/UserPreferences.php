@@ -25,11 +25,18 @@ final class UserPreferences
     public static function withDefaults(?array $stored): array
     {
         $stored ??= [];
+        $columns = $stored['song_list_columns'] ?? null;
+        $theme = $stored['theme'] ?? null;
+        $size = $stored['lyrics_size'] ?? null;
 
+        // Une valeur rangée invalide (écriture hors de l'application, colonne retirée depuis) revient à sa valeur par défaut
+        // plutôt que de faire échouer la lecture (revue de la PR)
         return [
-            'song_list_columns' => array_values($stored['song_list_columns'] ?? SongListColumn::defaults()),
-            'theme'             => $stored['theme'] ?? null,
-            'lyrics_size'       => $stored['lyrics_size'] ?? null,
+            'song_list_columns' => is_array($columns)
+                ? array_values(array_unique(array_filter($columns, fn ($column) => is_string($column) && SongListColumn::tryFrom($column) !== null)))
+                : SongListColumn::defaults(),
+            'theme'       => in_array($theme, ['light', 'dark',], true) ? $theme : null,
+            'lyrics_size' => is_int($size) && $size >= self::LYRICS_SIZE_MIN && $size <= self::LYRICS_SIZE_MAX ? $size : null,
         ];
     }
 }

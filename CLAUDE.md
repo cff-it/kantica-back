@@ -467,7 +467,8 @@ public function toDTO(): CheckInDTO
   de la liste du répertoire, énumération `SongListColumn` : `author`, `categories`, `mass_setting`, `reference`, `last_sung` ;
   **auteur et catégories par défaut**, décision du cadrage), `theme` (`light`, `dark`, ou null tant que l'écran n'a pas
   enregistré celui du navigateur), `lyrics_size` (cran de -3 à 4 de la taille des paroles, ou null de même). Propres à chaque
-  personne (décision du cadrage) ; elles ne règlent que la liste, la fiche montre tout.
+  personne (décision du cadrage) ; elles ne règlent que la liste, la fiche montre tout. Une valeur rangée invalide (écriture
+  hors de l'application, colonne retirée depuis) revient à sa valeur par défaut, sans erreur (revue de la PR).
 - **Routes** (groupe `account.active`, le compte du jeton, aucun identifiant dans l'adresse) : `GET /api/me/preferences`
   (`ShowPreferencesAction`) et `PATCH /api/me/preferences` (`UpdatePreferencesAction`, `UpdatePreferencesRequest`) : seules
   les clés envoyées changent ; une clé inconnue est refusée (422 « Cette préférence n'existe pas. ») ; colonnes connues et
@@ -477,7 +478,9 @@ public function toDTO(): CheckInDTO
   latérale, la liste depuis « Préférences ») passent l'un après l'autre. Réponse : `UserPreferencesResource`.
 - **Liste du répertoire** : chaque ligne porte `last_sung_at` (« 2026-11-29 » ou null), la date de la messe la plus récente,
   jusqu'au jour de la chorale compris, où le chant a été chanté : sous-requête de `SongRepository::pageForList`, comparée au
-  lendemain (sous SQLite, la date est rangée avec une heure). La messe chantée y était déjà (`mass_setting`, KAN-99).
+  lendemain (sous SQLite, la date est rangée avec une heure). La messe chantée y était déjà (`mass_setting`, KAN-99). Toujours
+  renvoyée, que la colonne soit choisie ou non : le front affiche ce que la personne a choisi, et la sous-requête ne coûte
+  qu'une requête pour la page (pas dans le comptage de la pagination).
 - **Vérifié** : `PreferencesTest` (valeurs par défaut, enregistrement clé par clé, chacun les siennes, huit saisies
   invalides dont une clé inconnue, thème et taille remis à null, invité et compte en attente, verrou sous PostgreSQL),
   `SongLastSungTest` (dernière messe jusqu'au jour compris, messe à venir ignorée, requêtes constantes), `ListSongsTest`

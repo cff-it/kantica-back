@@ -102,6 +102,29 @@ class PreferencesTest extends TestCase
         $this->assertNull($this->member->fresh()->preferences);
     }
 
+    // Une valeur rangée invalide (écriture hors de l'application, colonne retirée depuis) revient à sa valeur par défaut, sans
+    // erreur 500 (revue de la PR)
+    public function test_invalid_stored_values_fall_back_to_the_defaults(): void
+    {
+        DB::table('users')->where('id', $this->member->id)->update([
+            'preferences' => json_encode(['song_list_columns' => 'author', 'theme' => 'blue', 'lyrics_size' => 12,]),
+        ]);
+        Sanctum::actingAs($this->member);
+
+        $this->getJson('/api/me/preferences')
+            ->assertOk()
+            ->assertExactJson(['data' => ['song_list_columns' => ['author', 'categories',], 'theme' => null, 'lyrics_size' => null,],]);
+
+        DB::table('users')->where('id', $this->member->id)->update([
+            'preferences' => json_encode(['song_list_columns' => ['author', 'notes', 'author', 7,],]),
+        ]);
+
+        $this->patchJson('/api/me/preferences', ['theme' => 'dark',])
+            ->assertOk()
+            ->assertJsonPath('data.song_list_columns', ['author',])
+            ->assertJsonPath('data.theme', 'dark');
+    }
+
     // Une taille envoyée en chaîne est rangée et renvoyée en entier (revue de la PR)
     public function test_the_lyrics_size_is_stored_as_an_integer(): void
     {
