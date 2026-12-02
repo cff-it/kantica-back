@@ -4,6 +4,7 @@ namespace Tests\Feature\Song;
 
 use App\Actions\Song\DeleteSongAction;
 use App\Actions\Song\DeleteSongScoreAction;
+use App\Actions\Song\StoreSongScoreAction;
 use App\Enums\RoleName;
 use App\Models\Song;
 use App\Models\SongScore;
@@ -11,6 +12,7 @@ use App\Models\User;
 use App\Repositories\SongScoreRepository;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -88,6 +90,20 @@ class SongScoresTest extends TestCase
         $this->assertStringContainsString('filename="Gloria \\"de Angelis\\" - e.pdf"', $disposition);
         $this->assertStringContainsString("filename*=utf-8''Gloria%20%22de%20Angelis%22%20%E2%80%93%20%C3%A9.pdf", $disposition);
         $this->assertNotNull($empty->json('data.url'));
+    }
+
+    // Le fichier est rangé avant la transaction (il ne tient pas le verrou du chant, revue de la PR) : si la ligne n'est pas
+    // écrite (ici, un déposant inconnu refusé par la clé étrangère), il est retiré
+    public function test_the_file_is_removed_when_the_score_is_not_saved(): void
+    {
+        try {
+            app(StoreSongScoreAction::class)($this->song->id, self::upload('Gloria.pdf', self::PDF), 'Gloria.pdf', 999999);
+            $this->fail('Le dépôt aurait dû échouer.');
+        } catch (QueryException) {
+        }
+
+        $this->assertSame(0, SongScore::count());
+        $this->assertSame([], Storage::disk('local')->allFiles());
     }
 
     // Vrais fichiers (pas les faux de Laravel, dont le type vient du nom) : le type est lu dans le contenu

@@ -472,8 +472,9 @@ public function toDTO(): CheckInDTO
     type reconnu **sur le contenu** (`mimes` passe par finfo : un texte renommé en `.pdf` est refusé). Rangée sur le disque des
     partitions (`kantica.scores.disk`, `KANTICA_SCORES_DISK`, `local` par défaut : sa racine `storage/app/private` est sur le
     volume durable de la préprod ; `s3` plus tard), sous `scores/{uuid du chant}/` et un nom aléatoire
-    (`SongScoreRepository::storeFile`, seul à écrire sur ce disque avec `deleteFiles`). Le chant est verrouillé ; si la ligne
-    n'est pas écrite, le fichier rangé est retiré. Le nom affiché est celui du fichier choisi, nettoyé
+    (`SongScoreRepository::storeFile`, seul à écrire sur ce disque avec `deleteFiles`), **avant** la transaction : son
+    écriture (10 Mo, vers S3 plus tard) ne tient pas le verrou du chant (revue de la PR). La ligne est créée chant
+    verrouillé ; si elle n'est pas écrite (chant supprimé entre-temps, erreur), le fichier rangé est retiré. Le nom affiché est celui du fichier choisi, nettoyé
     (`StoreSongScoreRequest::scoreName`, revue de la PR) : blancs changés en espaces, caractères de contrôle et de mise en
     forme invisibles retirés (un U+202E inverserait l'affichage, « fdp.exe » se lisant « exe.pdf »), espaces réduits, 255
     caractères au plus, « partition.pdf » s'il n'en reste rien ; guillemets et accents restent (Symfony les échappe dans
@@ -507,7 +508,10 @@ public function toDTO(): CheckInDTO
   url}` ou `null`, bouton « Partition », jamais une partition masquée, même pour l'admin) ; lus en deux requêtes pour toute la
   liste.
 - `LinkType` et `SongLink` déclarent `uniqueIds()` (`HasUuids` visait la clé `id`, défaut relevé par KAN-38).
-- nginx du back : `client_max_body_size 40m` et PHP 40 Mo suffisent ; le front monte sa limite à 12 Mo (PR front).
+- nginx du back : `client_max_body_size 40m` et PHP 40 Mo suffisent ; le front monte sa limite à 12 Mo (PR front). Le nginx
+  local (`docker/nginx/nginx.conf`) n'avait pas de limite, donc 1 Mo par défaut (413 sur une partition de 2 Mo, constaté à
+  l'écran, et sur un import Excel de plus de 1 Mo) : 40 Mo comme la préprod, `docker exec kantica-back-nginx nginx -s reload`
+  pour le prendre en compte.
 - Requêtes Bruno `songs/scores-upload` (fichier `songs/partition.pdf` de la collection), `scores-mask`, `scores-delete` ;
   `create`, `update`, `show`, `list` documentées.
 - **Vérifié** : `SongLinksTest` (ajout, gardés sans la clé, remplacés, retirés, huit saisies invalides dont `http`,
@@ -520,7 +524,7 @@ public function toDTO(): CheckInDTO
   erreurs de l'onglet en français, fichiers gardés quand la suppression d'un chant ou d'une partition est annulée et retirés
   seulement à la validation d'une transaction englobante, ces deux tests échouant sur l'ancien code ; après la troisième :
   en-tête `nosniff`, échec de suppression journalisé ; après la quatrième : nom nettoyé, guillemets et accents portés par
-  l'en-tête de l'onglet), `DeleteSongTest`
+  l'en-tête de l'onglet ; après la cinquième : fichier retiré quand la ligne n'est pas écrite), `DeleteSongTest`
   (verrou du chant sous PostgreSQL) ; suite complète sous SQLite (1447 réussis, 8 ignorés, avant la seconde revue),
   `tests/Feature/Song`, `tests/Feature/Mass` et les livrets sous PostgreSQL (653 réussis), ces fichiers sous SQLite et
   PostgreSQL après la seconde revue, `pint --test` ; migration jouée sur la base de dev. **Non vérifié** : le disque de
