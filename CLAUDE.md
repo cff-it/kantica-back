@@ -1003,7 +1003,10 @@ public function toDTO(): CheckInDTO
   numéro compris ; majuscules acceptées, comparées en minuscules). `Route::bind('mass', …)` (`AppServiceProvider`) le traduit
   en identifiant avant le contrôleur, par `MassRepository::idForUuid` ; contrôleurs, requêtes et actions travaillent
   toujours sur l'identifiant, sans changement. La traduction ne lève jamais d'erreur : un UUID inconnu donne 0, que les
-  actions refusent ensuite (404). `SubstituteBindings` passe avant le `can` de la route (ordre de priorité de Laravel) : ne
+  actions refusent ensuite (404). Une valeur qui n'est pas un UUID donne 0 sans requête (sous PostgreSQL, la comparaison avec
+  la colonne `uuid` finirait en erreur 500). **Le `Route::bind` vaut pour toute route qui nomme un paramètre `{mass}`** : une
+  nouvelle route doit garder la contrainte de forme du groupe, et son action lire la messe (`findOrFail`), sinon elle
+  travaillerait sur 0 au lieu de répondre 404 (revue de la PR). `SubstituteBindings` passe avant le `can` de la route (ordre de priorité de Laravel) : ne
   pas lever de 404 dans cette traduction, sinon un compte sans rôle saurait si la messe existe (403 avant tout 404, testé).
   Une requête de plus par appel (index unique).
 - **Réponses** : `uuid` dans `MassResource` (liste, fiche, création, modification, duplication), dans le programme
@@ -1013,18 +1016,20 @@ public function toDTO(): CheckInDTO
   `/{uuid}/parts/{part}` (programme et paroles de KAN-11, mêmes réponses : rien sur les membres, ni identifiant, ni note).
   UUID inconnu : 404 ; **brouillon : 404 avec `code: "MASS_NOT_PUBLISHED"`** (« Ce programme n'est pas encore publié. »,
   `MassNotPublishedException`, sans rien de la messe), pour que la page publique le dise au lieu de « introuvable ». Le
-  statut est contrôlé par l'action (statut rangé `ready`, qui couvre « terminé ») ; la messe n'est lue qu'une fois
-  (`findByUuidForPublic`).
+  statut (rangé `ready`, qui couvre « terminé ») n'est contrôlé qu'à un endroit, `MassRepository::findPublishedByUuid`, qui
+  sert les deux lectures publiques (revue de la PR) ; la messe n'est lue qu'une fois.
 - **Anciens liens** (KAN-11, `/public/masses/{jeton}` déjà envoyés) : `GET /api/public/masses/{token}` (jeton de 32
-  caractères alphanumériques) renvoie `{data: {uuid}}` (`PublicMassLinkResource`), quel que soit le statut : la nouvelle
-  adresse applique la règle du brouillon. 404 pour un jeton inconnu. `share_token` et `is_public` ne servent plus qu'à cela :
-  aucun jeton n'est plus créé (`MassRepository::setStatus` ne pose que le statut).
+  caractères alphanumériques) renvoie `{data: {uuid}}` (`PublicMassLinkResource`) pour un programme prêt ou terminé. Le lien
+  d'un brouillon ne mène nulle part, comme depuis KAN-110 : 404, sans son UUID (`findPublishedByShareToken`, revue de la PR) ;
+  jeton inconnu : 404. `share_token` et `is_public` ne servent plus qu'à cela : aucun jeton n'est plus créé
+  (`MassRepository::setStatus` ne pose que le statut).
 - Requêtes Bruno : `masses/*` par `{{massUuid}}` (rangé par `masses/create`), `public/mass` et `public/mass-lyrics` par
   `massUuid`, `public/legacy-link` (jeton à mettre dans `legacyShareToken`).
 - **Vérifié** : `MassAddressTest` (UUID à la création et dans la liste, routes par UUID et en majuscules, numéro refusé, UUID
   inconnu en 404 pour un membre et en 403 pour un compte sans rôle, copie avec son propre UUID, unicité, migration des messes
   existantes), `PublicMassTest` (lecture par UUID et en majuscules, brouillon en 404 avec son code, UUID inconnu ou mal formé,
-  ancien lien vers l'UUID d'une messe prête comme d'un brouillon, une seule lecture de la messe, limite de 60 appels),
+  ancien lien vers l'UUID d'une messe prête, 404 pour celui d'un brouillon, une seule lecture de la messe, limite de 60
+  appels), valeur qui n'est pas un UUID jamais cherchée,
   `MassStatusTest` (programme prêt lisible à l'adresse, plus de jeton créé), tous les tests des messes passés aux UUID.
 
 ### Programme et PPTX d'une messe (KAN-5, KAN-19)

@@ -5,6 +5,7 @@ namespace Tests\Feature\Mass;
 use App\Enums\RoleName;
 use App\Models\Mass;
 use App\Models\User;
+use App\Repositories\MassRepository;
 use Carbon\Carbon;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Database\Migrations\Migration;
@@ -109,6 +110,19 @@ class MassAddressTest extends TestCase
         $this->assertMatchesRegularExpression(self::UUID, $uuid);
         $this->assertNotSame($this->mass->uuid, $uuid);
         $this->getJson("/api/masses/{$uuid}")->assertOk()->assertJsonPath('data.liturgical_name', '2e dimanche de l\'Avent');
+    }
+
+    // La traduction de `{mass}` ne cherche jamais une valeur qui n'est pas un UUID : sous PostgreSQL, la comparaison avec la
+    // colonne `uuid` finirait en erreur 500 (revue de la PR : une route future sans la contrainte de forme du groupe)
+    public function test_a_value_that_is_not_a_uuid_is_never_looked_up(): void
+    {
+        DB::enableQueryLog();
+
+        $this->assertNull(app(MassRepository::class)->idForUuid('42'));
+        $this->assertNull(app(MassRepository::class)->idForUuid('pas-un-uuid'));
+        $this->assertSame([], DB::getQueryLog());
+        $this->assertSame($this->mass->id, app(MassRepository::class)->idForUuid(strtoupper($this->mass->uuid)));
+        DB::disableQueryLog();
     }
 
     // L'UUID est unique en base

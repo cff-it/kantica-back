@@ -6,6 +6,7 @@ use App\DTOs\Mass\MassSectionOrderItemDTO;
 use App\Enums\MassPeriod;
 use App\Enums\MassRoleName;
 use App\Enums\MassStatus;
+use App\Exceptions\MassNotPublishedException;
 use App\Models\Mass;
 use App\Models\MassPart;
 use App\Models\MassPartType;
@@ -50,9 +51,15 @@ class MassRepository
     }
 
     // Identifiant de la messe dont l'adresse porte cet UUID (KAN-105), `null` si aucune ne le porte. Les UUID sont rangés en
-    // minuscules : une adresse en majuscules désigne la même messe
+    // minuscules : une adresse en majuscules désigne la même messe. Une valeur qui n'est pas un UUID donne `null` sans
+    // requête : comparée à la colonne `uuid` de PostgreSQL, elle finirait en erreur 500 (revue de la PR : une route future
+    // qui nommerait `{mass}` sans la contrainte de forme du groupe)
     public function idForUuid(string $uuid): ?int
     {
+        if (!Str::isUuid($uuid)) {
+            return null;
+        }
+
         $id = Mass::query()->where('uuid', Str::lower($uuid))->value('id');
 
         return $id === null ? null : (int) $id;
@@ -204,10 +211,11 @@ class MassRepository
     }
 
     // Messe lue sans connexion par l'UUID de son adresse (KAN-105), avec ses parties, leur chant et son ordre de chant
-    // (programme et paroles publiques). 404 si aucune ne le porte ; le statut est contrôlé par l'action
-    public function findByUuidForPublic(string $uuid): Mass
+    // (programme et paroles publiques). 404 si aucune ne le porte ; un brouillon (KAN-110) lève MassNotPublishedException
+    // (404 avec son code, rien de la messe). Le contrôle n'existe qu'ici, pour toutes les lectures publiques (revue de la PR)
+    public function findPublishedByUuid(string $uuid): Mass
     {
-        return Mass::query()
+        $mass = Mass::query()
             ->where('uuid', Str::lower($uuid))
             ->with([
                 'parts.type',
@@ -215,13 +223,25 @@ class MassRepository
                 'parts.massSong.sections',
             ])
             ->firstOrFail();
+
+        // Statut rangé : « prêt » couvre aussi un programme terminé (prêt, date passée), toujours lisible
+        if ($mass->status !== MassStatus::Ready) {
+            throw new MassNotPublishedException();
+        }
+
+        return $mass;
     }
 
     // Messe d'un ancien lien de partage (KAN-11, `/public/masses/{jeton}`), réduite à son UUID : le lien mène à la nouvelle
-    // adresse (KAN-105). 404 pour un jeton inconnu
-    public function findByShareToken(string $token): Mass
+    // adresse (KAN-105). Seulement pour un programme prêt ou terminé, comme avant (KAN-110) : 404 pour un brouillon, sans
+    // donner son UUID (revue de la PR), et pour un jeton inconnu
+    public function findPublishedByShareToken(string $token): Mass
     {
-        return Mass::query()->select(['id', 'uuid',])->where('share_token', $token)->firstOrFail();
+        return Mass::query()
+            ->select(['id', 'uuid',])
+            ->where('share_token', $token)
+            ->where('status', MassStatus::Ready)
+            ->firstOrFail();
     }
 
     // Programme d'une messe (KAN-5, KAN-19) : comme la composition, sans les thèmes des cantiques. Nombre de requêtes

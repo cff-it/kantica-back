@@ -164,8 +164,8 @@ class PublicMassTest extends TestCase
             ->assertJsonPath('code', 'MASS_NOT_PUBLISHED');
     }
 
-    // Un ancien lien de partage (KAN-11) donne l'UUID de la messe, et rien d'autre, quel que soit son statut : la nouvelle
-    // adresse applique elle-même la règle du brouillon
+    // Un ancien lien de partage (KAN-11) donne l'UUID d'un programme prêt ou terminé, et rien d'autre. Le lien d'un brouillon
+    // ne mène nulle part, comme depuis KAN-110 : 404, sans son UUID (revue de la PR)
     public function test_an_old_share_link_leads_to_the_mass_address(): void
     {
         $this->mass->refresh()->forceFill(['share_token' => str_repeat('a', 32),])->save();
@@ -173,7 +173,9 @@ class PublicMassTest extends TestCase
         $draft->forceFill(['share_token' => str_repeat('b', 32),])->save();
 
         $this->getJson('/api/public/masses/'.str_repeat('a', 32))->assertOk()->assertExactJson(['data' => ['uuid' => $this->uuid,],]);
-        $this->getJson('/api/public/masses/'.str_repeat('b', 32))->assertOk()->assertExactJson(['data' => ['uuid' => $draft->uuid,],]);
+        $this->getJson('/api/public/masses/'.str_repeat('b', 32))
+            ->assertNotFound()
+            ->assertDontSee($draft->uuid);
         $this->getJson('/api/public/masses/'.str_repeat('c', 32))->assertNotFound();
         $this->getJson('/api/public/masses/'.str_repeat('d', 33))->assertNotFound();
     }

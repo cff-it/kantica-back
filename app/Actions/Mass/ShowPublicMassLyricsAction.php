@@ -3,8 +3,6 @@
 namespace App\Actions\Mass;
 
 use App\DTOs\Mass\PublicLyricsDTO;
-use App\Enums\MassStatus;
-use App\Exceptions\MassNotPublishedException;
 use App\Models\MassPart;
 use App\Repositories\MassRepository;
 use App\Support\SectionLabels;
@@ -22,14 +20,8 @@ readonly class ShowPublicMassLyricsAction
 
     public function __invoke(string $uuid, int $partId): PublicLyricsDTO
     {
-        $mass = $this->masses->findByUuidForPublic($uuid);
-
-        if ($mass->status !== MassStatus::Ready) {
-            throw new MassNotPublishedException();
-        }
-
         /** @var MassPart|null $part */
-        $part = $mass->parts->firstWhere('id', $partId);
+        $part = $this->masses->findPublishedByUuid($uuid)->parts->firstWhere('id', $partId);
         $massSong = $part?->massSong;
 
         if ($massSong === null) {
