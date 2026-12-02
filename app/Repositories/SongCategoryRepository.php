@@ -20,6 +20,16 @@ class SongCategoryRepository
         return SongCategoryOrder::apply(SongCategory::query())->withCount('songs')->get();
     }
 
+    /**
+     * Nombre de ces catégories qui existent, en une requête (filtres du répertoire, KAN-102)
+     *
+     * @param  list<int>  $ids
+     */
+    public function countExisting(array $ids): int
+    {
+        return $ids === [] ? 0 : SongCategory::query()->whereKey($ids)->count();
+    }
+
     public function findById(int $id): SongCategory
     {
         return SongCategory::findOrFail($id);

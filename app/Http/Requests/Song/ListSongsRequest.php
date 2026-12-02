@@ -4,6 +4,8 @@ namespace App\Http\Requests\Song;
 
 use App\DTOs\Song\ListSongsDTO;
 use App\Http\Requests\Concerns\ValidatesPage;
+use App\Repositories\SongCategoryRepository;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -27,8 +29,8 @@ class ListSongsRequest extends FormRequest
             'category' => ['nullable', 'integer', 'min:1', 'max:999999999999999999', Rule::exists('song_categories', 'id'),],
             // Plusieurs catégories (KAN-102, fenêtre « Filtrer ») : « ou » dans une famille, « et » entre familles (décision
             // du cadrage) ; 20 au plus, comme sur un chant. `category` reste lu (ancien écran), ajouté à la liste
-            'categories'   => ['nullable', 'array', 'list', 'max:20',],
-            'categories.*' => ['integer', 'min:1', 'max:999999999999999999', 'distinct', Rule::exists('song_categories', 'id'),],
+            'categories'   => ['nullable', 'array', 'list', 'max:20', $this->categoriesRule(),],
+            'categories.*' => ['integer', 'min:1', 'max:999999999999999999', 'distinct',],
             // Livret choisi au-dessus du répertoire (KAN-96) : ses chants seulement, triés par page
             'libretto' => ['nullable', 'integer', 'min:1', 'max:999999999999999999', Rule::exists('libretti', 'id'),],
             // Messe chantée (KAN-99) : ses chants seulement
@@ -55,7 +57,6 @@ class ListSongsRequest extends FormRequest
             'categories.*.min'      => 'Une catégorie choisie est invalide.',
             'categories.*.max'      => 'Une catégorie choisie est invalide.',
             'categories.*.distinct' => 'Une catégorie est choisie deux fois.',
-            'categories.*.exists'   => 'Une catégorie choisie n\'existe pas.',
             'with_score.boolean'    => 'Le filtre « Avec partition » doit valoir 0 ou 1.',
             'with_video.boolean'    => 'Le filtre « Avec vidéo » doit valoir 0 ou 1.',
             'libretto.integer' => 'Le livret est invalide.',
@@ -68,6 +69,33 @@ class ListSongsRequest extends FormRequest
             'mass_setting.exists'  => 'Cette messe chantée n\'existe pas.',
             ...$this->pageMessages(),
         ];
+    }
+
+    // Catégories choisies (KAN-102) : toutes existantes, vérifiées en une requête plutôt qu'une par identifiant, et 20 au plus
+    // avec l'ancien `category` (revue de la PR). Les identifiants invalides sont laissés aux règles de `categories.*`
+    private function categoriesRule(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            if (!is_array($value)) {
+                return;
+            }
+
+            $ids = collect($value)
+                ->filter(fn ($id) => is_int($id) || (is_string($id) && preg_match('/^[1-9]\d{0,17}$/', $id) === 1))
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->values();
+
+            if (app(SongCategoryRepository::class)->countExisting($ids->all()) !== $ids->count()) {
+                $fail('Une catégorie choisie n\'existe pas.');
+            }
+
+            $legacy = $this->input('category');
+
+            if ($ids->push($legacy === null ? null : (int) $legacy)->filter()->unique()->count() > 20) {
+                $fail('On ne peut pas filtrer sur plus de 20 catégories.');
+            }
+        };
     }
 
     public function toDTO(): ListSongsDTO

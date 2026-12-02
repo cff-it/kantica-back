@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\Song;
 
+use App\DTOs\Song\ListSongsDTO;
 use App\Enums\RoleName;
 use App\Models\SongCategory;
 use App\Models\SongScore;
 use App\Models\User;
+use App\Repositories\SongRepository;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -113,7 +115,15 @@ class SongFiltersTest extends TestCase
         return [
             'pas une liste'      => [fn () => ['categories' => 'Noël',], 'categories', 'Les catégories doivent être envoyées sous forme de liste.',],
             'trop de catégories' => [fn () => ['categories' => SongCategory::query()->orderBy('id')->limit(21)->pluck('id')->all(),], 'categories', 'On ne peut pas filtrer sur plus de 20 catégories.',],
-            'catégorie inconnue' => [fn () => ['categories' => [999999,],], 'categories.0', 'Une catégorie choisie n\'existe pas.',],
+            'catégorie inconnue' => [fn () => ['categories' => [999999,],], 'categories', 'Une catégorie choisie n\'existe pas.',],
+            '20 avec l\'ancien paramètre' => [
+                fn () => [
+                    'categories' => SongCategory::query()->orderBy('id')->limit(20)->pluck('id')->all(),
+                    'category'   => SongCategory::query()->orderBy('id')->skip(20)->value('id'),
+                ],
+                'categories',
+                'On ne peut pas filtrer sur plus de 20 catégories.',
+            ],
             'catégorie en texte' => [fn () => ['categories' => ['noel',],], 'categories.0', 'Une catégorie choisie est invalide.',],
             'catégorie en double' => [fn (self $test) => ['categories' => [...$test->ids('Noël'), ...$test->ids('Noël'),],], 'categories.1', 'Une catégorie est choisie deux fois.',],
             'partition invalide' => [fn () => ['with_score' => 'oui',], 'with_score', 'Le filtre « Avec partition » doit valoir 0 ou 1.',],
@@ -129,6 +139,17 @@ class SongFiltersTest extends TestCase
         $this->getJson('/api/songs?'.http_build_query($filters($this)))
             ->assertUnprocessable()
             ->assertJsonValidationErrors([$field => $message,]);
+    }
+
+    // Une catégorie supprimée entre la validation et la lecture ne trouve aucun chant, plutôt que tout le répertoire (revue
+    // de la PR)
+    public function test_a_category_deleted_meanwhile_finds_nothing(): void
+    {
+        $this->song('Il est né', ['Noël',]);
+
+        $page = app(SongRepository::class)->pageForList([], new ListSongsDTO(search: null, page: 1, categoryIds: [999999,]), 20);
+
+        $this->assertSame(0, $page->total());
     }
 
     // Le nombre de requêtes ne dépend pas du nombre de lignes ni de catégories choisies

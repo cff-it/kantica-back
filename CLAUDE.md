@@ -466,17 +466,20 @@ public function toDTO(): CheckInDTO
   - `categories[]` : plusieurs catégories, 20 au plus, distinctes et existantes (identifiants de 18 chiffres au plus) ;
     **« ou » dans une famille, « et » entre familles** (décision du cadrage) : Noël et Avent donnent les chants de l'un ou de
     l'autre, Noël et Entrée les chants qui ont les deux. Une condition `EXISTS` par famille, sur le pivot
-    `song_song_category`. L'ancien `category` (un seul identifiant, KAN-95) reste lu et s'ajoute à la liste : un écran d'avant
-    KAN-102 encore en cache continue de filtrer ;
+    `song_song_category`, aucune requête sans catégorie choisie. L'existence est vérifiée en une requête
+    (`SongCategoryRepository::countExisting`), et non une par identifiant ; une catégorie supprimée entre la validation et la
+    lecture vide la liste plutôt que de laisser passer tout le répertoire (revue de la PR). L'ancien `category` (un seul
+    identifiant, KAN-95) reste lu et s'ajoute à la liste, 20 au plus en tout : un écran d'avant KAN-102 encore en cache
+    continue de filtrer ;
   - `with_score` (« Avec partition ») : au moins une partition visible, une partition masquée ne compte pas ;
   - `with_video` (« Avec vidéo ») : au moins un lien YouTube (type « YouTube » de `link_types`), un autre lien ne compte pas.
   Booléens `0` ou `1` (règle `boolean`). Tous les filtres se cumulent entre eux et avec la recherche. Messages en français
   (« On ne peut pas filtrer sur plus de 20 catégories. », « Une catégorie choisie n'existe pas. », « Une catégorie est
   choisie deux fois. »…).
 - `ListSongsDTO` porte `categoryIds`, `withScore`, `withVideo` ; `SongRepository::pageForList` reçoit le DTO.
-- **Vérifié** : `SongFiltersTest` (14 tests : catégories d'une famille et de familles différentes, ancien paramètre, avec
-  partition visible ou masquée, avec lien YouTube ou autre, cumul avec la recherche et le livret, sept filtres invalides,
-  nombre de requêtes constant) ; `tests/Feature/Song` sous SQLite et PostgreSQL, `pint --test`.
+- **Vérifié** : `SongFiltersTest` (16 tests : catégories d'une famille et de familles différentes, ancien paramètre, avec
+  partition visible ou masquée, avec lien YouTube ou autre, cumul avec la recherche et le livret, huit filtres invalides
+  dont 20 catégories plus l'ancien paramètre, catégorie supprimée entre-temps, nombre de requêtes constant) ; `tests/Feature/Song` sous SQLite et PostgreSQL, `pint --test`.
 
 ### Recherche du répertoire (KAN-101, lot 5)
 

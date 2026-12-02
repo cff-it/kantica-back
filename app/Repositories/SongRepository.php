@@ -92,16 +92,24 @@ class SongRepository
             )->orderBy('search_rank');
         }
 
-        // Catégories (KAN-102) : une condition par famille, chacune satisfaite par l'une de ses catégories
-        SongCategory::query()
-            ->whereKey($filters->categoryIds)
-            ->get(['id', 'family',])
-            ->groupBy(fn (SongCategory $category) => $category->family->value)
-            ->each(fn ($family) => $query->whereExists(
-                fn ($pivot) => $pivot->selectRaw('1')->from('song_song_category')
-                    ->whereColumn('song_song_category.song_id', 'songs.id')
-                    ->whereIn('song_song_category.song_category_id', $family->pluck('id')->all()),
-            ));
+        // Catégories (KAN-102) : une condition par famille, chacune satisfaite par l'une de ses catégories ; aucune requête
+        // sans catégorie choisie. Une catégorie supprimée entre la validation et cette lecture ne trouve aucun chant : la
+        // liste est vide, plutôt que tout le répertoire si elle était seule de sa famille (revue de la PR)
+        if ($filters->categoryIds !== []) {
+            $categories = SongCategory::query()->whereKey($filters->categoryIds)->get(['id', 'family',]);
+
+            if ($categories->count() !== count($filters->categoryIds)) {
+                $query->whereRaw('1 = 0');
+            }
+
+            $categories
+                ->groupBy(fn (SongCategory $category) => $category->family->value)
+                ->each(fn ($family) => $query->whereExists(
+                    fn ($pivot) => $pivot->selectRaw('1')->from('song_song_category')
+                        ->whereColumn('song_song_category.song_id', 'songs.id')
+                        ->whereIn('song_song_category.song_category_id', $family->pluck('id')->all()),
+                ));
+        }
 
         return $query
             ->when($librettoId !== null, fn (Builder $songs) => $songs->orderBy('chosen.page'))
