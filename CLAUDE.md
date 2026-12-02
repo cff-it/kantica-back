@@ -1170,7 +1170,8 @@ public function toDTO(): CheckInDTO
   acceptés : `afrique`, `belgique`, `canada`, `france`, `luxembourg`, `monaco`, `romain`, `suisse` (un autre : 404). Les
   conditions de réutilisation des textes n'ont pas été trouvées (point du ticket) : d'où le texte réservé aux membres.
 - **Client** (`App\Services\AelfService`) : appel côté serveur, délai maximal `kantica.aelf.timeout` (6 s, connexion 3 s),
-  réponse lisible gardée en cache par date et calendrier (`kantica.aelf.cache_hours`, 24 h ; une erreur jamais) ; toute
+  jour lu (nom et lectures nettoyées, `AelfDayDTO::toArray`, pas la réponse brute en HTML) gardé en cache par date et
+  calendrier (`kantica.aelf.cache_hours`, 24 h ; une erreur jamais ; des tableaux, le cache ne relisant pas d'objets) ; toute
   erreur (délai, réseau, statut, réponse illisible) lève `AelfUnavailableException` (503, `code: AELF_UNAVAILABLE`, « L'AELF
   ne répond pas pour l'instant : réessayez dans un moment. »). `kantica.aelf.enabled` (`KANTICA_AELF_ENABLED`) coupe tout
   appel : **faux dans `phpunit.xml`** ; les tests qui l'allument simulent l'AELF (`Http::fake`), et `Tests\TestCase`
@@ -1192,19 +1193,24 @@ public function toDTO(): CheckInDTO
   requête (écran d'avant KAN-109), chaque élément existant garde la sienne.
 - **Remplissage** (`App\Services\MassReadingsService`) : jour des lectures `LiturgicalCalendar::readingsDate` (celui de la
   messe, le dimanche pour une messe dominicale du samedi), calendrier de la chorale ; appel à l'AELF hors transaction, puis
-  les éléments qui reçoivent une lecture, verrouillés, prennent sa référence, son titre et son texte (`setReading`) ; une
-  lecture absente ce jour-là vide son élément. `fill` lève l'indisponibilité, `tryFill` la rend en statut
-  (`MassReadingsStatus` : `fetched`, `unavailable`, `missing`, `not_needed`).
+  la messe est relue sous verrou (`findByIdForUpdate`) : si sa date ou sa case ont changé pendant l'appel au point de
+  changer le jour des lectures, rien n'est écrit (`outdated`, revue de la PR) ; sinon les éléments qui reçoivent une lecture,
+  verrouillés, prennent sa référence, son titre et son texte (`setReading`) ; une lecture absente ce jour-là vide son
+  élément. `fill` lève l'indisponibilité, `tryFill` la rend en statut
+  (`MassReadingsStatus` : `fetched`, `unavailable`, `missing`, `not_needed`, `outdated`).
 - **Routes** :
   - `POST /api/masses/{mass}/readings` (`FetchMassReadingsAction`, `FetchMassReadingsRequest`, comme la modification : trois
     rôles, 403 avant 404) : remplace les lectures, réponse la messe composée ; 503 si l'AELF ne répond pas (rien ne change) ;
-    422 sur `readings` sans lecture ce jour-là (« L'AELF ne donne pas de lectures pour ce jour. ») ou sans élément qui en
-    reçoive (sans appeler l'AELF) ;
+    422 sur `readings` sans lecture ce jour-là (« L'AELF ne donne pas de lectures pour ce jour. »), sans élément qui en
+    reçoive (sans appeler l'AELF), ou quand la date a changé pendant l'appel (« La date de la messe a changé pendant la
+    récupération des lectures : réessayez. ») ; 30 appels par minute et par compte (`throttle:30,1`, revue de la PR) ;
   - **création et duplication** (`CreateMassAction`, `DuplicateMassAction`, qui rendent maintenant `CreatedMassDTO`) :
     lectures récupérées après l'enregistrement, hors transaction, `tryFill` ; `meta.readings` de la réponse dit l'issue. La
     copie ne reprend pas les lectures de la source (`copyPart` vide référence, titre et texte d'un élément de lecture) ;
   - `GET /api/liturgical-days/{date}?is_sunday_mass=` (`ShowLiturgicalDayAction`, `LiturgicalDayResource`, trois rôles) :
-    `{date, name}`, le nom proposé par l'AELF (le dimanche pour une messe dominicale du samedi) ; 503 si l'AELF ne répond pas.
+    `{date, name}`, le nom proposé par l'AELF (le dimanche pour une messe dominicale du samedi) ; 503 si l'AELF ne répond pas ;
+    une date à moins de deux ans du jour de la chorale (422 « La date doit être à moins de deux ans d'aujourd'hui. » :
+    chaque date nouvelle appelle l'AELF et prend une place en cache), 30 appels par minute et par compte (revue de la PR).
   - Réglages de la chorale : `aelf_zone` (`afrique` par défaut, un des huit calendriers, 422 « Ce calendrier liturgique
     n'existe pas. »).
 - **Réponses** : un élément de messe porte `reading`, `reference`, `title`. Le **programme public** (`ShowPublicMassAction`,
@@ -1212,11 +1218,11 @@ public function toDTO(): CheckInDTO
   reference, reading_title}` (`title` : le chant ; `reading_title` : le titre de la lecture, le refrain du psaume), **jamais
   leur texte**. Le programme des membres et le PPTX ne changent pas encore (KAN-112).
 - Requêtes Bruno `masses/readings`, `liturgical-days/show` ; `choir-settings/show` et `update`, `masses/create` documentés.
-- **Vérifié** : `MassReadingsTest` (19 tests : remplissage et texte nettoyé, jour sans 2e lecture, nouvelle récupération et
-  cache, samedi dominical, calendrier de la chorale, messe du jour parmi plusieurs, trois pannes de l'AELF dont le délai
+- **Vérifié** : `MassReadingsTest` (21 tests : remplissage et texte nettoyé, jour sans 2e lecture, nouvelle récupération et
+  cache du jour lu, date changée pendant l'appel puis nouvel essai, limite de 30 récupérations, samedi dominical, calendrier de la chorale, messe du jour parmi plusieurs, trois pannes de l'AELF dont le délai
   dépassé sans mise en cache de l'échec, appels coupés, jour sans lecture, messe sans élément de lecture, création et
   duplication avec `meta.readings`, programme public sans texte, droits), `LiturgicalDayTest` (nom proposé, samedi
-  dominical, panne, dates invalides, droits), `AelfDayTest` (neuf noms, lectures retenues, messe retenue, nettoyage),
+  dominical, panne, dates invalides, fenêtre de deux ans, limite de 30 appels, droits), `AelfDayTest` (neuf noms, lectures retenues, messe retenue, nettoyage),
   `MassStructureTest` (lectures de la structure de départ, déplacement d'une lecture, lecture en double refusée, structure
   envoyée sans `reading`), `MassReadingsMigrationTest`, `MassPartsTest`, `ChoirSettingsTest` (calendrier) ; analyse des vraies
   réponses de l'AELF du 2 décembre, du 6, du 8 et du 25 décembre 2026 et du 28 mars 2027 (relevées hors du dépôt, jamais

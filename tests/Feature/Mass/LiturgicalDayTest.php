@@ -24,6 +24,8 @@ class LiturgicalDayTest extends TestCase
 
         $this->seed(RoleSeeder::class);
         config(['kantica.aelf.enabled' => true,]);
+        // Le 2 décembre 2026 à Antananarivo : les dates acceptées sont à moins de deux ans de ce jour
+        $this->travelTo('2026-12-02 07:00:00');
     }
 
     #[DataProvider('roles')]
@@ -86,6 +88,38 @@ class LiturgicalDayTest extends TestCase
         $this->getJson('/api/liturgical-days/1999-12-31')->assertUnprocessable();
         $this->getJson('/api/liturgical-days/demain')->assertNotFound();
         Http::assertNothingSent();
+    }
+
+    // Deux ans au plus autour du jour de la chorale : chaque date nouvelle appelle l'AELF et prend une place en cache (revue de
+    // la PR)
+    public function test_only_dates_within_two_years_are_accepted(): void
+    {
+        Sanctum::actingAs($this->userWithRole(RoleName::Member));
+        Http::fake([self::AELF.'*' => Http::response($this->aelfPayload()),]);
+
+        $this->getJson('/api/liturgical-days/2024-12-02')->assertOk();
+        $this->getJson('/api/liturgical-days/2028-12-02')->assertOk();
+
+        foreach (['2024-12-01', '2028-12-03',] as $date) {
+            $this->getJson("/api/liturgical-days/{$date}")
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['date' => 'La date doit être à moins de deux ans d\'aujourd\'hui.',]);
+        }
+
+        Http::assertSentCount(2);
+    }
+
+    // 30 appels par minute et par compte, la 31e reçoit un 429 (revue de la PR)
+    public function test_the_calls_are_limited(): void
+    {
+        Sanctum::actingAs($this->userWithRole(RoleName::Member));
+        Http::fake([self::AELF.'*' => Http::response($this->aelfPayload()),]);
+
+        for ($call = 1; $call <= 30; $call++) {
+            $this->getJson('/api/liturgical-days/2026-12-06')->assertOk();
+        }
+
+        $this->getJson('/api/liturgical-days/2026-12-06')->assertStatus(429);
     }
 
     public function test_an_account_without_role_or_a_guest(): void

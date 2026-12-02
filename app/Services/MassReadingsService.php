@@ -15,7 +15,10 @@ use Illuminate\Support\Facades\DB;
  * qui l'attendait (une 2e lecture un jour de semaine). Le programme ne dépend plus de l'AELF ensuite.
  *
  * Le jour des lectures est celui de la messe, ou le dimanche pour une messe dominicale du samedi ; le calendrier est celui de
- * la chorale (`aelf_zone`). L'appel à l'AELF se fait hors de toute transaction ; seule l'écriture verrouille les éléments.
+ * la chorale (`aelf_zone`). L'appel à l'AELF se fait hors de toute transaction ; l'écriture verrouille la messe, puis ses
+ * éléments. La messe y est relue : si sa date ou sa case « Messe dominicale » ont changé pendant l'appel (`PUT
+ * /masses/{mass}`) au point de changer le jour des lectures, rien n'est écrit (`Outdated`), plutôt que les lectures d'un autre
+ * jour (revue de la PR). Deux récupérations simultanées passent l'une après l'autre.
  */
 class MassReadingsService
 {
@@ -34,22 +37,26 @@ class MassReadingsService
             return MassReadingsStatus::NotNeeded;
         }
 
-        $day = $this->aelf->day(
-            LiturgicalCalendar::readingsDate($mass->date, $mass->is_sunday_mass),
-            $this->settings->aelfZone(),
-        );
+        $date = LiturgicalCalendar::readingsDate($mass->date, $mass->is_sunday_mass);
+        $day = $this->aelf->day($date, $this->settings->aelfZone());
 
         if ($day->readings === []) {
             return MassReadingsStatus::Missing;
         }
 
-        DB::transaction(function () use ($massId, $day) {
+        return DB::transaction(function () use ($massId, $date, $day) {
+            $locked = $this->masses->findByIdForUpdate($massId);
+
+            if (!LiturgicalCalendar::readingsDate($locked->date, $locked->is_sunday_mass)->isSameDay($date)) {
+                return MassReadingsStatus::Outdated;
+            }
+
             foreach ($this->masses->readingPartsForUpdate($massId) as $part) {
                 $this->masses->setReading($part, $day->readings[$part->reading->value] ?? null);
             }
-        });
 
-        return MassReadingsStatus::Fetched;
+            return MassReadingsStatus::Fetched;
+        });
     }
 
     // Même chose, sans lever : à la création et à la duplication, la messe existe quoi qu'il arrive, et l'écran propose de

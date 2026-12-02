@@ -35,6 +35,7 @@ docs {
     `reference`, `title` (le refrain pour le psaume) et `text`. Une nouvelle récupération remplace celles déjà là ; une
     lecture absente ce jour-là vide son élément
   - Le jour des lectures est celui de la messe, ou le dimanche pour une messe dominicale du samedi
-  - 503 `AELF_UNAVAILABLE` si l'AELF ne répond pas (rien ne change) ; 422 sur `readings` sans lecture ce jour-là, ou sans
-    élément qui en reçoive. Réponse : la messe composée
+  - 503 `AELF_UNAVAILABLE` si l'AELF ne répond pas (rien ne change) ; 422 sur `readings` sans lecture ce jour-là, sans
+    élément qui en reçoive, ou si la date de la messe a changé pendant l'appel (rien n'est écrit). Réponse : la messe composée
+  - 30 récupérations par minute et par compte (429 au-delà)
 }

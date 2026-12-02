@@ -10,7 +10,7 @@ use Illuminate\Validation\ValidationException;
 
 // Lectures du jour d'une messe, à la demande (KAN-109, « Récupérer les lectures du jour ») : récupérées de l'AELF et copiées
 // dans ses éléments, en remplaçant celles déjà là. L'AELF qui ne répond pas donne un 503 (AelfUnavailableException) ; un jour
-// sans lecture, ou une messe sans élément qui en reçoive, un 422 sur `readings`
+// sans lecture, une messe sans élément qui en reçoive, ou une date changée pendant l'appel, un 422 sur `readings`
 readonly class FetchMassReadingsAction
 {
     public function __construct(private MassRepository $masses, private MassReadingsService $readings) {}
@@ -27,6 +27,12 @@ readonly class FetchMassReadingsAction
 
         if ($status === MassReadingsStatus::Missing) {
             throw ValidationException::withMessages(['readings' => 'L\'AELF ne donne pas de lectures pour ce jour.',]);
+        }
+
+        if ($status === MassReadingsStatus::Outdated) {
+            throw ValidationException::withMessages([
+                'readings' => 'La date de la messe a changé pendant la récupération des lectures : réessayez.',
+            ]);
         }
 
         return $this->masses->findWithComposition($massId);

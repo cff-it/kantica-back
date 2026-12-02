@@ -9,6 +9,7 @@ use App\Models\MassPart;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
@@ -88,6 +89,49 @@ class MassReadingsTest extends TestCase
         $this->postJson($this->url($mass))->assertOk();
         $this->assertSame('Is 40, 1-5 (bis)', $this->part($mass, '1re lecture')->reference);
         Http::assertSentCount(2);
+
+        // Le cache garde le jour lu (nom et lectures nettoyées), pas la réponse brute de l'AELF (revue de la PR)
+        $cached = Cache::get('aelf:jour:afrique:2026-12-06');
+        $this->assertSame(['name', 'readings',], array_keys($cached));
+        $this->assertSame('Is 40, 1-5', $cached['readings']['lecture_1']['reference']);
+    }
+
+    // La date de la messe change pendant l'appel à l'AELF (une modification arrivée entre-temps) : rien n'est écrit, plutôt
+    // que les lectures d'un autre jour ; un nouvel essai prend la nouvelle date (revue de la PR)
+    public function test_nothing_is_written_when_the_date_changes_during_the_call(): void
+    {
+        $mass = $this->sundayMass();
+        Http::fake(function ($request) use ($mass) {
+            if (str_ends_with($request->url(), '/2026-12-06/afrique')) {
+                DB::table('masses')->where('id', $mass->id)->update(['date' => '2026-12-13',]);
+
+                return Http::response($this->aelfPayload());
+            }
+
+            return Http::response($this->aelfPayload([], [['nom' => 'Messe du jour', 'lectures' => $this->sundayReadings(' (bis)'),],]));
+        });
+
+        $this->postJson($this->url($mass))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['readings' => 'La date de la messe a changé pendant la récupération des lectures : réessayez.',]);
+        $this->assertReading($mass, '1re lecture', null, null, null);
+
+        $this->postJson($this->url($mass))->assertOk();
+        $this->assertSame('Is 40, 1-5 (bis)', $this->part($mass, '1re lecture')->reference);
+    }
+
+    // 30 récupérations par minute et par compte, la 31e reçoit un 429 (revue de la PR)
+    public function test_the_fetches_are_limited(): void
+    {
+        $mass = $this->sundayMass();
+        Http::fake([self::AELF.'*' => Http::response($this->aelfPayload()),]);
+
+        for ($call = 1; $call <= 30; $call++) {
+            $this->postJson($this->url($mass))->assertOk();
+        }
+
+        $this->postJson($this->url($mass))->assertStatus(429);
+        Http::assertSentCount(1);
     }
 
     // Une messe dominicale du samedi prend les lectures du dimanche ; une messe du samedi qui ne l'est pas, celles du samedi
