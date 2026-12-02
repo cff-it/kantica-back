@@ -48,6 +48,7 @@ abstract class SongRequest extends FormRequest
 
             // Chaque section est une écriture en base (et une règle `exists` à la modification) : la liste est bornée
             'sections'          => [...$this->sectionsPresenceRules(), 'array', 'min:1', 'max:'.self::SECTIONS_MAX_COUNT,],
+            'sections.*'        => ['array',],
             'sections.*.id'     => $this->sectionIdRules(),
             'sections.*.type'   => ['required', Rule::enum(SectionType::class),],
             'sections.*.number' => ['nullable', 'integer', 'min:1', 'max:999',],
@@ -55,31 +56,43 @@ abstract class SongRequest extends FormRequest
         ];
     }
 
+    // Toutes les règles ont leur message en français, dans le vocabulaire de la chorale (KAN-94) : les messages par défaut
+    // de Laravel sont en anglais et citent le nom brut du champ (« The reference field… »)
     public function messages(): array
     {
         return [
+            'title.required'           => 'Le titre est obligatoire.',
+            'title.string'             => 'Le titre doit être un texte.',
+            'title.max'                => 'Le titre ne peut pas dépasser :max caractères.',
+            'author.string'            => 'L\'auteur doit être un texte.',
+            'author.max'               => 'L\'auteur ne peut pas dépasser :max caractères.',
+            'reference.string'         => 'La cote doit être un texte.',
+            'reference.max'            => 'La cote ne peut pas dépasser :max caractères.',
+            'notes.string'             => 'Les notes doivent être un texte.',
             'notes.max'                => 'Les notes ne peuvent pas dépasser :max caractères.',
             'theme_ids.array'          => 'Les thèmes liturgiques doivent être envoyés sous forme de liste.',
-            'theme_ids.max'            => 'Un cantique ne peut pas avoir plus de :max thèmes.',
+            'theme_ids.max'            => 'Un chant ne peut pas avoir plus de :max thèmes.',
             'theme_ids.*.integer'      => 'Un thème liturgique est invalide.',
             'theme_ids.*.distinct'     => 'Un thème liturgique ne peut pas apparaître deux fois.',
             'theme_ids.*.exists'       => 'Ce thème liturgique n\'existe pas.',
-            'reference.unique'         => 'Cette référence est déjà utilisée par un autre cantique.',
-            'sections.required'        => 'Un cantique doit avoir au moins une section.',
-            'sections.min'             => 'Un cantique doit avoir au moins une section.',
-            'sections.array'           => 'Les sections doivent être envoyées sous forme de liste.',
-            'sections.max'             => 'Un cantique ne peut pas avoir plus de :max sections.',
-            'sections.*.text.max'      => 'Le texte d\'une section ne peut pas dépasser :max caractères.',
-            'sections.*.id.integer'    => 'L\'identifiant de la section est invalide.',
-            'sections.*.id.distinct'   => 'Une section ne peut pas apparaître deux fois dans la liste.',
-            'sections.*.id.exists'     => 'Cette section n\'appartient pas à ce cantique.',
-            'sections.*.id.prohibited' => 'Un nouveau cantique ne peut pas reprendre une section existante.',
-            'sections.*.type.required' => 'Le type de la section est obligatoire.',
-            'sections.*.type.enum'     => 'Le type de la section doit être "couplet", "refrain" ou "pont".',
-            'sections.*.number.integer' => 'Le numéro de la section doit être un nombre entier.',
-            'sections.*.number.min'    => 'Le numéro de la section doit être au moins :min.',
-            'sections.*.number.max'    => 'Le numéro de la section ne peut pas dépasser :max.',
-            'sections.*.text.required' => 'Le texte de la section est obligatoire.',
+            'reference.unique'         => 'Cette cote est déjà utilisée par un autre chant.',
+            'sections.required'        => 'Un chant doit avoir au moins une strophe.',
+            'sections.min'             => 'Un chant doit avoir au moins une strophe.',
+            'sections.array'           => 'Les strophes doivent être envoyées sous forme de liste.',
+            'sections.max'             => 'Un chant ne peut pas avoir plus de :max strophes.',
+            'sections.*.array'         => 'Une strophe est invalide.',
+            'sections.*.text.max'      => 'Le texte d\'une strophe ne peut pas dépasser :max caractères.',
+            'sections.*.id.integer'    => 'L\'identifiant de la strophe est invalide.',
+            'sections.*.id.distinct'   => 'Une strophe ne peut pas apparaître deux fois dans la liste.',
+            'sections.*.id.exists'     => 'Cette strophe n\'appartient pas à ce chant.',
+            'sections.*.id.prohibited' => 'Un nouveau chant ne peut pas reprendre une strophe existante.',
+            'sections.*.type.required' => 'Le type de la strophe est obligatoire.',
+            'sections.*.type.enum'     => 'Le type de la strophe doit être "couplet", "refrain" ou "pont".',
+            'sections.*.number.integer' => 'Le numéro de la strophe doit être un nombre entier.',
+            'sections.*.number.min'    => 'Le numéro de la strophe doit être au moins :min.',
+            'sections.*.number.max'    => 'Le numéro de la strophe ne peut pas dépasser :max.',
+            'sections.*.text.required' => 'Le texte de la strophe est obligatoire.',
+            'sections.*.text.string'   => 'Le texte de la strophe est invalide.',
         ];
     }
 

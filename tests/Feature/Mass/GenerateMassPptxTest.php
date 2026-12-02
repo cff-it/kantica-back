@@ -127,7 +127,7 @@ class GenerateMassPptxTest extends TestCase
 
         $this->getJson("/api/masses/{$this->mass->id}/pptx")
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['mass' => 'Aucun cantique à projeter',]);
+            ->assertJsonValidationErrors(['mass' => 'Aucun chant à projeter',]);
 
         $song = $this->song('Rorate caeli', [[SectionType::Chorus, 'Rorate caeli desuper,',],]);
         $this->assignSong($this->mass, 'Offertoire', $song);

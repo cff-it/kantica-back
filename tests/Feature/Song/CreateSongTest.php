@@ -29,7 +29,7 @@ class CreateSongTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const string REFERENCE_TAKEN = 'Cette référence est déjà utilisée par un autre cantique.';
+    private const string REFERENCE_TAKEN = 'Cette cote est déjà utilisée par un autre chant.';
 
     // Un cantique a au moins une section (KAN-13) : ce qu'il faut pour qu'un ajout soit valide
     private const array SECTIONS = [['type' => 'couplet', 'text' => 'Gloire à Dieu',],];
@@ -152,25 +152,27 @@ class CreateSongTest extends TestCase
     // ── Validation ──────────────────────────────────────────────────────────
 
     /**
-     * @return array<string, array{0: array<string, mixed>, 1: string}>
+     * @return array<string, array{0: array<string, mixed>, 1: string, 2: string}>
      */
     public static function invalidFields(): array
     {
         $sections = ['sections' => self::SECTIONS,];
 
         return [
-            'titre absent'                      => [$sections, 'title',],
-            'titre null'                        => [['title' => null,] + $sections, 'title',],
-            'titre vide'                        => [['title' => '',] + $sections, 'title',],
-            'titre de seuls espaces'            => [['title' => '   ',] + $sections, 'title',],
-            'titre qui n\'est pas un texte'     => [['title' => ['Gloria',],] + $sections, 'title',],
-            'titre de 256 caractères'           => [['title' => str_repeat('a', 256),] + $sections, 'title',],
-            'auteur qui n\'est pas un texte'    => [['title' => 'Gloria', 'author' => ['Anonyme',],] + $sections, 'author',],
-            'auteur de 256 caractères'          => [['title' => 'Gloria', 'author' => str_repeat('a', 256),] + $sections, 'author',],
-            'référence qui n\'est pas un texte' => [['title' => 'Gloria', 'reference' => ['041',],] + $sections, 'reference',],
-            'référence de 51 caractères'        => [['title' => 'Gloria', 'reference' => str_repeat('1', 51),] + $sections, 'reference',],
-            'notes qui ne sont pas un texte'    => [['title' => 'Gloria', 'notes' => ['À chanter',],] + $sections, 'notes',],
-            'notes de 2001 caractères'          => [['title' => 'Gloria', 'notes' => str_repeat('a', 2001),] + $sections, 'notes',],
+            'titre absent'                    => [$sections, 'title', 'Le titre est obligatoire.',],
+            'titre null'                      => [['title' => null,] + $sections, 'title', 'Le titre est obligatoire.',],
+            'titre vide'                      => [['title' => '',] + $sections, 'title', 'Le titre est obligatoire.',],
+            'titre de seuls espaces'          => [['title' => '   ',] + $sections, 'title', 'Le titre est obligatoire.',],
+            'titre qui n\'est pas un texte'   => [['title' => ['Gloria',],] + $sections, 'title', 'Le titre doit être un texte.',],
+            'titre de 256 caractères'         => [['title' => str_repeat('a', 256),] + $sections, 'title', 'Le titre ne peut pas dépasser 255 caractères.',],
+            'auteur qui n\'est pas un texte'  => [['title' => 'Gloria', 'author' => ['Anonyme',],] + $sections, 'author', 'L\'auteur doit être un texte.',],
+            'auteur de 256 caractères'        => [['title' => 'Gloria', 'author' => str_repeat('a', 256),] + $sections, 'author', 'L\'auteur ne peut pas dépasser 255 caractères.',],
+            'cote qui n\'est pas un texte'    => [['title' => 'Gloria', 'reference' => ['041',],] + $sections, 'reference', 'La cote doit être un texte.',],
+            'cote de 51 caractères'           => [['title' => 'Gloria', 'reference' => str_repeat('1', 51),] + $sections, 'reference', 'La cote ne peut pas dépasser 50 caractères.',],
+            'notes qui ne sont pas un texte'  => [['title' => 'Gloria', 'notes' => ['À chanter',],] + $sections, 'notes', 'Les notes doivent être un texte.',],
+            'notes de 2001 caractères'        => [['title' => 'Gloria', 'notes' => str_repeat('a', 2001),] + $sections, 'notes', 'Les notes ne peuvent pas dépasser 2000 caractères.',],
+            'texte de strophe non textuel'    => [['title' => 'Gloria', 'sections' => [['type' => 'couplet', 'text' => ['Gloria',],],],], 'sections.0.text', 'Le texte de la strophe est invalide.',],
+            'strophe qui n\'est pas un objet' => [['title' => 'Gloria', 'sections' => ['Gloria',],], 'sections.0', 'Une strophe est invalide.',],
         ];
     }
 
@@ -178,13 +180,14 @@ class CreateSongTest extends TestCase
      * @param  array<string, mixed>  $payload
      */
     #[DataProvider('invalidFields')]
-    public function test_invalid_fields_are_refused_and_nothing_is_saved(array $payload, string $errorKey): void
+    public function test_invalid_fields_are_refused_and_nothing_is_saved(array $payload, string $errorKey, string $message): void
     {
         $this->actingAsRole(RoleName::Admin);
 
+        // Message en français, dans le vocabulaire de la chorale (KAN-94), jamais celui de Laravel en anglais
         $this->postJson('/api/songs', $payload)
             ->assertUnprocessable()
-            ->assertJsonValidationErrors([$errorKey,]);
+            ->assertJsonValidationErrors([$errorKey => $message,]);
 
         $this->assertDatabaseCount('songs', 0);
         $this->assertDatabaseCount('song_sections', 0);

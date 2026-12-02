@@ -227,6 +227,25 @@ public function toDTO(): CheckInDTO
   compte le compte originel : avec lui et un seul autre admin, l'écran affiche « 1 admin » et cet admin peut quitter
   le rôle. Voulu : le compte originel est un vrai admin, masqué de la liste.
 
+### Vocabulaire du répertoire (KAN-94, lot 5)
+
+- Décidé par l'utilisateur le 1er décembre 2026 : dans les messages de l'API et à l'écran, **« chant »** et non « cantique »
+  (un Kyrie ou un psaume n'est pas un cantique), **« strophe »** et non « section », **« Paroles »** pour l'ensemble des
+  strophes, **« cote »** et non « référence » (code SECLI ou autre). Le code garde ses noms anglais (`Song`, `SongSection`,
+  `reference`) et l'API ses routes et ses champs (`sections`, `reference`) : seuls les textes changent.
+- Messages mis à jour : `SongRequest` (dont « Cette cote est déjà utilisée par un autre chant. », « Un chant doit avoir au
+  moins une strophe. »), `AssignSongToMassPartRequest`, `SetMassPartSectionOrderRequest`, et les messages levés par les
+  actions (`CreateSongAction`, `UpdateSongAction`, `SyncSongSectionsAction`, `SetMassPartSectionOrderAction`,
+  `GenerateMassPptxAction` : « Aucun chant à projeter : … »). Les libellés des diapositives (« Couplet 2 », « Refrain »)
+  ne changent pas.
+- Chaque règle de `SongRequest` a désormais son message en français (titre, auteur, cote, notes, texte d'une strophe :
+  « La cote ne peut pas dépasser 50 caractères. ») : sans lui, Laravel répondait en anglais avec le nom brut du champ
+  (« The reference field must not be greater than 50 characters. », `APP_LOCALE=en`, revue de la PR).
+- Les sections plus anciennes de ce fichier gardent l'ancien vocabulaire (cantique, section, référence) : même sens.
+- **Vérifié** : tests qui comparent ces messages mis à jour (`CreateSongTest`, dont le message exact de chaque champ
+  invalide, `SongSectionsTest`, `SongThemeTest`, `AssignSongToMassPartTest`, `SetMassPartSectionOrderTest`,
+  `GenerateMassPptxTest`), suite complète sous SQLite (1241 réussis, 5 ignorés), `pint --test`.
+
 ### Répertoire (KAN-18)
 
 - Liste du répertoire (US-04) : `ListSongsAction` (`GET /api/songs?search=&page=`, `ListSongsRequest`), 20 cantiques par

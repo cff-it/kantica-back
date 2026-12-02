@@ -45,7 +45,7 @@ readonly class CreateSongAction
             }
 
             throw ValidationException::withMessages([
-                'reference' => ['Cette référence est déjà utilisée par un autre cantique.',],
+                'reference' => ['Cette cote est déjà utilisée par un autre chant.',],
             ]);
         }
     }
