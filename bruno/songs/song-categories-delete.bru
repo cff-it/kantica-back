@@ -1,0 +1,32 @@
+meta {
+  name: song-categories-delete
+  type: http
+  seq: 8
+}
+
+delete {
+  url: {{baseUrl}}/song-categories/{{newCategoryId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("catégorie supprimée", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Supprime une catégorie de l'ordinaire ou un thème (KAN-95) : admin seulement (403 avant tout 404). Les chants qui la
+  portaient la perdent, sans autre changement ; l'écran annonce d'abord leur nombre (`songs_count`). Un temps liturgique ne se
+  supprime pas : 422 sur `category` (« Un temps liturgique ne se supprime pas. »). À lancer après `create` et `update`, qui
+  utilisent `newCategoryId`.
+}

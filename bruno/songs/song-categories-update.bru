@@ -1,0 +1,44 @@
+meta {
+  name: song-categories-update
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{baseUrl}}/song-categories/{{newCategoryId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "name": "{{newCategoryName}} (ordinaire)",
+    "color": "#7B4FB0",
+    "family": "ordinary"
+  }
+}
+
+tests {
+  test("catégorie renommée, recolorée et reclassée dans l'ordinaire", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.id).to.equal(bru.getVar("newCategoryId"));
+    expect(res.body.data.name).to.equal(bru.getVar("newCategoryName") + " (ordinaire)");
+    expect(res.body.data.color).to.equal("#7b4fb0");
+    expect(res.body.data.family).to.equal("ordinary");
+  });
+}
+
+docs {
+  Modifie le nom, la couleur et la famille d'une catégorie (KAN-95) : admin seulement (403 avant tout 404 pour les autres
+  rôles). Lancer d'abord `song-categories-create` (`newCategoryId`). Mêmes règles qu'à l'ajout ; la catégorie garde son propre
+  nom, même avec une autre casse, mais ne prend pas celui d'une autre de sa famille. Les chants qui la portent la gardent. Un
+  temps liturgique ne se modifie pas : 422 sur `category` (« Un temps liturgique ne se modifie pas. »).
+}

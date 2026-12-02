@@ -28,10 +28,10 @@ readonly class ListSongsAction
     {
         $all = $this->songs->allForList();
 
-        // Le filtre par thème (KAN-23) et la recherche se cumulent ; `songsCount` compte toujours tout le répertoire
+        // Le filtre par catégorie (KAN-95) et la recherche se cumulent ; `songsCount` compte toujours tout le répertoire
         $matching = $all
-            ->when($dto->themeId !== null, fn (Collection $songs) => $songs->filter(
-                fn (Song $song) => $song->themes->contains('id', $dto->themeId),
+            ->when($dto->categoryId !== null, fn (Collection $songs) => $songs->filter(
+                fn (Song $song) => $song->categories->contains('id', $dto->categoryId),
             ))
             ->when(filled($dto->search), fn (Collection $songs) => $songs->filter(
                 fn (Song $song) => $this->matches($song, $dto->search),

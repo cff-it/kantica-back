@@ -5,11 +5,11 @@ namespace App\DTOs\Song;
 class ListSongsDTO
 {
     /**
-     * @param  int|null  $themeId  filtre par thème liturgique (KAN-23), ou null pour tous les thèmes
+     * @param  int|null  $categoryId  filtre par catégorie (KAN-95), ou null pour toutes
      */
     public function __construct(
         public readonly ?string $search,
         public readonly int $page,
-        public readonly ?int $themeId = null,
+        public readonly ?int $categoryId = null,
     ) {}
 }

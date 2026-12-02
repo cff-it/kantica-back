@@ -37,7 +37,7 @@ class ShowMassTest extends TestCase
     public function test_the_composition_lists_the_parts_with_their_song_and_order(): void
     {
         $song = $this->venezDivinMessie();
-        $song->themes()->create(['name' => 'Préparation', 'color' => '#123456',]);
+        $song->categories()->create(['name' => 'Préparation', 'color' => '#123456', 'family' => 'theme',]);
         $this->assign('Entrée', $song->id);
         Sanctum::actingAs($this->member);
 
@@ -50,7 +50,7 @@ class ShowMassTest extends TestCase
 
         $entry = $response->json('data.parts.0');
         $this->assertSame('Venez, divin Messie', $entry['song']['title']);
-        $this->assertSame(['Préparation',], array_column($entry['song']['themes'], 'name'));
+        $this->assertSame(['Préparation',], array_column($entry['song']['categories'], 'name'));
         $this->assertSame(['refrain', 'couplet', 'couplet', 'couplet',], array_column($entry['song']['sections'], 'type'));
         $this->assertSame([null, 1, 2, 3,], array_column($entry['song']['sections'], 'display_number'));
         // Ordre du répertoire par défaut, toutes les sections cochées

@@ -121,7 +121,7 @@ class MassRepository
         return Mass::with([
             'parts.type',
             'parts.massSong.song.sections',
-            'parts.massSong.song.themes',
+            'parts.massSong.song.categories',
             'parts.massSong.sections',
             'animationAssignments.user.firstnames',
         ])->findOrFail($id);

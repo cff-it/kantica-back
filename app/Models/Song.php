@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\SongCategoryOrder;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -31,10 +32,11 @@ class Song extends Model
         return ['uuid'];
     }
 
-    // Thèmes liturgiques (KAN-23), dans l'ordre de la liste des thèmes (leur création)
-    public function themes(): BelongsToMany
+    // Catégories (KAN-95, anciens thèmes liturgiques de KAN-23), dans l'ordre de l'écran « Catégories » : temps
+    // liturgiques, ordinaire de la liturgie, thèmes
+    public function categories(): BelongsToMany
     {
-        return $this->belongsToMany(SongTheme::class, 'song_song_theme')->orderBy('song_themes.id');
+        return SongCategoryOrder::apply($this->belongsToMany(SongCategory::class, 'song_song_category'));
     }
 
     public function libretti(): BelongsToMany

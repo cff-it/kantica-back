@@ -185,7 +185,7 @@ public function toDTO(): CheckInDTO
 
 | Module | Actions principales |
 |---|---|
-| **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-23 : `?theme=`), `ListLiturgicalThemesAction`, `CreateLiturgicalThemeAction`, `UpdateLiturgicalThemeAction` (`/api/liturgical-themes`, KAN-23), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
+| **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=`), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
 | **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `PublishMassAction` et `UnpublishMassAction` (`POST` et `DELETE /api/masses/{mass}/publish`, KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{token}` et `/parts/{part}`, sans connexion, KAN-11), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté) |
@@ -375,7 +375,54 @@ public function toDTO(): CheckInDTO
   absent pour un membre, 403 pour un compte sans rôle. Les quatre migrations en attente de la base de dev (KAN-38, KAN-12,
   KAN-13) y ont été jouées pour l'occasion. **Non vérifié** : la préprod Railway.
 
-### Thèmes liturgiques (KAN-23)
+### Catégories de chants (KAN-95, lot 5)
+
+- Les thèmes liturgiques de KAN-23 deviennent des **catégories**, chacune dans une **famille** (décision de l'utilisateur du
+  1er décembre 2026) : `season` (**temps liturgique**, liste fixe : Avent, Noël, Carême, Pâques, Temps ordinaire), `ordinary`
+  (**ordinaire de la liturgie**, administrable, créé avec Entrée, Kyrie, Gloria, Psaume, Acclamation, Credo, Prière
+  universelle, Quête, Offertoire, Sanctus, Anamnèse, Pater noster, Paix, Agnus Dei, Communion, Action de grâce, Envoi) et
+  `theme` (**thème**, administrable : Marial, Pentecôte…). Un chant peut avoir plusieurs catégories, dans plusieurs familles.
+  Énumération `SongCategoryFamily` (`editable()` : ordinaire et thème).
+- Modèle : `song_themes` devient `song_categories` (`SongCategory`), avec `family` et `code` (celui de `LiturgicalSeason`
+  pour un temps : `advent`, `christmas`, `lent`, `easter`, `ordinary`, clé stable pour les suggestions de chants du lot 6 ;
+  null sinon, index unique) ; le pivot `song_song_theme` devient `song_song_category` (`song_category_id`). Le nom n'est plus
+  unique que **dans sa famille** (index unique `song_categories_family_name_unique`, contrôle sans casse ni accents dans la
+  requête). Couleur : une par catégorie ; les temps ont leur couleur liturgique fixe (violet `#6b3fa0` pour l'Avent et le
+  Carême, or `#c9a227` pour Noël et Pâques, vert `#2e7d4f` pour le Temps ordinaire), l'ordinaire de départ le Bleu CFF.
+- **Migration** `2026_12_02_000000` (données conservées) : un thème nommé comme l'un des cinq temps (sans casse ni accents)
+  devient ce temps, avec son identifiant et ses chants ; plusieurs thèmes pour un même temps (« Noël » et « Noel ») se fondent
+  dans le premier, liens des chants reportés sans doublon. Les temps absents sont créés, les autres thèmes restent des thèmes,
+  l'ordinaire de départ est créé. Rejouée, elle ne recrée rien. Son `down()` rend les thèmes (l'ordinaire part avec ses
+  liens). Sur la base de dev, « Carême » et « Temps ordinaire » étaient des thèmes (jeu de démonstration) : ils deviennent des
+  temps, d'où la règle « tout thème nommé comme l'un des cinq temps » plutôt que les seuls Avent, Noël et Pâques du ticket.
+- Ordre partout (`SongCategoryOrder`, expressions SQL valables sous PostgreSQL et SQLite) : temps dans l'ordre de l'année, puis
+  ordinaire et thèmes dans l'ordre de leur création (l'ordinaire de départ suit l'ordre de la messe).
+- Routes (`SongCategoryController`, `SongCategoryPolicy`, chaque route contrôle le rôle avec la classe : 403 avant tout 404,
+  `{category}` limité à 18 chiffres) : `GET /api/song-categories` (trois rôles ; chaque catégorie avec `songs_count`),
+  `POST`, `PUT /{category}` et `DELETE /{category}` (admin). `{name, color, family}` avec `family` dans `ordinary`, `theme` :
+  un temps ne se crée pas (422 sur `family`), ne se modifie pas (422 sur `category`, « Un temps liturgique ne se modifie
+  pas. ») et ne se supprime pas (« … ne se supprime pas. »). Changer `family` reclasse la catégorie avec ses chants. La
+  suppression (décision du cadrage) retire la catégorie de ses chants ; l'écran annonce d'abord `songs_count`.
+  `UpdateSongCategoryRequest` et `DeleteSongCategoryRequest` lisent la catégorie avant la validation (404 même avec des champs
+  invalides). Une course sur le nom (index unique) donne un 422, pas une erreur 500.
+- Chant : `category_ids` sur `POST` et `PUT /api/songs` (20 au plus, distincts, existants ; absent d'un `PUT` : inchangées,
+  `null` ou `[]` : aucune) ; réponses `categories: [{id, name, color, family, code}]` (liste, fiche, ajout, modification,
+  composition d'une messe). Filtre `GET /api/songs?category={id}` (remplacé par les filtres multiples de KAN-102). **Retirés**
+  : `/api/liturgical-themes`, `theme_ids`, `themes`, `?theme=` (les PR back et front sont fusionnées l'une après l'autre).
+- Course entre une suppression et l'enregistrement d'un chant : `SongRepository::setCategories` verrouille en lecture
+  (`FOR SHARE`) les catégories qu'il pose, `DeleteSongCategoryAction` verrouille la catégorie (`FOR UPDATE`) avant de la lire :
+  l'un passe avant l'autre ; une catégorie supprimée juste avant n'est simplement pas posée (au lieu d'une clé étrangère vers
+  une ligne disparue, erreur 500).
+- Requêtes Bruno `songs/song-categories`, `-create`, `-update`, `-delete` (après `list`), et `create`, `update`, `list`.
+- **Vérifié** : `SongCategoriesTest` (ordre par famille, `songs_count`, droits, ajout, temps refusé à l'ajout, à la
+  modification et à la suppression, reclassement, nom unique dans la famille sans casse ni accents, même nom dans une autre
+  famille, suppression, champs invalides, 404, course convertie en 422, catégorie supprimée avant l'enregistrement, verrous
+  sous PostgreSQL), `SongCategoryTest` (catégories d'un chant : plusieurs familles et leur ordre, remplacement, retrait,
+  inchangées sans `category_ids`, filtre, une seule requête, jeu de démonstration), `SongCategoriesMigrationTest` (conversion
+  avec chants conservés et fusion de « Noël » et « Noel », retour arrière, et les deux tests de la migration des couleurs de
+  KAN-23, rejoués après le `down()` de celle-ci), suite complète sous SQLite (1256 réussis, 6 ignorés).
+
+### Thèmes liturgiques (KAN-23) — remplacés par les catégories (KAN-95)
 
 - Thèmes **administrables** par l'admin (décision de l'utilisateur au cadrage, 30 novembre 2026, qui remplace la liste fixe
   d'abord prévue) : ajout et modification, **pas de suppression** (un thème peut être rattaché à des cantiques). **Plusieurs
