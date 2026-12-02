@@ -8,6 +8,7 @@ use App\Repositories\ChoirSettingRepository;
 use App\Repositories\MassRepository;
 use App\Support\LiturgicalCalendar;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * Lectures du jour d'une messe (KAN-109), récupérées de l'AELF et copiées dans ses éléments : chaque élément qui reçoit une
@@ -59,13 +60,19 @@ class MassReadingsService
         });
     }
 
-    // Même chose, sans lever : à la création et à la duplication, la messe existe quoi qu'il arrive, et l'écran propose de
-    // réessayer quand l'AELF n'a pas répondu
+    // Même chose, sans lever : à la création, à la duplication et au changement de date, la messe est déjà enregistrée, et
+    // l'écran propose de réessayer quand l'AELF n'a pas répondu. Toute autre erreur (base, réponse inattendue) est journalisée
+    // et donne le même statut : une erreur 500 ferait croire à un échec, et un nouvel essai du client créerait un doublon
+    // (revue de la PR)
     public function tryFill(int $massId): MassReadingsStatus
     {
         try {
             return $this->fill($massId);
         } catch (AelfUnavailableException) {
+            return MassReadingsStatus::Unavailable;
+        } catch (Throwable $exception) {
+            report($exception);
+
             return MassReadingsStatus::Unavailable;
         }
     }

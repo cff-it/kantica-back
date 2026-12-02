@@ -11,9 +11,11 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
 
 // Lectures du jour (KAN-109) : POST /api/masses/{mass}/readings, à la création et à la duplication ; copiées de l'AELF dans
@@ -137,6 +139,46 @@ class MassReadingsTest extends TestCase
         $this->getJson('/api/liturgical-days/2026-12-06')->assertStatus(429);
         $this->assertSame(1, Mass::count());
         Http::assertSentCount(1);
+    }
+
+    // Changer la date d'une messe qui a ses lectures : celles du nouveau jour les remplacent ; un changement qui garde le même
+    // jour ne rappelle pas l'AELF ; sans réponse de l'AELF, les lectures de l'ancien jour sont vidées plutôt que montrées
+    // (revue de la PR)
+    public function test_changing_the_day_replaces_the_readings(): void
+    {
+        $mass = $this->sundayMass();
+        Http::fake([
+            self::AELF.'2026-12-06/afrique' => Http::response($this->aelfPayload()),
+            self::AELF.'2026-12-13/afrique' => Http::response($this->aelfPayload([], [['nom' => 'Messe du jour', 'lectures' => $this->sundayReadings(' (bis)'),],])),
+            self::AELF.'2026-12-20/afrique' => Http::response('Erreur', 502),
+        ]);
+        $this->postJson($this->url($mass))->assertOk();
+        $update = fn (string $date, string $name) => $this->putJson("/api/masses/{$mass->uuid}", ['date' => $date, 'liturgical_name' => $name, 'prayer_cycle' => 'B',]);
+
+        $update('2026-12-13', '3e dimanche de l\'Avent')->assertOk()->assertJsonPath('data.date', '2026-12-13');
+        $this->assertSame('Is 40, 1-5 (bis)', $this->part($mass, '1re lecture')->reference);
+
+        $update('2026-12-13', 'Gaudete')->assertOk();
+        Http::assertSentCount(2);
+
+        $update('2026-12-20', '4e dimanche de l\'Avent')->assertOk();
+        $this->assertReading($mass, '1re lecture', null, null, null);
+        $this->assertReading($mass, 'Évangile', null, null, null);
+    }
+
+    // Une erreur inattendue pendant la récupération (réponse qui fait échouer la lecture, base) ne fait pas échouer la
+    // création : la messe existe, l'erreur est journalisée, `meta.readings` vaut `unavailable` (revue de la PR)
+    public function test_an_unexpected_error_does_not_fail_the_creation(): void
+    {
+        Exceptions::fake();
+        Http::fake(fn () => throw new RuntimeException('Erreur inattendue'));
+
+        $this->postJson('/api/masses', ['date' => '2026-12-06', 'liturgical_name' => 'Messe', 'prayer_cycle' => 'B',])
+            ->assertCreated()
+            ->assertJsonPath('meta.readings', 'unavailable');
+
+        $this->assertSame(1, Mass::count());
+        Exceptions::assertReported(RuntimeException::class);
     }
 
     // Un jour sans lecture n'est pas gardé en cache : publiées ensuite par l'AELF, les lectures arrivent au nouvel essai

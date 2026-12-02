@@ -212,8 +212,8 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
     // ── Jour liturgique ─────────────────────────────────────────────────
     // Nom du jour selon l'AELF (KAN-109), proposé par « Nouvelle messe » : les trois rôles. `?is_sunday_mass=1` pour une
     // messe dominicale du samedi (le dimanche). Une autre forme de date donne un 404
-    // Chaque date nouvelle appelle l'AELF (jusqu'à 6 s) : 30 appels par minute et par compte, en tout, pour les quatre
-    // routes qui l'appellent (compteur commun « aelf » : jour liturgique, lectures, création et duplication d'une messe ;
+    // Chaque date nouvelle appelle l'AELF (jusqu'à 6 s) : 30 appels par minute et par compte, en tout, pour les routes qui
+    // l'appellent (compteur commun « aelf » : jour liturgique, lectures, création, duplication et modification d'une messe ;
     // revue de la PR)
     Route::get('/liturgical-days/{date}', [LiturgicalDayController::class, 'show'])
         ->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}')
@@ -245,7 +245,9 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
             ->can('update', Mass::class);
         Route::get('/{mass}', [MassController::class, 'show'])
             ->can('view', Mass::class);
+        // Un changement de jour des lectures les récupère de nouveau (KAN-109) : même compteur que le jour liturgique
         Route::put('/{mass}', [MassController::class, 'update'])
+            ->middleware('throttle:30,1,aelf')
             ->can('update', Mass::class);
         Route::delete('/{mass}', [MassController::class, 'destroy'])
             ->can('viewAny', Mass::class);

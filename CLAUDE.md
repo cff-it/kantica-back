@@ -1207,13 +1207,19 @@ public function toDTO(): CheckInDTO
     récupération des lectures : réessayez. ») ;
   - **création et duplication** (`CreateMassAction`, `DuplicateMassAction`, qui rendent maintenant `CreatedMassDTO`) :
     lectures récupérées après l'enregistrement, hors transaction, `tryFill` ; `meta.readings` de la réponse dit l'issue. La
-    copie ne reprend pas les lectures de la source (`copyPart` vide référence, titre et texte d'un élément de lecture) ;
+    copie ne reprend pas les lectures de la source (`copyPart` vide référence, titre et texte d'un élément de lecture).
+    `tryFill` rend `unavailable` pour toute erreur, journalisée (`report`) : la messe est déjà enregistrée, une erreur 500
+    ferait réessayer le client et créer un doublon (revue de la PR) ;
+  - **modification** (`UpdateMassAction`, `PUT /api/masses/{mass}`) : quand la date ou la case changent le jour des
+    lectures, celles de l'ancien jour sont vidées dans la transaction de la modification (messe verrouillée), puis
+    récupérées pour le nouveau jour (`tryFill`) ; si l'AELF ne répond pas, les éléments restent vides plutôt que de montrer,
+    jusque sur le programme public, les lectures d'un autre jour (revue de la PR) ;
   - `GET /api/liturgical-days/{date}?is_sunday_mass=` (`ShowLiturgicalDayAction`, `LiturgicalDayResource`, trois rôles) :
     `{date, name}`, le nom proposé par l'AELF (le dimanche pour une messe dominicale du samedi) ; 503 si l'AELF ne répond pas ;
     une date à moins de deux ans du jour de la chorale (422 « La date doit être à moins de deux ans d'aujourd'hui. » :
     chaque date nouvelle appelle l'AELF et prend une place en cache, revue de la PR).
-  - **Limite d'appels** (revue de la PR) : les quatre routes qui appellent l'AELF (jour liturgique, récupération des lectures,
-    création et duplication d'une messe) partagent un compteur par compte, 30 appels par minute en tout
+  - **Limite d'appels** (revue de la PR) : les routes qui appellent l'AELF (jour liturgique, récupération des lectures,
+    création, duplication et modification d'une messe) partagent un compteur par compte, 30 appels par minute en tout
     (`throttle:30,1,aelf` : sans le préfixe, toutes les routes en `throttle:30,1` partageraient le même compteur).
   - Réglages de la chorale : `aelf_zone` (`afrique` par défaut, un des huit calendriers, 422 « Ce calendrier liturgique
     n'existe pas. »).
@@ -1222,8 +1228,9 @@ public function toDTO(): CheckInDTO
   reference, reading_title}` (`title` : le chant ; `reading_title` : le titre de la lecture, le refrain du psaume), **jamais
   leur texte**. Le programme des membres et le PPTX ne changent pas encore (KAN-112).
 - Requêtes Bruno `masses/readings`, `liturgical-days/show` ; `choir-settings/show` et `update`, `masses/create` documentés.
-- **Vérifié** : `MassReadingsTest` (22 tests : remplissage et texte nettoyé, jour sans 2e lecture, nouvelle récupération et
-  cache du jour lu, jour sans lecture non gardé, date changée pendant l'appel puis nouvel essai, compteur commun de 30 appels, samedi dominical, calendrier de la chorale, messe du jour parmi plusieurs, trois pannes de l'AELF dont le délai
+- **Vérifié** : `MassReadingsTest` (24 tests : remplissage et texte nettoyé, jour sans 2e lecture, nouvelle récupération et
+  cache du jour lu, jour sans lecture non gardé, date changée pendant l'appel puis nouvel essai, compteur commun de 30 appels,
+  lectures remplacées ou vidées quand la date de la messe change, erreur inattendue journalisée sans faire échouer la création, samedi dominical, calendrier de la chorale, messe du jour parmi plusieurs, trois pannes de l'AELF dont le délai
   dépassé sans mise en cache de l'échec, appels coupés, jour sans lecture, messe sans élément de lecture, création et
   duplication avec `meta.readings`, programme public sans texte, droits), `LiturgicalDayTest` (nom proposé, samedi
   dominical, panne, dates invalides, fenêtre de deux ans, limite de 30 appels, droits), `AelfDayTest` (neuf noms, lectures retenues, messe retenue, nettoyage),
