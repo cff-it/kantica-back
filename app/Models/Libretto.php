@@ -9,11 +9,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
+ * Livret de la chorale (KAN-96) : un nom unique et la couleur de sa couverture. Les chants y ont chacun une page.
+ *
  * @property int $id
  * @property string $uuid
  * @property string $name
- * @property string|null $color_one
- * @property string|null $color_two
+ * @property string $color
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
@@ -21,12 +22,19 @@ class Libretto extends Model
 {
     use HasFactory, HasUuids;
 
-    protected $fillable = ['name', 'color_one', 'color_two'];
+    // Pluriel italien : Eloquent déduirait `librettos`
+    protected $table = 'libretti';
+
+    protected $fillable = ['name', 'color',];
+
+    // `HasUuids` vise sinon la clé `id`, entière : toute création échouerait sous PostgreSQL (même défaut que `Song`)
+    public function uniqueIds(): array
+    {
+        return ['uuid'];
+    }
 
     public function songs(): BelongsToMany
     {
-        return $this->belongsToMany(Song::class, 'song_libretti')
-            ->withPivot('position')
-            ->orderByPivot('position');
+        return $this->belongsToMany(Song::class, 'song_libretti')->withPivot('page');
     }
 }

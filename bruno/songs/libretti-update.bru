@@ -1,0 +1,41 @@
+meta {
+  name: libretti-update
+  type: http
+  seq: 11
+}
+
+put {
+  url: {{baseUrl}}/libretti/{{newLibrettoId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "name": "{{newLibrettoName}} (2019)",
+    "color": "#9E1B1B"
+  }
+}
+
+tests {
+  test("livret modifié", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.id).to.equal(bru.getVar("newLibrettoId"));
+    expect(res.body.data.name).to.equal(bru.getVar("newLibrettoName") + " (2019)");
+    expect(res.body.data.color).to.equal("#9e1b1b");
+  });
+}
+
+docs {
+  Modifie le nom et la couleur d'un livret (KAN-96) : admin seulement (403 avant tout 404). Lancer d'abord `libretti-create`.
+  Les pages des chants dans ce livret restent. Mêmes règles que l'ajout ; le livret garde son propre nom, sous une autre casse.
+  Livret inconnu : 404, même avec des champs invalides.
+}

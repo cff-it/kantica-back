@@ -40,7 +40,12 @@ readonly class UpdateSongAction
                     $this->songs->setCategories($song, $dto->categoryIds);
                 }
 
-                return $song->load(['sections', 'categories',]);
+                // Sans `libretti` dans la requête, les pages restent celles du chant (KAN-96)
+                if ($dto->librettoPages !== null) {
+                    $this->songs->setLibretti($song, $dto->librettoPages);
+                }
+
+                return $song->load(['sections', 'categories', 'libretti',]);
             });
         } catch (UniqueConstraintViolationException $exception) {
             // Filet : la même référence enregistrée par une autre requête entre le contrôle de UpdateSongRequest et

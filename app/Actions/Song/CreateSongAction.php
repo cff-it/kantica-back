@@ -33,8 +33,9 @@ readonly class CreateSongAction
                 }
 
                 $this->songs->setCategories($song, $dto->categoryIds);
+                $this->songs->setLibretti($song, $dto->librettoPages);
 
-                return $song->load(['sections', 'categories',]);
+                return $song->load(['sections', 'categories', 'libretti',]);
             });
         } catch (UniqueConstraintViolationException $exception) {
             // Filet : la même référence enregistrée par une autre requête entre le contrôle de CreateSongRequest et

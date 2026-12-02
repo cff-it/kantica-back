@@ -35,6 +35,7 @@ class CreateSongRequest extends SongRequest
             notes: $this->input('notes'),
             sections: $this->sections() ?? [],
             categoryIds: $this->categoryIds(),
+            librettoPages: $this->librettoPages(),
         );
     }
 }

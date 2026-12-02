@@ -54,7 +54,7 @@ tests {
     expect(res.body.data.sections[0].text).to.contain("\n");
   });
 
-  test("thèmes liturgiques enregistrés avec le cantique", function () {
+  test("catégories enregistrées avec le chant", function () {
     expect(res.body.data.categories.map((category) => category.id)).to.deep.equal([bru.getVar("categoryId"), bru.getVar("newCategoryId")]);
   });
 }
@@ -69,8 +69,14 @@ docs {
   `[]` : aucune. La réponse les renvoie dans `categories` (`[{id, name, color, family, code}]`), dans l'ordre de l'écran
   « Catégories » (temps liturgiques, ordinaire, thèmes).
 
+  `libretti` : pages du chant dans les livrets (KAN-96), facultatives : `[{libretto_id, page}]`, une page de 1 à 9999 par
+  livret (un livret une seule fois, 20 au plus), livrets de `libretti` (`libretti-create` range `newLibrettoId`). Absent,
+  `null` ou `[]` : aucun. Plusieurs chants peuvent partager une page. La réponse les renvoie dans `libretti`
+  (`[{id, name, color, page}]`), dans l'ordre de l'écran « Livrets ».
+
   `sections` : liste ordonnée `[{type, number?, text}]` ; l'ordre de la liste est l'ordre des sections (`position`, à partir de 0).
-  `type` : `couplet`, `refrain` ou `pont` (422 sinon). `text` : obligatoire, retours à la ligne conservés (un vers par ligne).
+  `type` : `couplet`, `refrain` ou `autre` (KAN-97, avec `label` : « Pont », « Coda », 50 caractères, obligatoire pour ce
+  type et refusé pour les autres ; l'ancien `pont` donne 422). `text` : obligatoire, retours à la ligne conservés (un vers par ligne).
   `number` : numéro saisi (Couplet 1, 2, 3), facultatif, entier de 1 à 999. La numérotation est manuelle : le back ne calcule rien,
   ne contrôle pas l'unicité et ne renumérote pas.
   Un cantique a au moins une section (KAN-13) : `sections` est obligatoire, absent, `null` ou vide donne 422.

@@ -4,6 +4,7 @@ use App\Http\Controllers\AttendanceHistoryController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\EventController;
+use App\Http\Controllers\LibrettoController;
 use App\Http\Controllers\MassController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MemberProfileController;
@@ -15,6 +16,7 @@ use App\Http\Controllers\SongController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserImportController;
 use App\Models\Event;
+use App\Models\Libretto;
 use App\Models\Mass;
 use App\Models\Song;
 use App\Models\SongCategory;
@@ -105,6 +107,20 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
             ->can('update', SongCategory::class);
         Route::delete('/{category}', [SongCategoryController::class, 'destroy'])
             ->can('delete', SongCategory::class);
+    });
+
+    // Livrets (KAN-96) : lecture pour les trois rôles (formulaire d'un chant, choix d'un livret au-dessus du répertoire),
+    // ajout, modification et suppression par l'admin (écran « Livrets »). Chaque route contrôle le rôle avec la classe :
+    // 403 avant tout 404. `{libretto}` limité à 18 chiffres, comme `{song}`
+    Route::prefix('libretti')->where(['libretto' => '[0-9]{1,18}',])->group(function () {
+        Route::get('/', [LibrettoController::class, 'index'])
+            ->can('viewAny', Libretto::class);
+        Route::post('/', [LibrettoController::class, 'store'])
+            ->can('create', Libretto::class);
+        Route::put('/{libretto}', [LibrettoController::class, 'update'])
+            ->can('update', Libretto::class);
+        Route::delete('/{libretto}', [LibrettoController::class, 'destroy'])
+            ->can('delete', Libretto::class);
     });
 
     // `{song}` : 18 chiffres au plus, sous PHP_INT_MAX, pour toutes les routes du groupe. Un identifiant non numérique ou

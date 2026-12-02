@@ -13,6 +13,7 @@ get {
 params:query {
   ~search: adeste
   ~category: {{categoryId}}
+  ~libretto: {{librettoId}}
   ~page: 2
 }
 
@@ -30,13 +31,16 @@ docs {
   `php artisan db:seed --class=SongReferenceSeeder`.
 
   - `search` : titre ou auteur, sans tenir compte de la casse ni des accents ; plusieurs mots = tous doivent correspondre.
-    La référence et les paroles ne sont pas cherchées (champ « Titre ou auteur » de la maquette)
+    La cote et les paroles ne sont pas cherchées. Un nombre seul (« 41 ») trouve aussi les chants de cette page, exactement
+    (41 et non 141), dans le livret choisi, sinon dans n'importe quel livret (KAN-96)
   - `category` : identifiant d'une catégorie (KAN-95, pastilles du répertoire), de `song-categories` : les chants qui ont cette
     catégorie, même parmi d'autres ; se cumule avec la recherche. Une catégorie inconnue donne 422
+  - `libretto` : identifiant d'un livret (KAN-96), de `libretti` : ses chants seulement, triés par page, puis par titre sur une
+    même page ; se cumule avec la catégorie et la recherche. Un livret inconnu donne 422
   - `page` : numéro de page, 1 par défaut ; 20 cantiques par page, triés par titre (sans casse ni accents)
   - `data[]` : une ligne au format de `SongListItemResource` (`id`, `title`, `author`, `reference`, `categories` :
-    `[{id, name, color, family, code}]`) ; le chant complet (notes, strophes, historique d'usage) est servi par `show`
-  - `meta.total` suit la recherche et la catégorie ; `meta.songs_count` (« 13 chants ») porte sur tout le répertoire
+    `[{id, name, color, family, code}]`, `libretti` : `[{id, name, color, page}]`) ; le chant complet (notes, strophes, historique d'usage) est servi par `show`
+  - `meta.total` suit la recherche, la catégorie et le livret ; `meta.songs_count` (« 13 chants ») porte sur tout le répertoire
 }
 
 tests {

@@ -39,11 +39,13 @@ class Song extends Model
         return SongCategoryOrder::apply($this->belongsToMany(SongCategory::class, 'song_song_category'));
     }
 
+    // Livrets où le chant a une page (KAN-96), dans l'ordre de leur création, celui de l'écran « Livrets » : sans livret
+    // choisi, le répertoire montre la page du premier
     public function libretti(): BelongsToMany
     {
         return $this->belongsToMany(Libretto::class, 'song_libretti')
-            ->withPivot('position')
-            ->orderByPivot('position');
+            ->withPivot('page')
+            ->orderBy('libretti.id');
     }
 
     public function sections(): HasMany

@@ -1,0 +1,55 @@
+meta {
+  name: libretti-create
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/libretti
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "name": "{{newLibrettoName}}",
+    "color": "#3A6FC9"
+  }
+}
+
+script:pre-request {
+  // Le nom d'un livret est unique : un nom neuf à chaque appel
+  bru.setVar("newLibrettoName", "Livret " + Date.now());
+}
+
+script:post-response {
+  if (res.status === 201) {
+    bru.setVar("newLibrettoId", res.body.data.id);
+  }
+}
+
+tests {
+  test("livret ajouté, couleur rangée en minuscules", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.data.name).to.equal(bru.getVar("newLibrettoName"));
+    expect(res.body.data.color).to.equal("#3a6fc9");
+    expect(res.body.data.songs_count).to.equal(0);
+  });
+}
+
+docs {
+  Ajoute un livret (KAN-96) : admin seulement (403 sinon). Lancer d'abord `auth/login` avec un compte `admin`. Range
+  `newLibrettoId` pour `libretti-update`, `libretti-delete` et le champ `libretti` de `create` et `update`.
+
+  - `name` : obligatoire, 50 caractères au plus, unique sans tenir compte de la casse ni des accents (422 « Ce livret existe
+    déjà. »)
+  - `color` : obligatoire, `#rrggbb` (422 sinon), rangée en minuscules : la couleur de la couverture
+}
