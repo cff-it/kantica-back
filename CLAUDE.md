@@ -470,12 +470,15 @@ public function toDTO(): CheckInDTO
 - **Recherche** (`ListSongsAction`) : tous les mots dans le titre, l'auteur ou les noms usuels, sans casse ni accents ; le choix
   d'un chant dans une messe passe par la même route. Chaque ligne porte `matched_alias` (`SongListItemResource`) : le nom
   usuel qui a fait trouver le chant (décision du cadrage : la liste l'affiche sous le titre), `null` quand le titre et
-  l'auteur contiennent déjà tous les mots, ou sans recherche. Les mots peuvent se répartir entre l'auteur et un nom usuel
-  (« adam minuit ») : la ligne porte alors le premier nom usuel qui en contient un.
+  l'auteur contiennent déjà tous les mots, ou sans recherche. Seuls comptent les mots absents du titre et de l'auteur (revue
+  de la PR) : le premier nom usuel qui les contient tous, à défaut le premier qui en contient un ; les mots peuvent ainsi se
+  répartir entre l'auteur et un nom usuel (« adam minuit »). `aliases` doit être une liste JSON (règle `list`).
 - Requêtes Bruno `songs/create` (`aliases` envoyés et testés), `update`, `show`, `list` documentées.
 - **Vérifié** : `SongAliasesTest` (ajout, remplacement, gardés sans la clé, retirés par `[]` ou `null`, liste vide par défaut et
   valeur nulle, huit saisies invalides dont le doublon sans casse ni accents, dix acceptés, recherche par nom usuel et
-  `matched_alias`, rien quand le titre ou l'auteur suffisent, mots répartis), `ListSongsTest` (format d'une ligne).
+  `matched_alias`, rien quand le titre ou l'auteur suffisent, mots répartis, nom usuel sans rapport ou déjà couvert par le
+  titre, objet JSON refusé), `ListSongsTest` (format d'une ligne) ; suite complète sous SQLite (1371 réussis avant la revue),
+  `tests/Feature/Song` et `tests/Feature/Mass` sous PostgreSQL.
 
 ### Livrets (KAN-96, lot 5)
 
