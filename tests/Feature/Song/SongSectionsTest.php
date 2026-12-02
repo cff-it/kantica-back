@@ -672,6 +672,20 @@ class SongSectionsTest extends TestCase
             ->assertExactJson(['data' => ['Pont', 'Coda',],]);
     }
 
+    // « Pont » et « pont », « Élévation » et « Elevation » sont un même libellé : une seule suggestion, sous l'orthographe la
+    // plus utilisée, et leurs usages s'additionnent (revue de la PR)
+    public function test_the_labels_already_used_are_grouped_without_case_or_accents(): void
+    {
+        $this->song([[SectionType::Other, 'a', null, 'Pont',], [SectionType::Other, 'b', null, 'Coda',], [SectionType::Other, 'c', null, 'Élévation',],], 'Un');
+        $this->song([[SectionType::Other, 'd', null, 'pont',], [SectionType::Other, 'e', null, 'Coda',], [SectionType::Other, 'f', null, 'Élévation',],], 'Deux');
+        $this->song([[SectionType::Other, 'g', null, 'Pont',], [SectionType::Other, 'h', null, 'Elevation',],], 'Trois');
+        $this->actingAsAdmin();
+
+        $this->getJson('/api/songs/section-labels')
+            ->assertOk()
+            ->assertExactJson(['data' => ['Élévation', 'Pont', 'Coda',],]);
+    }
+
     public function test_only_the_admin_reads_the_labels_already_used(): void
     {
         $member = User::factory()->create();

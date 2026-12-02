@@ -7,6 +7,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use RuntimeException;
 use Tests\TestCase;
 
 // Migration des strophes (KAN-97) : colonne `label`, et l'ancien type « pont » devient une strophe « autre » libellée
@@ -33,15 +34,38 @@ class SectionLabelMigrationTest extends TestCase
         );
     }
 
+    // Retour arrière : les strophes libellées « Pont », quelle qu'en soit la casse, redeviennent des ponts
     public function test_the_migration_can_be_rolled_back(): void
     {
         $song = Song::create(['title' => 'Gloria',]);
-        $song->sections()->create(['type' => 'autre', 'label' => 'Coda', 'lyrics' => 'Fin', 'position' => 0,]);
+        $song->sections()->create(['type' => 'autre', 'label' => 'Pont', 'lyrics' => 'Passage', 'position' => 0,]);
+        $song->sections()->create(['type' => 'autre', 'label' => 'pont', 'lyrics' => 'Autre passage', 'position' => 1,]);
+        $song->sections()->create(['type' => 'couplet', 'lyrics' => 'Un', 'position' => 2,]);
 
         $this->migration()->down();
 
         $this->assertFalse(Schema::hasColumn('song_sections', 'label'));
-        $this->assertSame('pont', DB::table('song_sections')->value('type'));
+        $this->assertSame(['pont', 'pont', 'couplet',], DB::table('song_sections')->orderBy('position')->pluck('type')->all());
+    }
+
+    // Une strophe « autre » qui n'est pas un pont n'a pas d'équivalent : le retour arrière s'arrête avant tout changement
+    // et la nomme, plutôt que de perdre son libellé
+    public function test_the_rollback_stops_on_other_sections_that_are_not_bridges(): void
+    {
+        $song = Song::create(['title' => 'Gloria',]);
+        $song->sections()->create(['type' => 'autre', 'label' => 'Pont', 'lyrics' => 'Passage', 'position' => 0,]);
+        $song->sections()->create(['type' => 'autre', 'label' => 'Coda', 'lyrics' => 'Fin', 'position' => 1,]);
+
+        try {
+            $this->migration()->down();
+            $this->fail('Le retour arrière aurait dû s\'arrêter.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('« Coda » (Gloria)', $exception->getMessage());
+            $this->assertStringNotContainsString('« Pont »', $exception->getMessage());
+        }
+
+        $this->assertTrue(Schema::hasColumn('song_sections', 'label'));
+        $this->assertSame(['autre', 'autre',], DB::table('song_sections')->orderBy('position')->pluck('type')->all());
     }
 
     private function migration(): Migration
