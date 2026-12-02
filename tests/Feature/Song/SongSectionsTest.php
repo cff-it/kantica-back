@@ -157,7 +157,7 @@ class SongSectionsTest extends TestCase
 
         $this->postJson('/api/songs', $payload)
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['sections' => 'Un cantique doit avoir au moins une section.',]);
+            ->assertJsonValidationErrors(['sections' => 'Un chant doit avoir au moins une strophe.',]);
 
         $this->assertDatabaseCount('songs', 0);
         $this->assertDatabaseCount('song_sections', 0);
@@ -182,7 +182,7 @@ class SongSectionsTest extends TestCase
 
         $this->postJson('/api/songs', $this->payload([['id' => $other->sections()->value('id'), 'type' => 'couplet', 'text' => 'x',],]))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['sections.0.id' => 'Un nouveau cantique ne peut pas reprendre une section existante.',]);
+            ->assertJsonValidationErrors(['sections.0.id' => 'Un nouveau chant ne peut pas reprendre une strophe existante.',]);
 
         $this->assertDatabaseCount('songs', 1);
     }
@@ -339,7 +339,7 @@ class SongSectionsTest extends TestCase
 
         $this->putJson("/api/songs/{$song->id}", $this->payload([], 'Titre modifié'))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['sections' => 'Un cantique doit avoir au moins une section.',]);
+            ->assertJsonValidationErrors(['sections' => 'Un chant doit avoir au moins une strophe.',]);
 
         $this->assertSame('Gloria', $song->fresh()->title);
         $this->assertSame([['couplet', 'Un', 0,], ['refrain', 'Deux', 1,],], $this->storedSections($song));
@@ -402,7 +402,7 @@ class SongSectionsTest extends TestCase
             ['id' => $other->sections()->value('id'), 'type' => 'couplet', 'text' => 'Volé'],
         ], 'Titre modifié'))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['sections.0.id' => 'Cette section n\'appartient pas à ce cantique.',]);
+            ->assertJsonValidationErrors(['sections.0.id' => 'Cette strophe n\'appartient pas à ce chant.',]);
 
         $this->assertSame('Gloria', $song->fresh()->title);
         $this->assertSame([['couplet', 'Un', 0,],], $this->storedSections($song));
@@ -451,7 +451,7 @@ class SongSectionsTest extends TestCase
             $this->fail('Une ValidationException était attendue.');
         } catch (ValidationException $exception) {
             $this->assertSame(
-                ['sections.0.id' => ['Cette section n\'existe plus : rechargez le cantique.',],],
+                ['sections.0.id' => ['Cette strophe n\'existe plus : rechargez le chant.',],],
                 $exception->errors(),
             );
         }
@@ -518,9 +518,9 @@ class SongSectionsTest extends TestCase
         $this->postJson('/api/songs', $this->payload([['type' => 'strophe', 'number' => 0, 'text' => '',],]))
             ->assertUnprocessable()
             ->assertJsonValidationErrors([
-                'sections.0.type'   => 'Le type de la section doit être "couplet", "refrain" ou "pont".',
-                'sections.0.number' => 'Le numéro de la section doit être au moins 1.',
-                'sections.0.text'   => 'Le texte de la section est obligatoire.',
+                'sections.0.type'   => 'Le type de la strophe doit être "couplet", "refrain" ou "pont".',
+                'sections.0.number' => 'Le numéro de la strophe doit être au moins 1.',
+                'sections.0.text'   => 'Le texte de la strophe est obligatoire.',
             ]);
     }
 
@@ -536,13 +536,13 @@ class SongSectionsTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors([
                 'notes'    => 'Les notes ne peuvent pas dépasser 2000 caractères.',
-                'sections' => 'Un cantique ne peut pas avoir plus de 100 sections.',
+                'sections' => 'Un chant ne peut pas avoir plus de 100 strophes.',
             ]);
 
         $this->postJson('/api/songs', $this->payload([['type' => 'couplet', 'text' => str_repeat('a', 5001),],]))
             ->assertUnprocessable()
             ->assertJsonValidationErrors([
-                'sections.0.text' => 'Le texte d\'une section ne peut pas dépasser 5000 caractères.',
+                'sections.0.text' => 'Le texte d\'une strophe ne peut pas dépasser 5000 caractères.',
             ]);
     }
 
@@ -748,7 +748,7 @@ class SongSectionsTest extends TestCase
             ['id' => $chorus, 'type' => 'refrain', 'text' => 'Deux'],
         ], 'Titre modifié'))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['sections' => 'Une section utilisée dans l\'ordre d\'une messe ne peut pas être supprimée.',]);
+            ->assertJsonValidationErrors(['sections' => 'Une strophe utilisée dans l\'ordre d\'une messe ne peut pas être supprimée.',]);
 
         $this->assertSame('Gloria', $song->fresh()->title);
         $this->assertSame([['couplet', 'Un', 0,], ['refrain', 'Deux', 1,],], $this->storedSections($song));
@@ -765,7 +765,7 @@ class SongSectionsTest extends TestCase
 
         $this->putJson("/api/songs/{$song->id}", $this->payload([['type' => 'pont', 'text' => 'Neuf',],]))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['sections' => 'Une section utilisée dans l\'ordre d\'une messe ne peut pas être supprimée.',]);
+            ->assertJsonValidationErrors(['sections' => 'Une strophe utilisée dans l\'ordre d\'une messe ne peut pas être supprimée.',]);
 
         $this->assertDatabaseCount('song_sections', 2);
         $this->assertDatabaseCount('mass_song_sections', 2);

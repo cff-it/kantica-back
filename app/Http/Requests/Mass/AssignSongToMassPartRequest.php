@@ -28,11 +28,11 @@ class AssignSongToMassPartRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'song_id.required' => 'Choisissez un cantique.',
-            'song_id.integer'  => 'Le cantique est invalide.',
-            'song_id.min'      => 'Ce cantique n\'existe pas.',
-            'song_id.max'      => 'Ce cantique n\'existe pas.',
-            'song_id.exists'   => 'Ce cantique n\'existe pas.',
+            'song_id.required' => 'Choisissez un chant.',
+            'song_id.integer'  => 'Le chant est invalide.',
+            'song_id.min'      => 'Ce chant n\'existe pas.',
+            'song_id.max'      => 'Ce chant n\'existe pas.',
+            'song_id.exists'   => 'Ce chant n\'existe pas.',
         ];
     }
 

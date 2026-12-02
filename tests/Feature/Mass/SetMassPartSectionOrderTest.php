@@ -83,7 +83,7 @@ class SetMassPartSectionOrderTest extends TestCase
             ['section_id' => $other->sections->first()->id, 'selected' => true,],
         ],])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['items' => 'Une section de l\'ordre n\'appartient pas au cantique de cette partie.',]);
+            ->assertJsonValidationErrors(['items' => 'Une strophe de l\'ordre n\'appartient pas au chant de cette partie.',]);
 
         $this->assertSame(4, MassSongSection::count());
     }
@@ -93,11 +93,11 @@ class SetMassPartSectionOrderTest extends TestCase
     {
         $this->putJson($this->url(), ['items' => array_slice($this->repertoireOrder(), 0, 3),])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['items' => 'Chaque section du cantique doit figurer dans l\'ordre, cochée ou non.',]);
+            ->assertJsonValidationErrors(['items' => 'Chaque strophe du chant doit figurer dans l\'ordre, cochée ou non.',]);
 
         $this->putJson($this->url(), ['items' => [],])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['items' => 'Chaque section du cantique doit figurer dans l\'ordre, cochée ou non.',]);
+            ->assertJsonValidationErrors(['items' => 'Chaque strophe du chant doit figurer dans l\'ordre, cochée ou non.',]);
     }
 
     // Une section ajoutée au cantique après la composition n'est pas dans l'ordre enregistré : la liste qui l'oublie est
@@ -112,7 +112,7 @@ class SetMassPartSectionOrderTest extends TestCase
 
         $this->putJson($this->url(), ['items' => $this->repertoireOrder(),])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['items' => 'Chaque section du cantique doit figurer dans l\'ordre, cochée ou non.',]);
+            ->assertJsonValidationErrors(['items' => 'Chaque strophe du chant doit figurer dans l\'ordre, cochée ou non.',]);
 
         $this->putJson($this->url(), ['items' => [
             ...$this->repertoireOrder(),
@@ -146,7 +146,7 @@ class SetMassPartSectionOrderTest extends TestCase
     {
         $this->putJson("/api/masses/{$this->mass->id}/parts/{$this->part($this->mass, 'Kyrie')->id}/sections", ['items' => [],])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['items' => 'Aucun cantique n\'est associé à cette partie.',]);
+            ->assertJsonValidationErrors(['items' => 'Aucun chant n\'est associé à cette partie.',]);
     }
 
     // Un cantique sans section a un ordre vide
@@ -177,13 +177,13 @@ class SetMassPartSectionOrderTest extends TestCase
     public static function invalidBodies(): array
     {
         return [
-            'liste absente'        => [[], 'items', 'L\'ordre des sections est obligatoire.',],
-            'pas une liste'        => [['items' => 'refrain',], 'items', 'L\'ordre des sections est invalide.',],
-            'section absente'      => [['items' => [['selected' => true,],],], 'items.0.section_id', 'Chaque élément doit indiquer sa section.',],
+            'liste absente'        => [[], 'items', 'L\'ordre des strophes est obligatoire.',],
+            'pas une liste'        => [['items' => 'refrain',], 'items', 'L\'ordre des strophes est invalide.',],
+            'section absente'      => [['items' => [['selected' => true,],],], 'items.0.section_id', 'Chaque élément doit indiquer sa strophe.',],
             'case absente'         => [['items' => [['section_id' => 1,],],], 'items.0.selected', 'Chaque élément doit indiquer s\'il est chanté.',],
             'case invalide'        => [['items' => [['section_id' => 1, 'selected' => 'oui',],],], 'items.0.selected', 'L\'indication « chantée » est invalide.',],
-            'section trop grande'  => [['items' => [['section_id' => PHP_INT_MAX, 'selected' => true,],],], 'items.0.section_id', 'La section est invalide.',],
-            'liste trop longue'    => [['items' => array_fill(0, 201, ['section_id' => 1, 'selected' => true,]),], 'items', 'L\'ordre ne peut pas dépasser 200 sections.',],
+            'section trop grande'  => [['items' => [['section_id' => PHP_INT_MAX, 'selected' => true,],],], 'items.0.section_id', 'La strophe est invalide.',],
+            'liste trop longue'    => [['items' => array_fill(0, 201, ['section_id' => 1, 'selected' => true,]),], 'items', 'L\'ordre ne peut pas dépasser 200 strophes.',],
         ];
     }
 

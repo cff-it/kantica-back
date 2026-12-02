@@ -130,12 +130,12 @@ class AssignSongToMassPartTest extends TestCase
     public static function invalidSongs(): array
     {
         return [
-            'absent'      => [[], 'Choisissez un cantique.',],
-            'pas entier'  => [['song_id' => 'abc',], 'Le cantique est invalide.',],
-            'inexistant'  => [['song_id' => 999,], 'Ce cantique n\'existe pas.',],
-            'zéro'        => [['song_id' => 0,], 'Ce cantique n\'existe pas.',],
+            'absent'      => [[], 'Choisissez un chant.',],
+            'pas entier'  => [['song_id' => 'abc',], 'Le chant est invalide.',],
+            'inexistant'  => [['song_id' => 999,], 'Ce chant n\'existe pas.',],
+            'zéro'        => [['song_id' => 0,], 'Ce chant n\'existe pas.',],
             // Au-delà de 18 chiffres : 422, pas une erreur 500 sur la colonne `bigint` (revue de la PR)
-            'trop grand'  => [['song_id' => PHP_INT_MAX,], 'Ce cantique n\'existe pas.',],
+            'trop grand'  => [['song_id' => PHP_INT_MAX,], 'Ce chant n\'existe pas.',],
         ];
     }
 

@@ -31,7 +31,7 @@ readonly class SetMassPartSectionOrderAction
 
             if ($massSong === null) {
                 throw ValidationException::withMessages([
-                    'items' => 'Aucun cantique n\'est associé à cette partie.',
+                    'items' => 'Aucun chant n\'est associé à cette partie.',
                 ]);
             }
 
@@ -40,13 +40,13 @@ readonly class SetMassPartSectionOrderAction
 
             if ($orderSectionIds->diff($songSectionIds)->isNotEmpty()) {
                 throw ValidationException::withMessages([
-                    'items' => 'Une section de l\'ordre n\'appartient pas au cantique de cette partie.',
+                    'items' => 'Une strophe de l\'ordre n\'appartient pas au chant de cette partie.',
                 ]);
             }
 
             if ($songSectionIds->diff($orderSectionIds)->isNotEmpty()) {
                 throw ValidationException::withMessages([
-                    'items' => 'Chaque section du cantique doit figurer dans l\'ordre, cochée ou non.',
+                    'items' => 'Chaque strophe du chant doit figurer dans l\'ordre, cochée ou non.',
                 ]);
             }
 

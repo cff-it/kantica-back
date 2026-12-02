@@ -139,7 +139,7 @@ class SongThemeTest extends TestCase
         return [
             'pas une liste'      => ['Noël', 'theme_ids', 'Les thèmes liturgiques doivent être envoyés sous forme de liste.',],
             'pas un identifiant' => [['Noël',], 'theme_ids.0', 'Un thème liturgique est invalide.',],
-            'trop de thèmes'     => [range(1, 21), 'theme_ids', 'Un cantique ne peut pas avoir plus de 20 thèmes.',],
+            'trop de thèmes'     => [range(1, 21), 'theme_ids', 'Un chant ne peut pas avoir plus de 20 thèmes.',],
         ];
     }
 

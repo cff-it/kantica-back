@@ -36,7 +36,7 @@ readonly class SyncSongSectionsAction
 
         if ($this->sections->idsUsedInMasses($song, $removedIds) !== []) {
             throw ValidationException::withMessages([
-                'sections' => 'Une section utilisée dans l\'ordre d\'une messe ne peut pas être supprimée.',
+                'sections' => 'Une strophe utilisée dans l\'ordre d\'une messe ne peut pas être supprimée.',
             ]);
         }
 
@@ -63,7 +63,7 @@ readonly class SyncSongSectionsAction
 
             if ($current === null) {
                 throw ValidationException::withMessages([
-                    "sections.{$position}.id" => 'Cette section n\'existe plus : rechargez le cantique.',
+                    "sections.{$position}.id" => 'Cette strophe n\'existe plus : rechargez le chant.',
                 ]);
             }
 

@@ -31,7 +31,7 @@ readonly class GenerateMassPptxAction
 
         if ($program->slides === []) {
             throw ValidationException::withMessages([
-                'mass' => 'Aucun cantique à projeter : choisissez au moins un cantique et une section à chanter.',
+                'mass' => 'Aucun chant à projeter : choisissez au moins un chant et une strophe à chanter.',
             ]);
         }
 

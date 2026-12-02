@@ -36,14 +36,14 @@ class SetMassPartSectionOrderRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'items.present'               => 'L\'ordre des sections est obligatoire.',
-            'items.array'                 => 'L\'ordre des sections est invalide.',
-            'items.max'                   => 'L\'ordre ne peut pas dépasser '.self::MAX_ITEMS.' sections.',
-            'items.*.array'               => 'L\'ordre des sections est invalide.',
-            'items.*.section_id.required' => 'Chaque élément doit indiquer sa section.',
-            'items.*.section_id.integer'  => 'La section est invalide.',
-            'items.*.section_id.min'      => 'La section est invalide.',
-            'items.*.section_id.max'      => 'La section est invalide.',
+            'items.present'               => 'L\'ordre des strophes est obligatoire.',
+            'items.array'                 => 'L\'ordre des strophes est invalide.',
+            'items.max'                   => 'L\'ordre ne peut pas dépasser '.self::MAX_ITEMS.' strophes.',
+            'items.*.array'               => 'L\'ordre des strophes est invalide.',
+            'items.*.section_id.required' => 'Chaque élément doit indiquer sa strophe.',
+            'items.*.section_id.integer'  => 'La strophe est invalide.',
+            'items.*.section_id.min'      => 'La strophe est invalide.',
+            'items.*.section_id.max'      => 'La strophe est invalide.',
             'items.*.selected.required'   => 'Chaque élément doit indiquer s\'il est chanté.',
             'items.*.selected.boolean'    => 'L\'indication « chantée » est invalide.',
         ];

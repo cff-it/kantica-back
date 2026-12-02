@@ -29,7 +29,7 @@ class CreateSongTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const string REFERENCE_TAKEN = 'Cette référence est déjà utilisée par un autre cantique.';
+    private const string REFERENCE_TAKEN = 'Cette cote est déjà utilisée par un autre chant.';
 
     // Un cantique a au moins une section (KAN-13) : ce qu'il faut pour qu'un ajout soit valide
     private const array SECTIONS = [['type' => 'couplet', 'text' => 'Gloire à Dieu',],];
