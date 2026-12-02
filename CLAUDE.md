@@ -480,13 +480,15 @@ public function toDTO(): CheckInDTO
 - **Liste du répertoire** : chaque ligne porte `last_sung_at` (« 2026-11-29 » ou null), la date de la messe la plus récente,
   jusqu'au jour de la chorale compris, où le chant a été chanté : sous-requête de `SongRepository::pageForList`, comparée au
   lendemain (sous SQLite, la date est rangée avec une heure). La messe chantée y était déjà (`mass_setting`, KAN-99). Toujours
-  renvoyée, que la colonne soit choisie ou non : le front affiche ce que la personne a choisi, et la sous-requête ne coûte
-  qu'une requête pour la page (pas dans le comptage de la pagination), sur l'index de `mass_songs.song_id` (migration
-  `2026_12_02_000008` : PostgreSQL n'en crée pas pour une clé étrangère, revue de la PR).
+  renvoyée, que la colonne soit choisie ou non : le front affiche ce que la personne a choisi (une liste qui dépendrait du
+  choix devrait le porter dans son adresse et son cache), et la sous-requête ne coûte qu'une requête pour la page (pas dans
+  le comptage de la pagination), sur l'index de `mass_songs.song_id` (migration `2026_12_02_000008` : PostgreSQL n'en crée
+  pas pour une clé étrangère, revue de la PR). PostgreSQL ne l'évalue que pour les lignes de la page, après le tri et la
+  limite (plan relevé par `EXPLAIN ANALYZE` sur la base de dev : `SubPlan` en 20 boucles pour 37 chants).
 - **Vérifié** : `PreferencesTest` (valeurs par défaut, enregistrement clé par clé, chacun les siennes, huit saisies
   invalides dont une clé inconnue, thème et taille remis à null, invité et compte en attente, verrou sous PostgreSQL),
   `SongLastSungTest` (dernière messe jusqu'au jour compris, messe à venir ignorée, requêtes constantes), `ListSongsTest`
-  (format d'une ligne) ; suite complète sous SQLite (1513 réussis, 11 ignorés), ces fichiers sous PostgreSQL, `pint --test` ;
+  (format d'une ligne) ; suite complète sous SQLite (1515 réussis, 11 ignorés) et sous PostgreSQL (1526 réussis), ces fichiers sous PostgreSQL, `pint --test` ;
   migration jouée sur la base de dev.
 
 ### Filtres du répertoire (KAN-102, lot 5)
