@@ -2,7 +2,9 @@
 
 namespace App\Repositories;
 
+use App\Enums\SongLinkKind;
 use App\Models\Libretto;
+use App\Models\LinkType;
 use App\Models\MassSetting;
 use App\Models\Song;
 use App\Models\SongCategory;
@@ -39,6 +41,9 @@ class SongRepository
                 'libretti' => fn ($libretti) => $libretti->select(['libretti.id', 'libretti.name', 'libretti.color',]),
                 // Messe chantée (KAN-99) : le filtre et les préférences de la liste (KAN-103)
                 'massSetting' => fn ($massSetting) => $massSetting->select(['id', 'name', 'composer',]),
+                // Boutons rapides (KAN-100) : liens dans l'ordre de saisie, partitions visibles dans l'ordre de dépôt
+                'links' => fn ($links) => $links->select(['id', 'song_id', 'url',])->orderBy('id'),
+                'scores' => fn ($scores) => $scores->where('is_masked', false)->select(['id', 'song_id', 'original_name', 'is_masked',]),
             ])
             ->get();
     }
@@ -73,6 +78,9 @@ class SongRepository
             'libretti',
             // Messe chantée et ses chants (KAN-99) : la fiche montre les autres chants du groupe
             'massSetting.songs' => fn ($songs) => $songs->select(['id', 'title', 'mass_setting_id',]),
+            // Liens et partitions (KAN-100)
+            'links' => fn ($links) => $links->orderBy('id'),
+            'scores',
         ])->findOrFail($id);
     }
 
@@ -142,6 +150,31 @@ class SongRepository
     }
 
     /**
+     * Liens du chant (KAN-100) : la liste remplace les précédents, dans l'ordre de saisie. Le type (YouTube ou autre) est
+     * déduit de chaque adresse ; les deux types existent (migration de KAN-100), recréés au besoin.
+     *
+     * @param  list<string>  $urls
+     */
+    public function setLinks(Song $song, array $urls): void
+    {
+        $song->links()->delete();
+
+        if ($urls === []) {
+            return;
+        }
+
+        // Les deux types sont lus une fois (revue de la PR) ; un type manquant est recréé, sous l'index unique du nom
+        $types = LinkType::query()->whereIn('name', [SongLinkKind::YouTube->typeName(), SongLinkKind::Other->typeName(),])
+            ->pluck('id', 'name');
+
+        foreach ($urls as $url) {
+            $name = SongLinkKind::fromUrl($url)->typeName();
+            $typeId = $types[$name] ??= LinkType::query()->firstOrCreate(['name' => $name,])->id;
+            $song->links()->create(['link_id' => $typeId, 'url' => $url,]);
+        }
+    }
+
+    /**
      * Messe chantée posée sur un chant (KAN-99). À appeler dans une transaction, avant l'écriture : elle est verrouillée en
      * lecture, pour qu'une suppression simultanée (DeleteMassSettingAction, qui la verrouille) passe avant ou après. Une
      * messe chantée supprimée entre la validation et ce verrou donne un 422 sur `mass_setting_id`, et rien n'est enregistré.
@@ -167,6 +200,8 @@ class SongRepository
         return $song->fresh();
     }
 
+    // Les lignes des partitions partent avec le chant (clé étrangère en cascade) ; leurs fichiers sont retirés par
+    // DeleteSongAction, une fois la suppression validée (KAN-100)
     public function delete(Song $song): void
     {
         $song->delete();

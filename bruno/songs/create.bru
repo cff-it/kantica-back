@@ -77,6 +77,10 @@ docs {
   `aliases` : noms usuels (KAN-98), facultatifs : 10 au plus, 255 caractères chacun, sans doublon (sans casse ni accents) ni
   vide. Absent, `null` ou `[]` : aucun. La réponse les renvoie dans `aliases`, dans l'ordre de saisie.
 
+  `links` : liens (KAN-100), facultatifs : `[{url}]`, adresses https, 10 au plus, sans doublon ; le type (`youtube` ou
+  `autre`) est déduit de l'adresse. La réponse les renvoie dans `links` (`[{id, url, type}]`) et `scores` (les partitions,
+  déposées ensuite par `scores-upload`).
+
   `mass_setting_id` : messe chantée (KAN-99), facultative, une au plus, de `mass-settings` (422 « Cette messe chantée
   n'existe pas. » sinon). La réponse la renvoie dans `mass_setting` (`{id, name, composer}` ou `null`).
 

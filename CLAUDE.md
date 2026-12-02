@@ -185,7 +185,7 @@ public function toDTO(): CheckInDTO
 
 | Module | Actions principales |
 |---|---|
-| **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=` ; KAN-96 : `?libretto=`, tri par page, un nombre seul trouve la page ; KAN-98 : noms usuels cherchés, `matched_alias` ; KAN-99 : `?mass_setting=`), `ListMassSettingsAction`, `ShowMassSettingAction`, `CreateMassSettingAction`, `UpdateMassSettingAction`, `DeleteMassSettingAction` (`/api/mass-settings`, KAN-99 : messes chantées), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ListLibrettiAction`, `CreateLibrettoAction`, `UpdateLibrettoAction`, `DeleteLibrettoAction` (`/api/libretti`, KAN-96 : livrets et page d'un chant dans chacun), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
+| **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=` ; KAN-96 : `?libretto=`, tri par page, un nombre seul trouve la page ; KAN-98 : noms usuels cherchés, `matched_alias` ; KAN-99 : `?mass_setting=`), `ListMassSettingsAction`, `ShowMassSettingAction`, `CreateMassSettingAction`, `UpdateMassSettingAction`, `DeleteMassSettingAction` (`/api/mass-settings`, KAN-99 : messes chantées), `StoreSongScoreAction`, `UpdateSongScoreAction`, `DeleteSongScoreAction`, `OpenSongScoreAction` (partitions, KAN-100), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ListLibrettiAction`, `CreateLibrettoAction`, `UpdateLibrettoAction`, `DeleteLibrettoAction` (`/api/libretti`, KAN-96 : livrets et page d'un chant dans chacun), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
 | **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `PublishMassAction` et `UnpublishMassAction` (`POST` et `DELETE /api/masses/{mass}/publish`, KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{token}` et `/parts/{part}`, sans connexion, KAN-11), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté) |
@@ -278,7 +278,7 @@ public function toDTO(): CheckInDTO
   `whereNumber` de KAN-38 (rebase de sa branche sur `develop`, 28 novembre 2026) ; elle garantit aussi l'identifiant
   que lit `UpdateSongRequest`.
 - Suppression : `DeleteSongAction` reçoit l'identifiant, lit le cantique une seule fois (404 s'il n'existe pas, pour
-  l'admin) et le supprime par le modèle, pour que les événements Eloquent (et les sections de KAN-38) suivent ; une
+  l'admin ; verrouillé depuis KAN-100, voir « Vidéo et partitions ») et le supprime par le modèle, pour que les événements Eloquent (et les sections de KAN-38) suivent ; une
   suppression directe par identifiant éviterait la lecture mais les court-circuiterait. Le rôle « responsable » que
   citait `SongPolicy` n'existe pas : règle effective inchangée.
   `AttachSongToMassRequest` et `SongController::attach` n'ont aucune route (code mort).
@@ -457,6 +457,78 @@ public function toDTO(): CheckInDTO
   avec chants conservés, fusion de « Noël » et « Noel », thème « communion » repris par l'ordinaire, retour arrière sans
   perte puis migration rejouée, arrêt sur un nom partagé par deux familles, et les deux tests de la migration des couleurs de
   KAN-23, rejoués après le `down()` de celle-ci), suite complète sous SQLite (1257 réussis, 6 ignorés), `tests/Feature/Song` sous PostgreSQL.
+
+### Vidéo et partitions (KAN-100, lot 5)
+
+- **Liens** (`song_links` et `link_types` du MCD) : `links: [{url}]` sur `POST` et `PUT /api/songs` (`SongRequest` : liste,
+  10 au plus, adresses **https** de 2000 caractères au plus, `url:https`, sans doublon ; absents d'un `PUT` : inchangés ;
+  `null` ou `[]` : aucun). Le **type est déduit de l'adresse** (décision du cadrage, `SongLinkKind::fromUrl` : youtube.com,
+  youtu.be, youtube-nocookie.com et leurs sous-domaines donnent `youtube`, le reste `autre`) ; la migration
+  `2026_12_02_000005` crée les lignes « YouTube » et « Autre » de `link_types`, dont le nom devient unique (elle s'arrête en les
+  listant s'il existe des doublons). `SongRepository::setLinks` remplace la liste, les deux types lus une seule fois.
+  Réponses : `links: [{id, url, type}]` (fiche, ajout, modification).
+- **Partitions** (`song_scores`, `SongScore` : nom d'origine, chemin, type, taille, `is_masked` faux par défaut, déposant) :
+  - `POST /api/songs/{song}/scores` (multipart `file`, admin) : **PDF, JPEG ou PNG de 10 Mo au plus** (décision du cadrage),
+    type reconnu **sur le contenu** (`mimes` passe par finfo : un texte renommé en `.pdf` est refusé). Rangée sur le disque des
+    partitions (`kantica.scores.disk`, `KANTICA_SCORES_DISK`, `local` par défaut : sa racine `storage/app/private` est sur le
+    volume durable de la préprod ; `s3` plus tard), sous `scores/{uuid du chant}/` et un nom aléatoire
+    (`SongScoreRepository::storeFile`, seul à écrire sur ce disque avec `deleteFiles`), **avant** la transaction : son
+    écriture (10 Mo, vers S3 plus tard) ne tient pas le verrou du chant (revue de la PR). La ligne est créée chant
+    verrouillé ; si elle n'est pas écrite (chant supprimé entre-temps, erreur), le fichier rangé est retiré. Le nom affiché est celui du fichier choisi, nettoyé
+    (`StoreSongScoreRequest::scoreName`, revue de la PR) : blancs changés en espaces, caractères de contrôle et de mise en
+    forme invisibles retirés (un U+202E inverserait l'affichage, « fdp.exe » se lisant « exe.pdf »), espaces réduits, 255
+    caractères au plus, « partition.pdf » s'il n'en reste rien ; guillemets et accents restent (Symfony les échappe dans
+    `Content-Disposition`, avec un nom ASCII de repli).
+  - `PATCH /api/songs/{song}/scores/{score}` (`{is_masked}`, admin) ; `DELETE …` (admin) : la ligne, puis le fichier une fois
+    le retrait validé (`DB::afterCommit`, même dans une transaction englobante : annulée, la partition revient avec son
+    fichier). Dépôt, masquage et retrait verrouillent le chant (revue de la PR). Une partition d'un autre chant donne un 404.
+  - **Supprimer un chant retire ses fichiers** (`DeleteSongAction`) : dans une transaction, le chant est verrouillé
+    (`findByIdForUpdate`, comme par un dépôt : un dépôt simultané passe avant, son fichier part avec les autres, ou après, et
+    reçoit un 404), ses partitions partent par la clé étrangère en cascade, leurs fichiers une fois la suppression validée
+    (`DB::afterCommit`, revue de la PR). Un fichier qui ne part pas (disque indisponible) ne bloque rien mais est journalisé
+    (`SongScoreRepository::deleteFiles`, avertissement « Partitions : fichiers non supprimés du disque. »).
+  - **Ouverture** : `GET /api/scores/{score}/file`, **hors du groupe authentifié** (un nouvel onglet n'envoie pas le jeton) :
+    adresse **signée, relative et de courte durée** (`SongScoreUrl`, `signed:relative`, `KANTICA_SCORES_URL_MINUTES`, 120 par
+    défaut ; relative pour rester valable derrière le proxy du front), `throttle:60,1`, fichier servi `inline` sous son nom
+    d'origine, `Cache-Control: private, no-store` (une partition masquée ou retirée ne reste pas en cache) et
+    `X-Content-Type-Options: nosniff` (le navigateur s'en tient au type relevé au dépôt). La réponse est
+    construite par `SongScoreRepository::response`, appelé par `OpenSongScoreAction`. Une partition **masquée** ne s'ouvre
+    que par une adresse émise pour l'admin (`admin=1`, couvert par la signature) ; sinon, comme un fichier disparu du disque,
+    404. Comme toute adresse signée, celle de l'admin ouvre le fichier à qui la détient (copiée, gardée dans un historique) :
+    elle n'est posée que sur les partitions masquées et ne vaut que **10 minutes** (`KANTICA_SCORES_ADMIN_URL_MINUTES`, revue
+    de la PR) ; une partition visible reçoit l'adresse ordinaire, même pour l'admin.
+  - **Erreurs de l'onglet** (`ScoreFileErrorResponse`, rendu d'exception déclaré dans `bootstrap/app.php`, pour cette seule
+    route) : un texte simple en français au lieu de la page d'erreur anglaise de Laravel. 403 (lien expiré ou altéré) :
+    « Ce lien de partition a expiré ou n'est pas valide : rechargez la page du chant dans Kantica, puis rouvrez la
+    partition. » ; 404 : « Cette partition n'est plus disponible : elle a été retirée ou masquée. » ; 429 : « Trop de
+    partitions ouvertes en une minute : réessayez dans un instant. » (avec `Retry-After`).
+  - Réponses : `scores: [{id, name, mime, size, is_masked, url}]` sur la fiche, ajout et modification, **toutes pour l'admin,
+    sans les masquées pour les autres rôles** ; rien sur le programme public (décision du cadrage).
+- **Répertoire** : chaque ligne porte `first_link` (`{url, type}` ou `null`, bouton « Écouter ») et `first_score` (`{id, name,
+  url}` ou `null`, bouton « Partition », jamais une partition masquée, même pour l'admin) ; lus en deux requêtes pour toute la
+  liste.
+- `LinkType` et `SongLink` déclarent `uniqueIds()` (`HasUuids` visait la clé `id`, défaut relevé par KAN-38).
+- nginx du back : `client_max_body_size 40m` et PHP 40 Mo suffisent ; le front monte sa limite à 12 Mo (PR front). Le nginx
+  local (`docker/nginx/nginx.conf`) n'avait pas de limite, donc 1 Mo par défaut (413 sur une partition de 2 Mo, constaté à
+  l'écran, et sur un import Excel de plus de 1 Mo) : 40 Mo comme la préprod, `docker exec kantica-back-nginx nginx -s reload`
+  pour le prendre en compte.
+- Requêtes Bruno `songs/scores-upload` (fichier `songs/partition.pdf` de la collection), `scores-mask`, `scores-delete` ;
+  `create`, `update`, `show`, `list` documentées.
+- **Vérifié** : `SongLinksTest` (ajout, gardés sans la clé, remplacés, retirés, huit saisies invalides dont `http`,
+  `javascript:` et le doublon, type déduit de huit adresses, fiche et `first_link`), `SongScoresTest` (dépôt d'un PDF, images
+  PNG et JPEG réelles, quatre fichiers refusés dont un texte nommé `.pdf` et un exécutable, 10 Mo acceptés, droits avec 403
+  avant 404, 404 d'une partition d'un autre chant, masquage, retrait avec le fichier, chant supprimé avec ses fichiers,
+  partitions masquées cachées aux membres, ouverture par l'adresse signée sans jeton, adresse absente, altérée ou expirée
+  refusée, partition masquée ouverte par la seule adresse de l'admin, fichier disparu, limite de 60 ouvertures,
+  `first_score` ; après la seconde revue : adresse de l'admin réservée aux partitions masquées et refusée après 10 minutes,
+  erreurs de l'onglet en français, fichiers gardés quand la suppression d'un chant ou d'une partition est annulée et retirés
+  seulement à la validation d'une transaction englobante, ces deux tests échouant sur l'ancien code ; après la troisième :
+  en-tête `nosniff`, échec de suppression journalisé ; après la quatrième : nom nettoyé, guillemets et accents portés par
+  l'en-tête de l'onglet ; après la cinquième : fichier retiré quand la ligne n'est pas écrite), `DeleteSongTest`
+  (verrou du chant sous PostgreSQL) ; suite complète sous SQLite (1447 réussis, 8 ignorés, avant la seconde revue),
+  `tests/Feature/Song`, `tests/Feature/Mass` et les livrets sous PostgreSQL (653 réussis), ces fichiers sous SQLite et
+  PostgreSQL après la seconde revue, `pint --test` ; migration jouée sur la base de dev. **Non vérifié** : le disque de
+  la préprod (volume Railway) et un fichier réel de 10 Mo à travers les deux nginx.
 
 ### Messes chantées (KAN-99, lot 5)
 

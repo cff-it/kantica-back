@@ -55,7 +55,12 @@ readonly class UpdateSongAction
                     $this->songs->setLibretti($song, $dto->librettoPages);
                 }
 
-                return $song->load(['sections', 'categories', 'libretti', 'massSetting',]);
+                // Sans `links` dans la requête, les liens restent (KAN-100)
+                if ($dto->linkUrls !== null) {
+                    $this->songs->setLinks($song, $dto->linkUrls);
+                }
+
+                return $song->load(['sections', 'categories', 'libretti', 'massSetting', 'links.linkType', 'scores',]);
             });
         } catch (UniqueConstraintViolationException $exception) {
             // Filet : la même référence enregistrée par une autre requête entre le contrôle de UpdateSongRequest et

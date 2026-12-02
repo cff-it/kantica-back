@@ -46,6 +46,8 @@ class UpdateSongRequest extends SongRequest
             // Clé absente : messe chantée inchangée (KAN-99) ; `null` : plus aucune
             setsMassSetting: $this->has('mass_setting_id'),
             massSettingId: $this->massSettingId(),
+            // Clé absente : liens inchangés (KAN-100)
+            linkUrls: $this->has('links') ? $this->linkUrls() : null,
             sections: $this->sections(),
             // Clé absente : thèmes inchangés, comme les sections (un client qui ne les connaît pas ne les efface pas) ;
             // `null` ou `[]` : plus aucun thème

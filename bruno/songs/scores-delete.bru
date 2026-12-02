@@ -1,0 +1,29 @@
+meta {
+  name: scores-delete
+  type: http
+  seq: 19
+}
+
+delete {
+  url: {{baseUrl}}/songs/{{songId}}/scores/{{scoreId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("partition retirée", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Retire une partition (KAN-100) : admin seulement ; la ligne et le fichier. Supprimer le chant retire aussi tous ses fichiers.
+}

@@ -87,6 +87,8 @@ class ListSongsTest extends TestCase
                 'matched_alias' => null,
                 'categories' => [],
                 'libretti'   => [],
+                'first_link' => null,
+                'first_score' => null,
                 'mass_setting' => null,
             ]);
     }

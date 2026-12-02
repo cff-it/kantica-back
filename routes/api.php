@@ -14,6 +14,7 @@ use App\Http\Controllers\PublicMassController;
 use App\Http\Controllers\RankingController;
 use App\Http\Controllers\SongCategoryController;
 use App\Http\Controllers\SongController;
+use App\Http\Controllers\SongScoreController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserImportController;
 use App\Models\Event;
@@ -49,6 +50,15 @@ Route::prefix('public/masses')
         Route::get('/{token}', [PublicMassController::class, 'show']);
         Route::get('/{token}/parts/{part}', [PublicMassController::class, 'lyrics']);
     });
+
+// ── Partition d'un chant (KAN-100) ─────────────────────────────────────
+// Ouverte dans un nouvel onglet, qui n'envoie pas le jeton : l'adresse est signée, relative (valable derrière le proxy du
+// front) et de courte durée, émise par les réponses du répertoire et de la fiche (SongScoreUrl). Limitée à 60 ouvertures
+// par minute et par adresse
+Route::get('/scores/{score}/file', [SongScoreController::class, 'file'])
+    ->where('score', '[0-9]{1,18}')
+    ->middleware(['signed:relative', 'throttle:60,1',])
+    ->name('scores.file');
 
 // Lien signé envoyé par email : ouvert sans token
 Route::get('/email/verify/{user}/{hash}', [EmailVerificationController::class, 'verify'])
@@ -162,6 +172,15 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
             ->can('viewAny', Song::class);
         Route::put('/{song}', [SongController::class, 'update'])
             ->can('update', Song::class);
+        // Partitions (KAN-100) : dépôt, masquage et retrait par l'admin. `{score}` limité à 18 chiffres
+        Route::post('/{song}/scores', [SongScoreController::class, 'store'])
+            ->can('update', Song::class);
+        Route::patch('/{song}/scores/{score}', [SongScoreController::class, 'update'])
+            ->where('score', '[0-9]{1,18}')
+            ->can('update', Song::class);
+        Route::delete('/{song}/scores/{score}', [SongScoreController::class, 'destroy'])
+            ->where('score', '[0-9]{1,18}')
+            ->can('delete', Song::class);
         Route::delete('/{song}', [SongController::class, 'destroy'])
             ->can('delete', Song::class);
     });

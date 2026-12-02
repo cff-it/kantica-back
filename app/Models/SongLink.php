@@ -21,6 +21,12 @@ class SongLink extends Model
 {
     use HasFactory, HasUuids;
 
+    // `HasUuids` vise sinon la clé `id`, entière : toute création échouerait sous PostgreSQL (même défaut que `Song`)
+    public function uniqueIds(): array
+    {
+        return ['uuid'];
+    }
+
     protected $fillable = ['song_id', 'link_id', 'url'];
 
     public function song(): BelongsTo

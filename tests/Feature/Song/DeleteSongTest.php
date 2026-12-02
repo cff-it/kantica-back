@@ -110,6 +110,26 @@ class DeleteSongTest extends TestCase
         $this->assertModelMissing($song);
     }
 
+    // Sous PostgreSQL, la suppression verrouille le chant (KAN-100) : un dépôt de partition simultané, qui le verrouille aussi,
+    // passe avant (son fichier part avec les autres) ou après (404)
+    public function test_the_song_is_locked_on_postgresql(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Le verrou FOR UPDATE n\'existe pas sous SQLite : à vérifier sous PostgreSQL (CI).');
+        }
+
+        $song = Song::create(['title' => 'Adeste fideles',]);
+        Sanctum::actingAs($this->userWithRole(RoleName::Admin));
+        $queries = [];
+        DB::listen(function ($query) use (&$queries) {
+            $queries[] = strtolower($query->sql);
+        });
+
+        $this->deleteJson("/api/songs/{$song->id}")->assertNoContent();
+
+        $this->assertNotEmpty(array_filter($queries, fn (string $sql) => str_contains($sql, 'from "songs"') && str_contains($sql, 'for update')));
+    }
+
     public function test_a_guest_cannot_delete_a_song(): void
     {
         $song = Song::create(['title' => 'Adeste fideles',]);
