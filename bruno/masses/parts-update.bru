@@ -36,6 +36,7 @@ tests {
 docs {
   Libellé et texte d'un élément d'une messe (KAN-107). Lancer d'abord `parts-add` (range `addedPartId`).
 
-  - `label` (100 caractères) et `text` (20 000 caractères), l'un ou l'autre ou les deux ; un texte vide le retire
+  - `label` (100 caractères), `text` (20 000 caractères) et `projected` (KAN-112, booléen), l'un ou l'autre ou plusieurs ; un
+    texte vide le retire. « Projeter » ne vaut que pour une annonce, une prière ou une antienne (422 sinon)
   - Un texte sur un élément qui n'en porte pas (un chant non récité) : 422 ; élément d'une autre messe : 404
 }

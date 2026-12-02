@@ -23,8 +23,9 @@ readonly class ShowPublicMassAction
     public function __invoke(string $uuid): PublicMassDTO
     {
         $mass = $this->masses->findPublishedByUuid($uuid);
+        // Un élément chanté projeté (KAN-112 : les diapositives d'une annonce ou du refrain du psaume ne sont pas un chant)
         $sung = collect(MassProgramBuilder::build($mass)->parts)
-            ->filter(fn (MassProgramPartDTO $part) => $part->slidesCount > 0)
+            ->filter(fn (MassProgramPartDTO $part) => $part->sung)
             ->keyBy('id');
         $parts = [];
 

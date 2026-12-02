@@ -28,6 +28,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property bool $allows_song
  * @property bool $allows_text
  * @property string|null $text
+ * @property bool $projected
  * @property MassReading|null $reading
  * @property string|null $reference
  * @property string|null $title
@@ -42,7 +43,7 @@ class MassPart extends Model
     // le texte allant dans `text`
     protected $fillable = [
         'mass_id', 'mass_part_type_id', 'position', 'label', 'kind', 'song_category_id', 'allows_song', 'allows_text', 'text',
-        'reading', 'reference', 'title',
+        'reading', 'reference', 'title', 'projected',
     ];
 
     protected function casts(): array
@@ -52,6 +53,7 @@ class MassPart extends Model
             'reading'     => MassReading::class,
             'allows_song' => 'boolean',
             'allows_text' => 'boolean',
+            'projected'   => 'boolean',
         ];
     }
 

@@ -32,9 +32,12 @@ docs {
   Programme d'une messe (KAN-5, écran « Programme ») : tout compte validé qui a un rôle (403 sinon), lecture seule. Lancer
   d'abord `create`, `assign-song` et `section-order`.
 
-  - `parts[]`, dans l'ordre liturgique : `id`, `number` (1 à 7), `name` (« Entrée »), `song` (`{id, title}` ou `null`),
-    `summary` (« R · C1 · R · C2 », « Texte complet », `null` pour une partie vide) et `slides_count` (0 : partie ignorée
-    par le PPTX, sans cantique ou sans section cochée)
+  - `parts[]`, **tous les éléments** dans leur ordre (KAN-112) : `id`, `number`, `name` (« Chant d'entrée »), `kind`,
+    `projected` (« Projeter », annonce, prière ou antienne), `song` (`{id, title}` ou `null`), `summary` (« R · C1 · R · C2 »,
+    « Texte complet », `null` sans chant), `slides_count` et `skip_reason` quand il n'y a aucune diapositive (`no_song`,
+    `no_section`, `reading`, `not_projected`, `no_text`, `no_refrain`, `not_projectable`)
+  - Diapositives (KAN-112) : les strophes cochées d'un chant ; le refrain du psaume (« Psaume · Refrain ») sans chant ; le
+    texte d'une annonce, d'une prière ou d'une antienne cochée « Projeter » ; jamais une lecture
   - `slides[]`, dans l'ordre de projection : `part_id`, `label` (« Entrée · Refrain », « Kyrie » pour un cantique d'une
     seule section ; mis en capitales sur la diapositive), `lines` (lignes des paroles, `""` pour une ligne vide) et
     `font_size` (50 pt jusqu'à 4 lignes, puis 44, 40, 36 et 32 pt jusqu'à 8 lignes ; au-delà, la section continue sur la

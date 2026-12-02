@@ -34,13 +34,19 @@ class MassProgramResource extends JsonResource
             'prayer_cycle'      => $mass->prayer_cycle?->value,
             'liturgical_season' => $mass->liturgicalSeason()->value,
             'status'            => $mass->effectiveStatus()->value,
+            // Tous les éléments, dans leur ordre (KAN-112) : type, « Projeter », nombre de diapositives, et la raison quand il
+            // n'y en a aucune (`skip_reason` : `no_song`, `no_section`, `reading`, `not_projected`, `no_text`, `no_refrain`,
+            // `not_projectable`)
             'parts'             => array_map(fn (MassProgramPartDTO $part) => [
                 'id'           => $part->id,
                 'number'       => $part->number,
                 'name'         => $part->name,
+                'kind'         => $part->kind->value,
+                'projected'    => $part->projected,
                 'song'         => $part->songId === null ? null : ['id' => $part->songId, 'title' => $part->songTitle,],
                 'summary'      => $part->summary,
                 'slides_count' => $part->slidesCount,
+                'skip_reason'  => $part->skipReason?->value,
             ], $this->resource->parts),
             'slides'            => array_map(fn (MassProgramSlideDTO $slide) => [
                 'part_id'   => $slide->partId,
