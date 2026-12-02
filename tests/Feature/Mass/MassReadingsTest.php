@@ -369,7 +369,9 @@ class MassReadingsTest extends TestCase
         $this->assertSame(['1re lecture', 'Psaume', '2e lecture', 'Acclamation', 'Évangile',], array_column($parts, 'name'));
         $this->assertSame('Ps 84 (85), 9ab.10', $parts[1]['reference']);
         $this->assertSame("Refrain du psaume,\nsur deux lignes.", $parts[1]['reading_title']);
-        $this->assertSame(['id', 'name', 'title', 'reference', 'reading_title',], array_keys($parts[0]));
+        $this->assertSame(['id', 'name', 'kind', 'title', 'author', 'sections', 'reference', 'reading_title', 'text',], array_keys($parts[0]));
+        // Le texte d'une lecture reste aux membres
+        $this->assertSame([null,], array_values(array_unique(array_column($parts, 'text'))));
     }
 
     #[DataProvider('roles')]

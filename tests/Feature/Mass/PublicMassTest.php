@@ -57,8 +57,9 @@ class PublicMassTest extends TestCase
         $this->uuid = $this->mass->uuid;
     }
 
-    // Sans connexion : date, heure (KAN-106), nom, temps, cycle, puis les parties chantées seulement (pas d'Offertoire sans
-    // section cochée, ni de partie vide), dans l'ordre. Rien d'autre : ni identifiant, ni créateur, ni animateur, ni note
+    // Sans connexion : date, heure (KAN-106), nom, temps, cycle, puis les parties chantées avec leurs paroles dans l'ordre de
+    // chant (KAN-111 : refrain répété, couplet décoché absent), sans l'Offertoire sans section cochée ni de partie vide. Rien
+    // d'autre : ni identifiant de la messe, ni créateur, ni animateur, ni note
     public function test_a_guest_reads_the_public_program(): void
     {
         $response = $this->getJson("/api/public/masses/{$this->uuid}")->assertOk();
@@ -70,8 +71,33 @@ class PublicMassTest extends TestCase
             'prayer_cycle'      => 'B',
             'liturgical_season' => 'advent',
             'parts'             => [
-                ['id' => $this->part($this->mass, 'Chant d\'entrée')->id, 'name' => 'Chant d\'entrée', 'title' => 'Venez, divin Messie', 'reference' => null, 'reading_title' => null,],
-                ['id' => $this->part($this->mass, 'Kyrie')->id, 'name' => 'Kyrie', 'title' => 'Kyrie XVII', 'reference' => null, 'reading_title' => null,],
+                [
+                    'id'            => $this->part($this->mass, 'Chant d\'entrée')->id,
+                    'name'          => 'Chant d\'entrée',
+                    'kind'          => 'chant',
+                    'title'         => 'Venez, divin Messie',
+                    'author'        => 'Abbé Pellegrin',
+                    'sections'      => [
+                        ['type' => 'refrain', 'number' => null, 'label' => 'Refrain', 'text' => "Venez, divin Messie,\nSauver nos jours infortunés ;",],
+                        ['type' => 'couplet', 'number' => 1, 'label' => 'Couplet 1', 'text' => 'Ah ! descendez, hâtez vos pas ;',],
+                        ['type' => 'refrain', 'number' => null, 'label' => 'Refrain', 'text' => "Venez, divin Messie,\nSauver nos jours infortunés ;",],
+                        ['type' => 'couplet', 'number' => 2, 'label' => 'Couplet 2', 'text' => 'Ah ! désarmez votre courroux ;',],
+                    ],
+                    'reference'     => null,
+                    'reading_title' => null,
+                    'text'          => null,
+                ],
+                [
+                    'id'            => $this->part($this->mass, 'Kyrie')->id,
+                    'name'          => 'Kyrie',
+                    'kind'          => 'chant',
+                    'title'         => 'Kyrie XVII',
+                    'author'        => null,
+                    'sections'      => [['type' => 'couplet', 'number' => 1, 'label' => 'Couplet 1', 'text' => 'Kyrie eleison.',],],
+                    'reference'     => null,
+                    'reading_title' => null,
+                    'text'          => null,
+                ],
             ],
         ],]);
     }

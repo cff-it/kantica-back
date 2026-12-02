@@ -156,14 +156,20 @@ class MassProgramElementsTest extends TestCase
             ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
     }
 
-    // Le programme public ne prend pas une annonce projetée pour un chant (pas de lien « Paroles »)
-    public function test_the_public_program_keeps_only_the_songs_and_readings(): void
+    // Le programme public ne prend pas une annonce projetée pour un chant (ni titre ni paroles) ; il montre son texte (KAN-111)
+    public function test_the_public_program_does_not_take_an_announcement_for_a_song(): void
     {
         $announcement = $this->addPart('Annonces', 'annonce', 'Bonne fête à tous.');
         $this->putJson($this->partUrl($announcement, ''), ['projected' => true,])->assertOk();
         DB::table('masses')->where('id', $this->mass->id)->update(['status' => 'ready',]);
 
-        $this->getJson("/api/public/masses/{$this->mass->uuid}")->assertOk()->assertJsonPath('data.parts', []);
+        $this->getJson("/api/public/masses/{$this->mass->uuid}")
+            ->assertOk()
+            ->assertJsonCount(1, 'data.parts')
+            ->assertJsonPath('data.parts.0.name', 'Annonces')
+            ->assertJsonPath('data.parts.0.title', null)
+            ->assertJsonPath('data.parts.0.sections', [])
+            ->assertJsonPath('data.parts.0.text', 'Bonne fête à tous.');
     }
 
     // La copie d'une messe garde « Projeter »

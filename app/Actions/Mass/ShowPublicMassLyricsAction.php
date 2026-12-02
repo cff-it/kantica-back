@@ -5,8 +5,7 @@ namespace App\Actions\Mass;
 use App\DTOs\Mass\PublicLyricsDTO;
 use App\Models\MassPart;
 use App\Repositories\MassRepository;
-use App\Support\SectionLabels;
-use App\Support\VerseNumbering;
+use App\Support\MassSongLyrics;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 // Paroles d'un cantique d'une messe publique (KAN-11, lien « Paroles » du programme public) : les sections cochées, dans
@@ -28,27 +27,8 @@ readonly class ShowPublicMassLyricsAction
             throw (new ModelNotFoundException())->setModel(MassPart::class, [$partId,]);
         }
 
-        $sections = $massSong->song->sections->values();
-        $numbers = array_combine($sections->pluck('id')->all(), VerseNumbering::displayNumbers($sections));
-        $labels = array_combine($sections->pluck('id')->all(), SectionLabels::of($sections));
-        $byId = $sections->keyBy('id');
-        $lyrics = [];
-
-        foreach ($massSong->sections as $item) {
-            $section = $byId->get($item->song_section_id);
-
-            if (!$item->selected || $section === null) {
-                continue;
-            }
-
-            $lyrics[] = [
-                'type'   => $section->type?->value,
-                'number' => $numbers[$section->id],
-                // Libellé affiché au-dessus de la strophe (KAN-97) : « Couplet 2 », « Refrain », « Pont »
-                'label'  => $labels[$section->id],
-                'text'   => (string) $section->lyrics,
-            ];
-        }
+        // Mêmes paroles que le déroulé du programme public (KAN-111)
+        $lyrics = MassSongLyrics::of($massSong);
 
         if ($lyrics === []) {
             throw (new ModelNotFoundException())->setModel(MassPart::class, [$partId,]);

@@ -29,12 +29,18 @@ class PublicMassResource extends JsonResource
             'liturgical_season' => $mass->liturgicalSeason()->value,
             // `title` : le chant projeté (lien « Paroles »), ou null ; `reference` et `reading_title` : la lecture du jour (KAN-109,
             // le refrain pour le psaume), ou null
+            // Déroulé complet (KAN-111) : `kind` ; `author` et `sections` du chant projeté (paroles cochées dans l'ordre de chant,
+            // `[]` sans chant) ; `text` d'une annonce ou d'une prière (null sinon : le texte d'une lecture reste aux membres)
             'parts'             => array_map(fn (PublicMassPartDTO $part) => [
                 'id'            => $part->id,
                 'name'          => $part->name,
+                'kind'          => $part->kind->value,
                 'title'         => $part->songTitle,
+                'author'        => $part->songAuthor,
+                'sections'      => $part->sections,
                 'reference'     => $part->reference,
                 'reading_title' => $part->readingTitle,
+                'text'          => $part->text,
             ], $this->resource->parts),
         ];
     }
