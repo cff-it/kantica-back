@@ -43,11 +43,13 @@ final class MassProgramBuilder
         foreach ($mass->parts->values() as $index => $part) {
             $massSong = $part->massSong;
             $songSlides = $massSong === null ? [] : self::songSlides($part, $massSong);
-            $otherSlides = $songSlides === [] ? self::otherSlides($part) : [];
-            $textSlides = $songSlides !== [] && $part->kind->isProjectable() && $part->projected
-                ? self::textSlides($part, $part->label, $part->text)
+            // Le refrain du psaume, quand il n'a pas de chant projeté ; puis le texte d'un élément coché « Projeter », après son
+            // chant s'il en a un : calculé à un seul endroit, avec ou sans strophe cochée (revue de la PR)
+            $refrainSlides = $songSlides === [] && $part->reading === MassReading::Psalm
+                ? self::textSlides($part, $part->label.' · Refrain', $part->title)
                 : [];
-            $partSlides = [...$songSlides, ...$otherSlides, ...$textSlides,];
+            $textSlides = self::projectsText($part) ? self::textSlides($part, $part->label, $part->text) : [];
+            $partSlides = [...$songSlides, ...$refrainSlides, ...$textSlides,];
 
             $parts[] = new MassProgramPartDTO(
                 id: $part->id,
@@ -70,28 +72,20 @@ final class MassProgramBuilder
         return new MassProgramDTO($mass, $parts, $slides);
     }
 
-    /**
-     * Diapositives d'un élément sans chant projeté : le refrain du psaume, le texte d'une annonce, d'une prière ou d'une
-     * antienne cochée « Projeter »
-     *
-     * @return list<MassProgramSlideDTO>
-     */
-    private static function otherSlides(MassPart $part): array
+    // Une annonce, une prière ou une antienne cochée « Projeter » : son texte a sa diapositive
+    private static function projectsText(MassPart $part): bool
     {
-        if ($part->reading === MassReading::Psalm) {
-            return self::textSlides($part, $part->label.' · Refrain', $part->title);
-        }
-
-        if ($part->kind->isProjectable() && $part->projected) {
-            return self::textSlides($part, $part->label, $part->text);
-        }
-
-        return [];
+        return $part->kind->isProjectable() && $part->projected;
     }
 
-    // Pourquoi un élément n'a aucune diapositive
+    // Pourquoi un élément n'a aucune diapositive. « Projeter » coché sans texte l'emporte sur un chant sans strophe cochée :
+    // c'est le texte de l'élément que la personne a demandé de projeter (revue de la PR)
     private static function skipReason(MassPart $part, ?MassSong $massSong): ProgramSkipReason
     {
+        if (self::projectsText($part)) {
+            return ProgramSkipReason::NoText;
+        }
+
         if ($massSong !== null) {
             return ProgramSkipReason::NoSection;
         }
@@ -101,7 +95,7 @@ final class MassProgramBuilder
         }
 
         return match (true) {
-            $part->kind->isProjectable()                => $part->projected ? ProgramSkipReason::NoText : ProgramSkipReason::NotProjected,
+            $part->kind->isProjectable()                => ProgramSkipReason::NotProjected,
             $part->kind === MassElementKind::Reading    => ProgramSkipReason::Reading,
             $part->kind === MassElementKind::Song       => ProgramSkipReason::NoSong,
             $part->allows_song                          => ProgramSkipReason::NoSong,

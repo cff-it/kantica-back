@@ -154,7 +154,7 @@ class MassPartsTest extends TestCase
 
         $this->putJson($this->url("/parts/{$this->part($this->mass, 'Kyrie')->id}"), [])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['label' => 'Envoyez un libellé ou un texte.',]);
+            ->assertJsonValidationErrors(['label' => 'Envoyez un libellé, un texte ou « Projeter ».',]);
         $this->putJson($this->url("/parts/{$this->part($this->mass, 'Kyrie')->id}"), ['label' => '',])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['label' => 'Le libellé est obligatoire.',]);

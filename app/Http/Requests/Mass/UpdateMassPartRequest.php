@@ -55,7 +55,7 @@ class UpdateMassPartRequest extends FormRequest
         return [
             function (Validator $validator) {
                 if (!$this->exists('label') && !$this->exists('text') && !$this->exists('projected')) {
-                    $validator->errors()->add('label', 'Envoyez un libellé ou un texte.');
+                    $validator->errors()->add('label', 'Envoyez un libellé, un texte ou « Projeter ».');
                 }
             },
         ];

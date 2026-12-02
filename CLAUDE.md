@@ -1275,21 +1275,24 @@ public function toDTO(): CheckInDTO
   une prière ou une antienne ; les lectures ne sont pas projetées ; l'aperçu dit pourquoi un élément n'est pas projeté.
 - **Modèle** : `mass_parts.projected` (migration `2026_12_02_000015`, faux par défaut), dans `MassPartResource` ; `PUT
   /api/masses/{mass}/parts/{part}` le reçoit (`projected`, booléen), 422 « Seules une annonce, une prière ou une antienne se
-  projettent au choix. » pour un autre élément (`MassElementKind::isProjectable`) ; la duplication le recopie.
+  projettent au choix. » pour un autre élément (`MassElementKind::isProjectable`) ; la duplication le recopie. Un envoi
+  vide répond « Envoyez un libellé, un texte ou « Projeter ». » (sur `label`, que l'éditeur du front montre ; revue de la PR).
 - **Moteur** (`MassProgramBuilder`) : tous les éléments, dans leur ordre, numérotés de 1 à n. Un chant (ou tout élément qui en
   a un) : ses strophes cochées, comme avant ; le psaume (lecture `psaume`, KAN-109) sans chant : son refrain (titre de la
   lecture) sur une diapositive « Psaume · Refrain » ; une annonce, une prière ou une antienne cochée : son texte sous son
   libellé, après son chant s'il en a un (refrain de la prière universelle) ; une lecture : jamais. Textes découpés comme des
   paroles (`SlideLyrics`). Sans diapositive, la raison (`ProgramSkipReason` : `no_song`, `no_section`, `reading`,
-  `not_projected`, `no_text`, `no_refrain`, `not_projectable`). `MassProgramPartDTO` porte `kind`, `projected`, `sung` (un
-  chant projeté) et `skipReason`.
+  `not_projected`, `no_text`, `no_refrain`, `not_projectable`) ; « Projeter » coché sans texte donne `no_text`, même avec un
+  chant sans strophe cochée (c'est le texte que la personne a demandé de projeter ; texte projeté calculé à un seul endroit,
+  avec ou sans strophe cochée, revue de la PR). `MassProgramPartDTO` porte `kind`, `projected`, `sung` (un chant projeté)
+  et `skipReason`.
 - **Réponses** : `GET /api/masses/{mass}/program` (`MassProgramResource`) donne `kind`, `projected` et `skip_reason` de chaque
   élément ; le PPTX suit les mêmes diapositives (gabarit inchangé), et refuse une messe sans rien à projeter (422 « Rien à
   projeter : choisissez un chant et une strophe à chanter, ou cochez « Projeter » sur une annonce ou une prière. »). Le
   programme public ne garde comme chants que les éléments qui projettent un chant (`sung`).
 - Requêtes Bruno `masses/program` et `parts-update` documentées.
 - **Vérifié** : `MassProgramElementsTest` (refrain du psaume, psaume chanté, annonce non cochée puis cochée puis sans texte,
-  lecture jamais projetée, prière universelle chantée et cochée, « Projeter » refusé ailleurs, PPTX d'une messe sans chant et
+  lecture jamais projetée, prière universelle chantée et cochée, prière dont le chant n'a aucune strophe cochée, « Projeter » refusé ailleurs, PPTX d'une messe sans chant et
   refus d'une messe vide, programme public, copie, messe d'avant la structure), `MassProgramTest` et `GenerateMassPptxTest`
   mis à jour (21 éléments, raisons) ; suite complète sous SQLite (1686 réussis, 14 ignorés) et sous PostgreSQL (1700
   réussis), `pint --test` ; migration jouée sur la base de dev.

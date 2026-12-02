@@ -108,6 +108,27 @@ class MassProgramElementsTest extends TestCase
         $this->assertSame(['Ô Seigneur, écoute-nous : refrain 1', 'Pour l\'Église.',], array_map(fn (array $slide) => implode(' ', $slide['lines']), $this->program()->json('data.slides')));
     }
 
+    // Une prière dont le chant n'a aucune strophe cochée : son texte coché « Projeter » est projeté quand même ; sans texte, la
+    // raison est l'absence de texte, que la personne a demandé de projeter (revue de la PR)
+    public function test_a_prayer_whose_song_has_no_section_projects_its_text(): void
+    {
+        $this->assignSong($this->mass, 'Prière universelle', $this->createSong('Ô Seigneur, écoute-nous', [[SectionType::Chorus,],]));
+        $prayer = $this->part($this->mass, 'Prière universelle');
+        DB::table('mass_song_sections')->where('mass_song_id', $prayer->massSong->id)->update(['selected' => false,]);
+        $this->putJson($this->partUrl($prayer, ''), ['text' => 'Pour l\'Église.', 'projected' => true,])->assertOk();
+
+        $response = $this->program();
+        $this->assertSame(['Prière universelle',], array_column($response->json('data.slides'), 'label'));
+        $this->assertSame(['Pour l\'Église.',], $response->json('data.slides.0.lines'));
+        $this->assertSame(1, $this->programPart($response->json('data.parts'), 'Prière universelle')['slides_count']);
+
+        $this->putJson($this->partUrl($prayer, ''), ['text' => null,])->assertOk();
+        $this->assertSame('no_text', $this->programPart($this->program()->json('data.parts'), 'Prière universelle')['skip_reason']);
+
+        $this->putJson($this->partUrl($prayer, ''), ['projected' => false,])->assertOk();
+        $this->assertSame('no_section', $this->programPart($this->program()->json('data.parts'), 'Prière universelle')['skip_reason']);
+    }
+
     // « Projeter » ne vaut que pour une annonce, une prière ou une antienne
     public function test_only_announcements_prayers_and_antiphons_are_projected_at_will(): void
     {
