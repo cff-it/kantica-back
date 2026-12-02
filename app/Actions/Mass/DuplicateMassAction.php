@@ -14,6 +14,10 @@ use Illuminate\Support\Facades\DB;
  * comprises, avec de nouveaux identifiants. La source n'est jamais modifiée et la copie en est indépendante. La copie
  * appartient à qui duplique (MassPolicy::delete) ; notes et visibilité gardent les valeurs par défaut de la base.
  *
+ * Heure et « Messe dominicale » (KAN-106) : celles envoyées, sinon celles de la source (« la duplication recopie l'heure et
+ * la case »). Les éléments sont ceux de la source, quelle que soit la case : la copie d'une messe dominicale pour un jour de
+ * semaine garde son Gloria, que l'on retire à la main.
+ *
  * Dans une transaction, la messe source puis ses parties sont verrouillées avant la lecture : une composition de la source
  * (qui verrouille la partie) ou sa suppression passent avant ou après la copie, jamais pendant.
  */
@@ -24,11 +28,13 @@ readonly class DuplicateMassAction
     public function __invoke(int $sourceId, MassDTO $dto, User $creator): Mass
     {
         return DB::transaction(function () use ($sourceId, $dto, $creator) {
-            $this->masses->findByIdForUpdate($sourceId);
+            $source = $this->masses->findByIdForUpdate($sourceId);
             $parts = $this->masses->findPartsForCopy($sourceId);
 
             $mass = $this->masses->create([
                 'date'            => $dto->date,
+                'time'            => $dto->setsTime ? $dto->time : $source->time,
+                'is_sunday_mass'  => $dto->isSundayMass ?? $source->is_sunday_mass,
                 'liturgical_name' => $dto->liturgicalName,
                 'prayer_cycle'    => $dto->cycle,
                 'created_by'      => $creator->id,

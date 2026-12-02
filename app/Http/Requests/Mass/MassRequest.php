@@ -8,9 +8,10 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-// Champs d'une messe (KAN-21), communs à la création et à la modification : date, nom liturgique et cycle, tous
-// obligatoires. Les notes et la visibilité publique (programme public, KAN-11) ne se saisissent pas ici : ils gardent leur
-// valeur (par défaut de la base à la création)
+// Champs d'une messe (KAN-21), communs à la création, à la duplication et à la modification : date, nom liturgique et cycle,
+// tous obligatoires ; heure (« HH:MM », ou null : sans heure) et « Messe dominicale » (KAN-106), facultatives, dont l'absence
+// a un sens pour chaque action (MassDTO). Les notes ne se saisissent pas ici : elles gardent leur valeur (par défaut de la
+// base à la création)
 abstract class MassRequest extends FormRequest
 {
     // Bornes de la date : une faute de frappe (« 0226 » pour « 2026 ») est refusée plutôt qu'enregistrée
@@ -24,6 +25,8 @@ abstract class MassRequest extends FormRequest
             'date'            => ['required', 'date_format:Y-m-d', 'after_or_equal:'.self::FIRST_DATE, 'before_or_equal:'.self::LAST_DATE,],
             'liturgical_name' => ['required', 'string', 'max:255',],
             'prayer_cycle'    => ['required', Rule::enum(LiturgicalCycle::class),],
+            'time'            => ['sometimes', 'nullable', 'date_format:H:i',],
+            'is_sunday_mass'  => ['sometimes', 'boolean',],
         ];
     }
 
@@ -39,6 +42,8 @@ abstract class MassRequest extends FormRequest
             'liturgical_name.max'      => 'Le nom liturgique ne doit pas dépasser 255 caractères.',
             'prayer_cycle.required'    => 'Le cycle est obligatoire.',
             'prayer_cycle.enum'        => 'Le cycle doit être A, B ou C.',
+            'time.date_format'         => 'L\'heure doit être au format HH:MM (de 00:00 à 23:59).',
+            'is_sunday_mass.boolean'   => 'La case « Messe dominicale » doit être cochée ou non.',
         ];
     }
 
@@ -48,6 +53,9 @@ abstract class MassRequest extends FormRequest
             date: CarbonImmutable::createFromFormat('!Y-m-d', $this->input('date')),
             liturgicalName: $this->input('liturgical_name'),
             cycle: LiturgicalCycle::from($this->input('prayer_cycle')),
+            setsTime: array_key_exists('time', $this->validated()),
+            time: $this->validated('time'),
+            isSundayMass: $this->has('is_sunday_mass') ? $this->boolean('is_sunday_mass') : null,
         );
     }
 }

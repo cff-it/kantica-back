@@ -1,0 +1,33 @@
+meta {
+  name: show
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/choir-settings
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("réglages de la chorale", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data).to.have.keys(["mass_time"]);
+  });
+}
+
+docs {
+  Réglages de la chorale (KAN-106) : tout compte validé qui a un rôle (403 sinon).
+
+  - `mass_time` : l'heure habituelle des messes (« 10:00 »), ou null tant qu'elle n'est pas réglée. Une nouvelle messe la
+    reçoit quand sa création n'envoie pas `time`
+}

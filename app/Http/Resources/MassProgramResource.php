@@ -14,7 +14,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * les diapositives du PPTX dans l'ordre de projection (surtitre, lignes des paroles, taille en points). L'écran en affiche
  * la première en aperçu. `status` (KAN-110) : statut du programme. `uuid` (KAN-105) : l'adresse de la messe, qui est aussi le
  * lien public du programme ; l'écran le partage sans attendre de requête (le partage natif d'iOS exige d'être lancé par le
- * geste lui-même).
+ * geste lui-même). `time` et `is_sunday_mass` (KAN-106) : heure (« HH:MM » ou null) et « Messe dominicale ».
  *
  * @property MassProgramDTO $resource
  */
@@ -28,6 +28,8 @@ class MassProgramResource extends JsonResource
             'id'                => $mass->id,
             'uuid'              => $mass->uuid,
             'date'              => $mass->date->toDateString(),
+            'time'              => $mass->time,
+            'is_sunday_mass'    => $mass->is_sunday_mass,
             'liturgical_name'   => $mass->liturgical_name,
             'prayer_cycle'      => $mass->prayer_cycle?->value,
             'liturgical_season' => $mass->liturgicalSeason()->value,

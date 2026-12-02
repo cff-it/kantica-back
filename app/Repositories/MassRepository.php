@@ -38,10 +38,14 @@ class MassRepository
 
         // Comparaison directe, qui laisse un index sur `date` utilisable (revue de la PR). Sous SQLite, la date est rangée avec
         // une heure (« 2026-11-29 00:00:00 ») : la comparaison de textes avec « 2026-11-29 » donne le même résultat
+        // Le même jour, par heure (KAN-106), les messes sans heure après les autres (même ordre sous PostgreSQL et SQLite, qui
+        // ne rangent pas les valeurs nulles au même endroit), puis par création
+        $withoutTime = $query->getQuery()->getGrammar()->wrap('time').' is null';
+
         if ($period === MassPeriod::Upcoming) {
-            $query->where('date', '>=', $today)->orderBy('date')->orderBy('id');
+            $query->where('date', '>=', $today)->orderBy('date')->orderByRaw($withoutTime)->orderBy('time')->orderBy('id');
         } else {
-            $query->where('date', '<', $today)->orderByDesc('date')->orderByDesc('id');
+            $query->where('date', '<', $today)->orderByDesc('date')->orderByRaw($withoutTime)->orderByDesc('time')->orderByDesc('id');
         }
 
         return $query->paginate($perPage, ['*'], 'page', $page)->withQueryString();
@@ -391,12 +395,13 @@ class MassRepository
         return Mass::create($data);
     }
 
-    // Parties d'une nouvelle messe (KAN-21) : une par type, vides, dans l'ordre liturgique des types (`position`)
     // Éléments d'une nouvelle messe (KAN-107) : la copie de la structure de la chorale, dans son ordre. Chaque élément garde
-    // le libellé, le type, la catégorie et ce qu'accepte l'élément de la structure au moment de la création
-    public function createParts(Mass $mass): void
+    // le libellé, le type, la catégorie et ce qu'accepte l'élément de la structure au moment de la création. Les éléments
+    // « Dimanche seulement » ne sont copiés que pour une messe dominicale (KAN-106)
+    public function createParts(Mass $mass, bool $isSundayMass): void
     {
         MassPartType::query()
+            ->when(!$isSundayMass, fn (Builder $elements) => $elements->where('sunday_only', false))
             ->orderBy('position')
             ->orderBy('id')
             ->get()

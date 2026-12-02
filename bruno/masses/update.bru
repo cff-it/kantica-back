@@ -38,7 +38,8 @@ docs {
   Modifie la date, le nom liturgique et le cycle d'une messe (KAN-21) : les trois rôles, quel que soit le créateur. Lancer
   d'abord `create`, qui range l'UUID dans `massUuid`.
 
-  - Mêmes champs et mêmes règles que `create`, tous obligatoires
-  - Les parties, les notes et la visibilité publique ne changent pas
+  - Mêmes champs et mêmes règles que `create` : date, nom et cycle obligatoires ; `time` et `is_sunday_mass` (KAN-106)
+    facultatifs, inchangés quand ils manquent (`time: null` retire l'heure)
+  - Les éléments, les notes et la visibilité publique ne changent pas, même quand la case « Messe dominicale » change
   - Messe inconnue : 404, même avec des champs invalides ; compte sans rôle : 403, même pour une messe inconnue
 }

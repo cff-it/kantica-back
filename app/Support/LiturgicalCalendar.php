@@ -11,6 +11,17 @@ use Carbon\CarbonInterface;
 // Les fêtes (Toussaint, Christ Roi) ne sont pas distinguées : elles prennent le temps de leur date (Temps ordinaire)
 final class LiturgicalCalendar
 {
+    // Début du « samedi soir » (KAN-106) : une messe du samedi à partir de cette heure est proposée comme messe dominicale
+    // (messe anticipée du dimanche)
+    public const string SATURDAY_EVENING = '16:00';
+
+    // « Messe dominicale » proposée pour une date et une heure (« HH:MM » ou null) : un dimanche, ou un samedi soir. Ce n'est
+    // qu'une proposition : la case reste modifiable (décision du cadrage du lot 6)
+    public static function isSundayMassByDefault(CarbonInterface $date, ?string $time): bool
+    {
+        return $date->isSunday() || ($date->isSaturday() && $time !== null && $time >= self::SATURDAY_EVENING);
+    }
+
     public static function seasonOf(CarbonInterface $date): LiturgicalSeason
     {
         // Seul le jour compte : ni l'heure ni le fuseau de la date reçue

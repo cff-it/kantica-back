@@ -75,4 +75,28 @@ class LiturgicalCalendarTest extends TestCase
             LiturgicalCalendar::seasonOf(CarbonImmutable::parse('2026-11-28 23:59:59', 'Pacific/Kiritimati')),
         );
     }
+
+    // « Messe dominicale » proposée (KAN-106) : un dimanche, avec ou sans heure ; un samedi à partir de 16 h (messe anticipée)
+    #[DataProvider('sundayMasses')]
+    public function test_a_sunday_or_a_saturday_evening_is_proposed_as_a_sunday_mass(string $date, ?string $time, bool $expected): void
+    {
+        $this->assertSame($expected, LiturgicalCalendar::isSundayMassByDefault(CarbonImmutable::parse($date), $time));
+    }
+
+    /**
+     * @return array<string, array{string, string|null, bool}>
+     */
+    public static function sundayMasses(): array
+    {
+        return [
+            'dimanche sans heure'     => ['2026-11-29', null, true,],
+            'dimanche matin'          => ['2026-11-29', '07:00', true,],
+            'samedi soir'             => ['2026-11-28', '18:00', true,],
+            'samedi à 16 h'           => ['2026-11-28', '16:00', true,],
+            'samedi à 15 h 59'        => ['2026-11-28', '15:59', false,],
+            'samedi sans heure'       => ['2026-11-28', null, false,],
+            'mercredi soir'           => ['2026-12-02', '18:00', false,],
+            'lundi sans heure'        => ['2026-11-30', null, false,],
+        ];
+    }
 }

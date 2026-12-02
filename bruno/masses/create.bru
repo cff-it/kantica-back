@@ -22,7 +22,9 @@ body:json {
   {
     "date": "2026-11-29",
     "liturgical_name": "1er dimanche de l'Avent",
-    "prayer_cycle": "B"
+    "prayer_cycle": "B",
+    "time": "10:00",
+    "is_sunday_mass": true
   }
 }
 
@@ -33,13 +35,14 @@ script:post-response {
 }
 
 tests {
-  test("messe créée avec ses sept parties vides", function () {
+  test("messe dominicale créée avec les 21 éléments de la structure", function () {
     expect(res.status).to.equal(201);
     expect(res.body.data.uuid).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
     expect(res.body.data.liturgical_season).to.equal("advent");
-    expect(res.body.data.parts.map((part) => part.type.name)).to.deep.equal([
-      "Entrée", "Kyrie", "Offertoire", "Sanctus", "Agnus Dei", "Communion", "Envoi",
-    ]);
+    expect(res.body.data.time).to.equal("10:00");
+    expect(res.body.data.is_sunday_mass).to.equal(true);
+    expect(res.body.data.parts).to.have.lengthOf(21);
+    expect(res.body.data.parts[0].label).to.equal("Chant d'entrée");
   });
 }
 
@@ -50,6 +53,10 @@ docs {
   - `date` : obligatoire, `AAAA-MM-JJ`, entre 2000 et 2100 ; plusieurs messes le même jour sont permises
   - `liturgical_name` : obligatoire, 255 caractères au plus
   - `prayer_cycle` : obligatoire, `A`, `B` ou `C` (le front le propose d'après la date)
-  - Réponse 201 : la messe et ses parties (`parts[]`), vides, dans l'ordre liturgique : Entrée, Kyrie, Offertoire,
-    Sanctus, Agnus Dei, Communion, Envoi. Le compte connecté en devient le créateur : lui et l'admin pourront la supprimer
+  - `time` (KAN-106) : facultative, `HH:MM` ; absente, l'heure habituelle de la chorale (`choir-settings`) ; `null` : sans
+    heure
+  - `is_sunday_mass` (KAN-106) : facultative, booléen ; absente, vraie un dimanche ou un samedi à partir de 16 h. Seule une
+    messe dominicale reçoit les éléments « Dimanche seulement » de la structure (Gloria, 2e lecture, Credo)
+  - Réponse 201 : la messe et ses éléments (`parts[]`), vides, copie de la structure des messes (KAN-107), dans son ordre. Le
+    compte connecté en devient le créateur : lui et l'admin pourront la supprimer
 }
