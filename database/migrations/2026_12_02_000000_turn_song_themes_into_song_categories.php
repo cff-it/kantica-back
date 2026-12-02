@@ -63,9 +63,25 @@ return new class extends Migration
     }
 
     // Retour aux thèmes : les catégories de l'ordinaire n'existaient pas, elles partent avec leurs liens ; les temps
-    // redeviennent des thèmes
+    // redeviennent des thèmes. Le nom redevient unique dans toute la table : deux catégories de même nom dans deux
+    // familles (un thème « Noël » ajouté à côté du temps) ne peuvent pas redevenir des thèmes. Comme les autres migrations,
+    // on s'arrête avant tout changement et on les liste, pour les corriger à la main (revue de la PR)
     public function down(): void
     {
+        $duplicates = DB::table('song_categories')
+            ->where('family', '!=', 'ordinary')
+            ->select('name')
+            ->groupBy('name')
+            ->havingRaw('COUNT(*) > 1')
+            ->orderBy('name')
+            ->pluck('name');
+
+        if ($duplicates->isNotEmpty()) {
+            throw new RuntimeException(
+                'Catégories de même nom dans deux familles, à corriger avant le retour aux thèmes : '.$duplicates->implode(', ').'.',
+            );
+        }
+
         $ordinary = DB::table('song_categories')->where('family', 'ordinary')->pluck('id');
         DB::table('song_song_category')->whereIn('song_category_id', $ordinary)->delete();
         DB::table('song_categories')->whereIn('id', $ordinary)->delete();

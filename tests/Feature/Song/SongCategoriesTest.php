@@ -432,21 +432,29 @@ class SongCategoriesTest extends TestCase
             $queries[] = strtolower($query->sql);
         });
 
+        $locked = function (string $lock) use (&$queries): bool {
+            $found = array_filter(
+                $queries,
+                fn (string $sql) => str_contains($sql, 'from "song_categories"') && str_contains($sql, $lock),
+            );
+            $queries = [];
+
+            return $found !== [];
+        };
+
         $this->postJson('/api/songs', [
             'title'        => 'Gloria',
             'sections'     => [['type' => 'couplet', 'text' => 'Gloria in excelsis Deo',],],
             'category_ids' => [$this->categoryId('Avent'),],
         ])->assertCreated();
-        $this->deleteJson('/api/song-categories/'.$this->categoryId('Marial'))->assertNoContent();
+        $this->assertTrue($locked('for share'));
 
-        $this->assertNotEmpty(array_filter(
-            $queries,
-            fn (string $sql) => str_contains($sql, 'from "song_categories"') && str_contains($sql, 'for share'),
-        ));
-        $this->assertNotEmpty(array_filter(
-            $queries,
-            fn (string $sql) => str_contains($sql, 'from "song_categories"') && str_contains($sql, 'for update'),
-        ));
+        $this->putJson('/api/song-categories/'.$this->categoryId('Pentecôte'), ['name' => 'Pentecôte', 'color' => '#9e1b1b', 'family' => 'theme',])
+            ->assertOk();
+        $this->assertTrue($locked('for update'));
+
+        $this->deleteJson('/api/song-categories/'.$this->categoryId('Marial'))->assertNoContent();
+        $this->assertTrue($locked('for update'));
     }
 
     private function actingAsRole(RoleName $role): void

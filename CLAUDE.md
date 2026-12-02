@@ -393,7 +393,8 @@ public function toDTO(): CheckInDTO
   devient ce temps, avec son identifiant et ses chants ; plusieurs thèmes pour un même temps (« Noël » et « Noel ») se fondent
   dans le premier, liens des chants reportés sans doublon. Les temps absents sont créés, les autres thèmes restent des thèmes,
   l'ordinaire de départ est créé. Rejouée, elle ne recrée rien. Son `down()` rend les thèmes (l'ordinaire part avec ses
-  liens). Sur la base de dev, « Carême » et « Temps ordinaire » étaient des thèmes (jeu de démonstration) : ils deviennent des
+  liens) ; il s'arrête avant tout changement, en les listant, si deux familles ont une catégorie du même nom (le nom
+  redeviendrait unique dans toute la table, revue de la PR). Sur la base de dev, « Carême » et « Temps ordinaire » étaient des thèmes (jeu de démonstration) : ils deviennent des
   temps, d'où la règle « tout thème nommé comme l'un des cinq temps » plutôt que les seuls Avent, Noël et Pâques du ticket.
 - Ordre partout (`SongCategoryOrder`, expressions SQL valables sous PostgreSQL et SQLite) : temps dans l'ordre de l'année, puis
   ordinaire et thèmes dans l'ordre de leur création (l'ordinaire de départ suit l'ordre de la messe).
@@ -404,7 +405,8 @@ public function toDTO(): CheckInDTO
   pas. ») et ne se supprime pas (« … ne se supprime pas. »). Changer `family` reclasse la catégorie avec ses chants. La
   suppression (décision du cadrage) retire la catégorie de ses chants ; l'écran annonce d'abord `songs_count`.
   `UpdateSongCategoryRequest` et `DeleteSongCategoryRequest` lisent la catégorie avant la validation (404 même avec des champs
-  invalides). Une course sur le nom (index unique) donne un 422, pas une erreur 500.
+  invalides). Modification et suppression verrouillent la catégorie (`findByIdForUpdate`, dans une transaction) avant de la
+  relire : l'une passe avant l'autre (revue de la PR). Une course sur le nom (index unique) donne un 422, pas une erreur 500.
 - Chant : `category_ids` sur `POST` et `PUT /api/songs` (20 au plus, distincts, existants ; absent d'un `PUT` : inchangées,
   `null` ou `[]` : aucune) ; réponses `categories: [{id, name, color, family, code}]` (liste, fiche, ajout, modification,
   composition d'une messe). Filtre `GET /api/songs?category={id}` (remplacé par les filtres multiples de KAN-102). **Retirés**

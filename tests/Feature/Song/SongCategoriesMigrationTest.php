@@ -77,6 +77,25 @@ class SongCategoriesMigrationTest extends TestCase
         $this->assertSame(7, DB::table('song_themes')->count());
     }
 
+    // Retour aux thèmes impossible quand deux familles ont une catégorie du même nom (le nom redeviendrait unique) : la
+    // migration s'arrête avant tout changement et les liste
+    public function test_the_rollback_stops_on_a_name_shared_by_two_families(): void
+    {
+        DB::table('song_categories')->insert([
+            'uuid' => (string) Str::uuid(), 'name' => 'Noël', 'color' => '#123456', 'family' => 'theme', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        try {
+            $this->categoriesMigration()->down();
+            $this->fail('Le retour aux thèmes aurait dû refuser les noms en double.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Catégories de même nom dans deux familles, à corriger avant le retour aux thèmes : Noël.', $exception->getMessage());
+        }
+
+        $this->assertTrue(Schema::hasTable('song_categories'));
+        $this->assertSame(17, DB::table('song_categories')->where('family', 'ordinary')->count());
+    }
+
     // Migration des couleurs (KAN-23) : elle ne fusionne pas des thèmes en double, elle s'arrête et les liste
     public function test_the_color_migration_stops_on_duplicate_names(): void
     {
