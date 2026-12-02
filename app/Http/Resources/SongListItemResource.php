@@ -36,6 +36,9 @@ class SongListItemResource extends JsonResource
             // Dernière fois chanté (KAN-103) : date (« 2026-11-29 ») de la messe la plus récente, jusqu'au jour de la chorale
             // compris, où le chant a été chanté ; null s'il ne l'a jamais été
             'last_sung_at' => $this->lastSungAt(),
+            // Suggestions (KAN-108) : le chant a la catégorie de l'élément ou le temps de la messe (repère « Suggéré » du choix
+            // d'un chant) ; toujours faux sans contexte de suggestion
+            'suggested'    => (int) ($this->resource->getAttribute('suggestion_rank') ?? 0) > 0,
             'mass_setting' => $this->whenLoaded(
                 'massSetting',
                 fn () => $this->massSetting === null ? null : MassSettingResource::make($this->massSetting),

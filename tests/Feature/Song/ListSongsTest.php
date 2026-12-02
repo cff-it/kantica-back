@@ -91,6 +91,7 @@ class ListSongsTest extends TestCase
                 'first_link' => null,
                 'first_score' => null,
                 'last_sung_at' => null,
+                'suggested'    => false,
                 'mass_setting' => null,
             ]);
     }

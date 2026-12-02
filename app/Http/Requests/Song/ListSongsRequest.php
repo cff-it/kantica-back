@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Song;
 
 use App\DTOs\Song\ListSongsDTO;
+use App\Enums\LiturgicalSeason;
 use App\Http\Requests\Concerns\ValidatesPage;
 use App\Repositories\SongCategoryRepository;
 use Closure;
@@ -38,6 +39,14 @@ class ListSongsRequest extends FormRequest
             // « Avec partition » et « Avec vidéo » (KAN-102) : une partition visible, un lien YouTube
             'with_score' => ['nullable', 'boolean',],
             'with_video' => ['nullable', 'boolean',],
+            // Suggestions (KAN-108, choix d'un chant pour un élément d'une messe) : la catégorie de l'ordinaire de l'élément
+            // et le temps liturgique de la messe ; les chants qui ont les deux viennent d'abord, puis ceux qui ont l'un des
+            // deux. Rien n'est retiré de la liste
+            'suggest_category' => [
+                'nullable', 'integer', 'min:1', 'max:999999999999999999',
+                Rule::exists('song_categories', 'id')->where('family', 'ordinary'),
+            ],
+            'suggest_season' => ['nullable', Rule::enum(LiturgicalSeason::class),],
             'page'   => $this->pageRules(),
         ];
     }
@@ -46,6 +55,8 @@ class ListSongsRequest extends FormRequest
     {
         return [
             'search.max'    => 'La recherche ne doit pas dépasser 100 caractères.',
+            'suggest_category.*'  => 'La catégorie de l\'élément n\'existe pas dans l\'ordinaire de la liturgie.',
+            'suggest_season.enum' => 'Le temps liturgique doit être l\'Avent, Noël, le Carême, Pâques ou le Temps ordinaire.',
             'category.integer' => 'La catégorie est invalide.',
             'category.min'     => 'La catégorie est invalide.',
             'category.max'     => 'La catégorie est invalide.',
@@ -118,6 +129,8 @@ class ListSongsRequest extends FormRequest
             massSettingId: $massSettingId === null ? null : (int) $massSettingId,
             withScore: $this->boolean('with_score'),
             withVideo: $this->boolean('with_video'),
+            suggestCategoryId: $this->filled('suggest_category') ? $this->integer('suggest_category') : null,
+            suggestSeason: $this->filled('suggest_season') ? LiturgicalSeason::from($this->input('suggest_season')) : null,
         );
     }
 }

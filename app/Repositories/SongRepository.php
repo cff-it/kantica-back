@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\DTOs\Song\ListSongsDTO;
+use App\Enums\SongCategoryFamily;
 use App\Enums\SongLinkKind;
 use App\Models\Libretto;
 use App\Models\LinkType;
@@ -106,6 +107,13 @@ class SongRepository
             )->orderBy('search_rank');
         }
 
+        // Suggestions (KAN-108, décisions du cadrage du lot 6) : les chants qui ont la catégorie de l'élément et le temps de la
+        // messe, puis ceux qui ont l'un des deux, puis le reste ; avec une recherche, son ordre passe d'abord (rang de la
+        // recherche, puis suggestions). Seuls l'ordinaire et le temps liturgique comptent, pas les thèmes. Rien n'est retiré
+        if ($filters->suggests()) {
+            $this->orderBySuggestion($query, $filters);
+        }
+
         // Catégories (KAN-102) : une condition par famille, chacune satisfaite par l'une de ses catégories ; aucune requête
         // sans catégorie choisie. Une catégorie supprimée entre la validation et cette lecture ne trouve aucun chant : la
         // liste est vide, plutôt que tout le répertoire si elle était seule de sa famille (revue de la PR)
@@ -135,6 +143,36 @@ class SongRepository
     public function count(): int
     {
         return Song::count();
+    }
+
+    // Rang de suggestion d'un chant (KAN-108) : 2 avec la catégorie de l'élément et le temps de la messe, 1 avec l'un des deux,
+    // 0 sinon ; `suggestion_rank` de chaque ligne. Le temps est la catégorie de cette famille qui porte son code (KAN-95)
+    private function orderBySuggestion(Builder $query, ListSongsDTO $filters): void
+    {
+        $seasonId = $filters->suggestSeason === null
+            ? null
+            : SongCategory::query()
+                ->where('family', SongCategoryFamily::Season)
+                ->where('code', $filters->suggestSeason->value)
+                ->value('id');
+
+        // Les cinq temps sont créés par la migration de KAN-95 : un temps introuvable est une base abîmée. La liste reste
+        // servie, sans lui, et l'anomalie est journalisée (revue de la PR)
+        if ($filters->suggestSeason !== null && $seasonId === null) {
+            Log::warning('Suggestions de chants : catégorie du temps liturgique introuvable.', ['code' => $filters->suggestSeason->value,]);
+        }
+        $has = 'case when exists (select 1 from song_song_category where song_song_category.song_id = songs.id '
+            .'and song_song_category.song_category_id = ?) then 1 else 0 end';
+        $parts = [];
+        $bindings = [];
+
+        foreach (array_filter([$filters->suggestCategoryId, $seasonId,], fn (?int $id) => $id !== null) as $categoryId) {
+            $parts[] = $has;
+            $bindings[] = $categoryId;
+        }
+
+        $query->selectRaw(($parts === [] ? '0' : implode(' + ', $parts)).' as suggestion_rank', $bindings)
+            ->orderByDesc('suggestion_rank');
     }
 
     // Strophes des chants trouvés par leurs paroles (KAN-101), pour l'extrait montré sous le titre : une requête
