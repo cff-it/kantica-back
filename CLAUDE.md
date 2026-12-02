@@ -1259,11 +1259,13 @@ public function toDTO(): CheckInDTO
 - `SongRepository::orderBySuggestion` : `suggestion_rank`, la somme de deux `case when exists` sur `song_song_category`
   (la catégorie de l'élément, la catégorie du temps retrouvée par son `code`), même expression sous PostgreSQL et SQLite ;
   ordre : rang de la recherche quand il y en a une, puis `suggestion_rank` décroissant, puis la page du livret choisi, le
-  titre et l'identifiant. Rien n'est retiré : filtres, recherche et pagination s'appliquent comme avant.
+  titre et l'identifiant. Rien n'est retiré : filtres, recherche et pagination s'appliquent comme avant. Un temps dont la
+  catégorie est introuvable (base abîmée) est ignoré, sans erreur, et journalisé (`Log::warning`, revue de la PR).
 - Chaque ligne (`SongListItemResource`) porte `suggested` (rang d'au moins 1), toujours faux sans contexte.
 - Requête Bruno `songs/list` documentée.
 - **Vérifié** : `SongSuggestionsTest` (ordre en trois groupes avec un thème qui ne compte pas, temps seul, sans contexte,
-  recherche d'abord, cumul avec un filtre de catégories, trois contextes invalides, thème refusé), `ListSongsTest` (format
+  recherche d'abord, cumul avec un filtre de catégories, trois contextes invalides, thème refusé, temps sans catégorie
+  ignoré et journalisé, nombre de requêtes indépendant du nombre de chants), `ListSongsTest` (format
   d'une ligne) ; suite complète sous SQLite (1676 réussis, 14 ignorés) et sous PostgreSQL (1690 réussis), `pint --test`.
 
 ### Programme et PPTX d'une messe (KAN-5, KAN-19)

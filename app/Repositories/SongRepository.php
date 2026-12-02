@@ -155,6 +155,12 @@ class SongRepository
                 ->where('family', SongCategoryFamily::Season)
                 ->where('code', $filters->suggestSeason->value)
                 ->value('id');
+
+        // Les cinq temps sont créés par la migration de KAN-95 : un temps introuvable est une base abîmée. La liste reste
+        // servie, sans lui, et l'anomalie est journalisée (revue de la PR)
+        if ($filters->suggestSeason !== null && $seasonId === null) {
+            Log::warning('Suggestions de chants : catégorie du temps liturgique introuvable.', ['code' => $filters->suggestSeason->value,]);
+        }
         $has = 'case when exists (select 1 from song_song_category where song_song_category.song_id = songs.id '
             .'and song_song_category.song_category_id = ?) then 1 else 0 end';
         $parts = [];

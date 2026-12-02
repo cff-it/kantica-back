@@ -7,6 +7,8 @@ use App\Models\SongCategory;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -128,6 +130,38 @@ class SongSuggestionsTest extends TestCase
             ->assertJsonValidationErrors(['suggest_category',]);
     }
 
+    // Un temps dont la catégorie est introuvable (base abîmée) : ignoré, sans erreur, et journalisé ; la catégorie de
+    // l'élément suggère toujours (revue de la PR)
+    public function test_a_season_without_its_category_is_ignored(): void
+    {
+        $this->song('Kyrie de l\'Avent', ['Kyrie', 'Avent',]);
+        $this->song('Rorate', ['Avent',]);
+        $this->song('Alléluia', []);
+        SongCategory::query()->where('family', 'season')->where('code', 'advent')->update(['code' => null,]);
+        Log::spy();
+
+        $rows = $this->list(['suggest_category' => $this->id('Kyrie'), 'suggest_season' => 'advent',]);
+
+        $this->assertSame(['Kyrie de l\'Avent', 'Alléluia', 'Rorate',], array_column($rows, 'title'));
+        $this->assertSame([true, false, false,], array_column($rows, 'suggested'));
+        Log::shouldHaveReceived('warning')->once();
+    }
+
+    // Les suggestions ajoutent des requêtes fixes (le temps, puis des sous-requêtes) : leur nombre ne dépend pas du nombre de
+    // chants (revue de la PR)
+    public function test_the_query_count_does_not_depend_on_the_songs(): void
+    {
+        $filters = ['suggest_category' => $this->id('Kyrie'), 'suggest_season' => 'advent',];
+        $this->song('Kyrie de l\'Avent', ['Kyrie', 'Avent',]);
+        $before = $this->listQueryCount($filters);
+
+        foreach (range(1, 8) as $number) {
+            $this->song("Chant {$number}", $number % 2 === 0 ? ['Kyrie',] : ['Avent',]);
+        }
+
+        $this->assertSame($before, $this->listQueryCount($filters));
+    }
+
     /**
      * @param  list<string>  $categories
      * @param  array<string, mixed>  $payload
@@ -158,5 +192,20 @@ class SongSuggestionsTest extends TestCase
         Sanctum::actingAs($this->member);
 
         return $this->getJson('/api/songs?'.http_build_query($filters))->assertOk()->json('data');
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    private function listQueryCount(array $filters): int
+    {
+        $this->list($filters);
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->list($filters);
+        $count = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        return $count;
     }
 }
