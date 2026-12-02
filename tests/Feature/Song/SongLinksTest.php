@@ -4,10 +4,12 @@ namespace Tests\Feature\Song;
 
 use App\Enums\RoleName;
 use App\Enums\SongLinkKind;
+use App\Models\LinkType;
 use App\Models\Song;
 use App\Models\SongLink;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -122,6 +124,20 @@ class SongLinksTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.first_link', ['url' => 'https://youtu.be/abc', 'type' => 'youtube',])
             ->assertJsonPath('data.1.first_link', null);
+    }
+
+    // Les deux types de liens existent une fois, sous un nom unique (revue de la PR) : plusieurs liens YouTube n'en créent
+    // pas d'autre
+    public function test_the_link_types_are_unique(): void
+    {
+        $this->actingAsRole(RoleName::Admin);
+
+        $this->postJson('/api/songs', $this->payload([['url' => 'https://youtu.be/a',], ['url' => 'https://youtu.be/b',], ['url' => 'https://example.org',],]))
+            ->assertCreated();
+
+        $this->assertSame(['Autre', 'YouTube',], LinkType::orderBy('name')->pluck('name')->all());
+        $this->expectException(UniqueConstraintViolationException::class);
+        LinkType::create(['name' => 'YouTube',]);
     }
 
     /**

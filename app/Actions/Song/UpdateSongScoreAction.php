@@ -5,8 +5,10 @@ namespace App\Actions\Song;
 use App\Models\SongScore;
 use App\Repositories\SongRepository;
 use App\Repositories\SongScoreRepository;
+use Illuminate\Support\Facades\DB;
 
-// Masquer ou montrer une partition (KAN-100, admin)
+// Masquer ou montrer une partition (KAN-100, admin). Le chant est verrouillé, comme pour le dépôt et le retrait : une
+// suppression simultanée du chant ou de la partition passe avant (404) ou après (revue de la PR)
 readonly class UpdateSongScoreAction
 {
     public function __construct(
@@ -16,8 +18,9 @@ readonly class UpdateSongScoreAction
 
     public function __invoke(int $songId, int $scoreId, bool $isMasked): SongScore
     {
-        $score = $this->scores->findForSong($this->songs->findById($songId), $scoreId);
-
-        return $this->scores->update($score, ['is_masked' => $isMasked,]);
+        return DB::transaction(fn (): SongScore => $this->scores->update(
+            $this->scores->findForSong($this->songs->findByIdForUpdate($songId), $scoreId),
+            ['is_masked' => $isMasked,],
+        ));
     }
 }

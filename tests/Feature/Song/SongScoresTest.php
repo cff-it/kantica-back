@@ -218,6 +218,8 @@ class SongScoresTest extends TestCase
         $this->assertStringContainsString('inline', (string) $response->headers->get('Content-Disposition'));
         $this->assertStringContainsString('Gloria.pdf', (string) $response->headers->get('Content-Disposition'));
         $this->assertStringContainsString('%PDF', $response->streamedContent());
+        // Pas de cache : une partition masquée ou retirée ne reste pas ouverte dans le navigateur (revue de la PR)
+        $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
     }
 
     public function test_an_unsigned_tampered_or_expired_url_is_refused(): void

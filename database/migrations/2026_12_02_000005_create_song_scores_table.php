@@ -16,6 +16,18 @@ return new class extends Migration
 
     public function up(): void
     {
+        // Le nom d'un type de lien devient unique (revue de la PR) : comme les autres migrations, on s'arrête avant tout
+        // changement s'il existe déjà des doublons, en les listant
+        $duplicates = DB::table('link_types')->select('name')->groupBy('name')->havingRaw('COUNT(*) > 1')->orderBy('name')->pluck('name');
+
+        if ($duplicates->isNotEmpty()) {
+            throw new RuntimeException('Types de liens de même nom, à corriger avant la migration : '.$duplicates->implode(', ').'.');
+        }
+
+        Schema::table('link_types', function (Blueprint $table) {
+            $table->unique('name');
+        });
+
         foreach (self::LINK_TYPES as $name) {
             if (!DB::table('link_types')->where('name', $name)->exists()) {
                 DB::table('link_types')->insert([
@@ -46,5 +58,9 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('song_scores');
+
+        Schema::table('link_types', function (Blueprint $table) {
+            $table->dropUnique(['name',]);
+        });
     }
 };

@@ -5,12 +5,30 @@ namespace App\Repositories;
 use App\Models\Song;
 use App\Models\SongScore;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SongScoreRepository
 {
     public function disk(): string
     {
         return (string) config('kantica.scores.disk');
+    }
+
+    public function exists(SongScore $score): bool
+    {
+        return Storage::disk($this->disk())->exists($score->path);
+    }
+
+    // Le fichier, affiché dans l'onglet (PDF ou image) sous son nom d'origine. `no-store` : une partition masquée ou
+    // retirée ne reste pas dans le cache du navigateur (revue de la PR)
+    public function response(SongScore $score): StreamedResponse
+    {
+        return Storage::disk($this->disk())->response(
+            $score->path,
+            $score->original_name,
+            ['Content-Type' => $score->mime, 'Cache-Control' => 'private, no-store',],
+            'inline',
+        );
     }
 
     public function create(array $data): SongScore

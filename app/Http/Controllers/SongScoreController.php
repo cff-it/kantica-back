@@ -10,10 +10,8 @@ use App\Http\Requests\Song\DeleteSongScoreRequest;
 use App\Http\Requests\Song\StoreSongScoreRequest;
 use App\Http\Requests\Song\UpdateSongScoreRequest;
 use App\Http\Resources\SongScoreResource;
-use App\Repositories\SongScoreRepository;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 // Partitions d'un chant (KAN-100) : dépôt, masquage et retrait par l'admin ; ouverture par adresse signée, sans jeton
@@ -39,15 +37,8 @@ class SongScoreController extends Controller
     }
 
     // Le fichier s'affiche dans l'onglet (PDF ou image), sous son nom d'origine
-    public function file(Request $request, int $score, OpenSongScoreAction $action, SongScoreRepository $scores): StreamedResponse
+    public function file(Request $request, int $score, OpenSongScoreAction $action): StreamedResponse
     {
-        $found = $action($score, $request->query('admin') === '1');
-
-        return Storage::disk($scores->disk())->response(
-            $found->path,
-            $found->original_name,
-            ['Content-Type' => $found->mime, 'Cache-Control' => 'private, max-age=300',],
-            'inline',
-        );
+        return $action($score, $request->query('admin') === '1');
     }
 }

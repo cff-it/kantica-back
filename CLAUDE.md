@@ -464,7 +464,8 @@ public function toDTO(): CheckInDTO
   10 au plus, adresses **https** de 2000 caractères au plus, `url:https`, sans doublon ; absents d'un `PUT` : inchangés ;
   `null` ou `[]` : aucun). Le **type est déduit de l'adresse** (décision du cadrage, `SongLinkKind::fromUrl` : youtube.com,
   youtu.be, youtube-nocookie.com et leurs sous-domaines donnent `youtube`, le reste `autre`) ; la migration
-  `2026_12_02_000005` crée les lignes « YouTube » et « Autre » de `link_types`. `SongRepository::setLinks` remplace la liste.
+  `2026_12_02_000005` crée les lignes « YouTube » et « Autre » de `link_types`, dont le nom devient unique (elle s'arrête en les
+  listant s'il existe des doublons). `SongRepository::setLinks` remplace la liste, les deux types lus une seule fois.
   Réponses : `links: [{id, url, type}]` (fiche, ajout, modification).
 - **Partitions** (`song_scores`, `SongScore` : nom d'origine, chemin, type, taille, `is_masked` faux par défaut, déposant) :
   - `POST /api/songs/{song}/scores` (multipart `file`, admin) : **PDF, JPEG ou PNG de 10 Mo au plus** (décision du cadrage),
@@ -472,12 +473,14 @@ public function toDTO(): CheckInDTO
     partitions (`kantica.scores.disk`, `KANTICA_SCORES_DISK`, `local` par défaut : sa racine `storage/app/private` est sur le
     volume durable de la préprod ; `s3` plus tard), sous `scores/{uuid du chant}/` et un nom aléatoire. Le chant est verrouillé ;
     si la ligne n'est pas écrite, le fichier rangé est retiré.
-  - `PATCH /api/songs/{song}/scores/{score}` (`{is_masked}`, admin) ; `DELETE …` (admin) : la ligne et le fichier. Une
-    partition d'un autre chant donne un 404. **Supprimer un chant retire ses fichiers** (`SongRepository::delete`).
+  - `PATCH /api/songs/{song}/scores/{score}` (`{is_masked}`, admin) ; `DELETE …` (admin) : la ligne, puis le fichier une fois
+    la transaction validée. Dépôt, masquage et retrait verrouillent le chant (revue de la PR). Une partition d'un autre chant
+    donne un 404. **Supprimer un chant retire ses fichiers** (`SongRepository::delete`).
   - **Ouverture** : `GET /api/scores/{score}/file`, **hors du groupe authentifié** (un nouvel onglet n'envoie pas le jeton) :
     adresse **signée, relative et de courte durée** (`SongScoreUrl`, `signed:relative`, `KANTICA_SCORES_URL_MINUTES`, 120 par
     défaut ; relative pour rester valable derrière le proxy du front), `throttle:60,1`, fichier servi `inline` sous son nom
-    d'origine. Une partition **masquée** ne s'ouvre que par une adresse émise pour l'admin (`admin=1`, couvert par la
+    d'origine, `Cache-Control: private, no-store` (une partition masquée ou retirée ne reste pas en cache). La réponse est
+    construite par `SongScoreRepository::response`, appelé par `OpenSongScoreAction`. Une partition **masquée** ne s'ouvre que par une adresse émise pour l'admin (`admin=1`, couvert par la
     signature) ; sinon, comme un fichier disparu du disque, 404.
   - Réponses : `scores: [{id, name, mime, size, is_masked, url}]` sur la fiche, ajout et modification, **toutes pour l'admin,
     sans les masquées pour les autres rôles** ; rien sur le programme public (décision du cadrage).

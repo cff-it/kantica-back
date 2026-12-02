@@ -160,10 +160,18 @@ class SongRepository
     {
         $song->links()->delete();
 
+        if ($urls === []) {
+            return;
+        }
+
+        // Les deux types sont lus une fois (revue de la PR) ; un type manquant est recréé, sous l'index unique du nom
+        $types = LinkType::query()->whereIn('name', [SongLinkKind::YouTube->typeName(), SongLinkKind::Other->typeName(),])
+            ->pluck('id', 'name');
+
         foreach ($urls as $url) {
-            $kind = SongLinkKind::fromUrl($url);
-            $type = LinkType::query()->firstOrCreate(['name' => $kind->typeName(),]);
-            $song->links()->create(['link_id' => $type->id, 'url' => $url,]);
+            $name = SongLinkKind::fromUrl($url)->typeName();
+            $typeId = $types[$name] ??= LinkType::query()->firstOrCreate(['name' => $name,])->id;
+            $song->links()->create(['link_id' => $typeId, 'url' => $url,]);
         }
     }
 
