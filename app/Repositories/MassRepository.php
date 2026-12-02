@@ -124,6 +124,7 @@ class MassRepository
             'allows_text'       => $source->allows_text,
             'text'              => $isReading ? null : $source->text,
             'reading'           => $source->reading,
+            'projected'         => $source->projected,
         ]);
 
         if ($source->massSong === null) {

@@ -2,8 +2,8 @@
 
 namespace App\DTOs\Mass;
 
-// Élément d'une messe modifié (KAN-107) : son libellé, son texte, ou les deux ; `$hasLabel` et `$hasText` disent ce qui a été
-// envoyé (un texte vide est retiré : `$text` vaut null)
+// Élément d'une messe modifié (KAN-107) : son libellé, son texte, « Projeter » (KAN-112) ; `$hasLabel`, `$hasText` et
+// `$hasProjected` disent ce qui a été envoyé (un texte vide est retiré : `$text` vaut null)
 final readonly class UpdateMassPartDTO
 {
     public function __construct(
@@ -13,5 +13,7 @@ final readonly class UpdateMassPartDTO
         public ?string $label,
         public bool $hasText,
         public ?string $text,
+        public bool $hasProjected = false,
+        public bool $projected = false,
     ) {}
 }

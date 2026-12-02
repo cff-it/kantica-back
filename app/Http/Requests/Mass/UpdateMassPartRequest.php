@@ -7,8 +7,8 @@ use App\Models\Mass;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
-// Élément d'une messe modifié (KAN-107) : son libellé et son texte (prière, annonce, lecture…), l'un ou l'autre ou les deux.
-// Qu'il accepte un texte se vérifie dans UpdateMassPartAction, qui lit l'élément
+// Élément d'une messe modifié (KAN-107) : son libellé et son texte (prière, annonce, lecture…), et « Projeter » (KAN-112) ; l'un
+// ou l'autre, ou plusieurs. Qu'il accepte un texte, ou se projette, se vérifie dans UpdateMassPartAction, qui lit l'élément
 class UpdateMassPartRequest extends FormRequest
 {
     // Une lecture complète (KAN-109 : textes de l'AELF) tient largement dans cette borne
@@ -33,6 +33,7 @@ class UpdateMassPartRequest extends FormRequest
         return [
             'label' => ['sometimes', 'required', 'string', 'max:100',],
             'text'  => ['sometimes', 'nullable', 'string', 'max:'.self::TEXT_MAX_LENGTH,],
+            'projected' => ['sometimes', 'boolean',],
         ];
     }
 
@@ -44,15 +45,16 @@ class UpdateMassPartRequest extends FormRequest
             'label.max'      => 'Le libellé ne peut pas dépasser 100 caractères.',
             'text.string'    => 'Le texte est invalide.',
             'text.max'       => 'Le texte ne peut pas dépasser '.self::TEXT_MAX_LENGTH.' caractères.',
+            'projected.boolean' => '« Projeter » doit être coché ou non.',
         ];
     }
 
-    // Rien à modifier : ni libellé ni texte envoyé
+    // Rien à modifier : ni libellé, ni texte, ni « Projeter » envoyé
     public function after(): array
     {
         return [
             function (Validator $validator) {
-                if (!$this->exists('label') && !$this->exists('text')) {
+                if (!$this->exists('label') && !$this->exists('text') && !$this->exists('projected')) {
                     $validator->errors()->add('label', 'Envoyez un libellé ou un texte.');
                 }
             },
@@ -68,6 +70,8 @@ class UpdateMassPartRequest extends FormRequest
             label: $this->exists('label') ? trim((string) $this->input('label')) : null,
             hasText: $this->exists('text'),
             text: $this->input('text'),
+            hasProjected: $this->exists('projected'),
+            projected: $this->boolean('projected'),
         );
     }
 }

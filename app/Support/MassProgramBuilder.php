@@ -5,21 +5,33 @@ namespace App\Support;
 use App\DTOs\Mass\MassProgramDTO;
 use App\DTOs\Mass\MassProgramPartDTO;
 use App\DTOs\Mass\MassProgramSlideDTO;
+use App\Enums\MassElementKind;
+use App\Enums\MassReading;
+use App\Enums\ProgramSkipReason;
 use App\Models\Mass;
 use App\Models\MassPart;
 use App\Models\MassSong;
 
 /**
  * Assemblage du programme d'une messe déjà chargée avec sa composition (`parts.massSong.song.sections`,
- * `parts.massSong.sections`) : les éléments qui acceptent un chant, dans leur ordre (US-17, KAN-107), nommés par leur libellé
- * (« Chant d'entrée »), puis, pour chaque chant, ses strophes cochées
- * dans l'ordre de chant (US-18), un refrain répété autant de fois qu'il revient. Partagé par le programme des membres et le
- * PPTX (BuildMassProgramAction, KAN-5 et KAN-19) et par le programme public (ShowPublicMassAction, KAN-11), qui charge la
- * messe par son jeton : une seule lecture (revue de la PR de KAN-11).
+ * `parts.massSong.sections`) : **tous ses éléments, dans leur ordre** (KAN-112), nommés par leur libellé (« Chant
+ * d'entrée »), chacun avec ses diapositives ou la raison de leur absence. Partagé par le programme des membres et le PPTX
+ * (BuildMassProgramAction, KAN-5 et KAN-19) et par le programme public (ShowPublicMassAction, KAN-11), qui charge la messe
+ * par son UUID : une seule lecture.
  *
- * Une partie sans cantique, ou dont aucune section n'est cochée, ne donne aucune diapositive (« partie ignorée »). Le
- * surtitre d'une diapositive est « Élément · Strophe » (« Chant d'entrée · Refrain », « Chant d'entrée · Couplet 2 ») ; pour un chant
- * d'une seule section (« Texte complet » : Kyrie, Sanctus), le nom de la partie seul.
+ * Diapositives d'un élément (décisions du cadrage du lot 6) :
+ * - un **chant** (ou tout élément qui en a un) : ses strophes cochées dans l'ordre de chant (US-18), un refrain répété autant
+ *   de fois qu'il revient ; surtitre « Élément · Strophe » (« Chant d'entrée · Refrain »), le libellé seul pour un chant d'une
+ *   seule strophe. Sans chant : « aucun chant » ; sans strophe cochée : « aucune strophe » ;
+ * - le **psaume** (lecture du jour `psaume`, KAN-109) : son chant s'il en a un, sinon son refrain (titre de la lecture), sur
+ *   une diapositive « Psaume · Refrain » ; ni l'un ni l'autre : « ni chant ni refrain » ;
+ * - une **lecture** : jamais projetée ;
+ * - une **annonce, une prière ou une antienne** : son texte quand elle est cochée « Projeter » (surtitre : son libellé),
+ *   après son chant s'il en a un (refrain de la prière universelle) ; non cochée : « non projetée » ; cochée sans texte :
+ *   « aucun texte » ;
+ * - un **autre élément** : son chant s'il en a un ; sinon il ne se projette pas.
+ *
+ * Paroles et textes suivent le même découpage (SlideLyrics). Le gabarit du PPTX ne change pas (MassSlideDeck).
  */
 final class MassProgramBuilder
 {
@@ -28,11 +40,14 @@ final class MassProgramBuilder
         $parts = [];
         $slides = [];
 
-        // Les éléments qui n'acceptent pas de chant (lectures, annonces…, KAN-107) n'ont pas encore de diapositive : le
-        // programme et le PPTX les ajouteront avec leur texte (KAN-112)
-        foreach ($mass->parts->filter(fn (MassPart $part) => $part->allows_song)->values() as $index => $part) {
+        foreach ($mass->parts->values() as $index => $part) {
             $massSong = $part->massSong;
-            $partSlides = $massSong === null ? [] : self::slides($part, $massSong);
+            $songSlides = $massSong === null ? [] : self::songSlides($part, $massSong);
+            $otherSlides = $songSlides === [] ? self::otherSlides($part) : [];
+            $textSlides = $songSlides !== [] && $part->kind->isProjectable() && $part->projected
+                ? self::textSlides($part, $part->label, $part->text)
+                : [];
+            $partSlides = [...$songSlides, ...$otherSlides, ...$textSlides,];
 
             $parts[] = new MassProgramPartDTO(
                 id: $part->id,
@@ -44,6 +59,10 @@ final class MassProgramBuilder
                     ? null
                     : SectionOrderSummary::of($massSong->song->sections, $massSong->sections),
                 slidesCount: count($partSlides),
+                kind: $part->kind,
+                projected: $part->projected,
+                sung: $songSlides !== [],
+                skipReason: $partSlides === [] ? self::skipReason($part, $massSong) : null,
             );
             array_push($slides, ...$partSlides);
         }
@@ -52,9 +71,70 @@ final class MassProgramBuilder
     }
 
     /**
+     * Diapositives d'un élément sans chant projeté : le refrain du psaume, le texte d'une annonce, d'une prière ou d'une
+     * antienne cochée « Projeter »
+     *
      * @return list<MassProgramSlideDTO>
      */
-    private static function slides(MassPart $part, MassSong $massSong): array
+    private static function otherSlides(MassPart $part): array
+    {
+        if ($part->reading === MassReading::Psalm) {
+            return self::textSlides($part, $part->label.' · Refrain', $part->title);
+        }
+
+        if ($part->kind->isProjectable() && $part->projected) {
+            return self::textSlides($part, $part->label, $part->text);
+        }
+
+        return [];
+    }
+
+    // Pourquoi un élément n'a aucune diapositive
+    private static function skipReason(MassPart $part, ?MassSong $massSong): ProgramSkipReason
+    {
+        if ($massSong !== null) {
+            return ProgramSkipReason::NoSection;
+        }
+
+        if ($part->reading === MassReading::Psalm) {
+            return ProgramSkipReason::NoRefrain;
+        }
+
+        return match (true) {
+            $part->kind->isProjectable()                => $part->projected ? ProgramSkipReason::NoText : ProgramSkipReason::NotProjected,
+            $part->kind === MassElementKind::Reading    => ProgramSkipReason::Reading,
+            $part->kind === MassElementKind::Song       => ProgramSkipReason::NoSong,
+            $part->allows_song                          => ProgramSkipReason::NoSong,
+            default                                     => ProgramSkipReason::NotProjectable,
+        };
+    }
+
+    /**
+     * Un texte (refrain du psaume, annonce, prière) découpé comme des paroles, sous un surtitre ; aucun texte : aucune
+     * diapositive
+     *
+     * @return list<MassProgramSlideDTO>
+     */
+    private static function textSlides(MassPart $part, string $label, ?string $text): array
+    {
+        if ($text === null || trim($text) === '') {
+            return [];
+        }
+
+        $layout = SlideLyrics::paginate($text);
+
+        return array_map(fn (array $lines) => new MassProgramSlideDTO(
+            partId: $part->id,
+            label: $label,
+            lines: $lines,
+            fontSize: $layout['size'],
+        ), $layout['pages']);
+    }
+
+    /**
+     * @return list<MassProgramSlideDTO>
+     */
+    private static function songSlides(MassPart $part, MassSong $massSong): array
     {
         $sections = $massSong->song->sections->values();
         $labels = array_combine($sections->pluck('id')->all(), SectionLabels::of($sections));
@@ -69,8 +149,8 @@ final class MassProgramBuilder
                 continue;
             }
 
-            // « Chant d'entrée · Couplet 2 », « Chant d'entrée · Refrain », « Chant d'entrée · Pont » (libellé de la strophe, KAN-97) ; le nom de la
-            // partie seul pour un chant d'une seule strophe
+            // « Chant d'entrée · Couplet 2 », « Chant d'entrée · Refrain », « Chant d'entrée · Pont » (libellé de la strophe,
+            // KAN-97) ; le nom de l'élément seul pour un chant d'une seule strophe
             $label = $sections->count() === 1 ? $partName : $partName.' · '.$labels[$section->id];
             $layout = SlideLyrics::paginate($section->lyrics);
 

@@ -25,4 +25,10 @@ enum MassElementKind: string
     {
         return $this !== self::Song;
     }
+
+    // Une annonce, une prière ou une antienne peut avoir ses diapositives, au choix (« Projeter », KAN-112)
+    public function isProjectable(): bool
+    {
+        return in_array($this, [self::Announcement, self::Prayer, self::Antiphon,], true);
+    }
 }

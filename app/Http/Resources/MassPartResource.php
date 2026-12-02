@@ -28,6 +28,8 @@ class MassPartResource extends JsonResource
             'text'        => $this->text,
             // Lecture du jour (KAN-109) : laquelle l'élément reçoit de l'AELF (`lecture_1`, `psaume`, `lecture_2`,
             // `acclamation`, `evangile`, ou null), sa référence (« Is 40, 1-5.9-11 ») et son titre (le refrain pour le psaume)
+            // « Projeter » (KAN-112) : une annonce, une prière ou une antienne a ses diapositives
+            'projected'   => $this->projected,
             'reading'     => $this->reading?->value,
             'reference'   => $this->reference,
             'title'       => $this->title,

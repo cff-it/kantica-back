@@ -61,17 +61,17 @@ class MassProgramTest extends TestCase
             ->assertJsonPath('data.prayer_cycle', 'B')
             ->assertJsonPath('data.liturgical_season', 'advent');
         $this->assertSame(
-            // Les éléments qui acceptent un chant (KAN-107), dans leur ordre : les lectures n'ont pas encore de diapositive
+            // Tous les éléments, dans leur ordre (KAN-112) : sans diapositive, la raison
             [
-                [1, 'Chant d\'entrée', 'Venez, divin Messie', 'R · C1 · R · C2', 4,],
-                [2, 'Kyrie', 'Kyrie XVII', 'Texte complet', 1,],
+                [1, 'Chant d\'entrée', 'Venez, divin Messie', 'R · C1 · R · C2', 4, null,],
+                [2, 'Kyrie', 'Kyrie XVII', 'Texte complet', 1, null,],
                 ...array_map(
-                    fn (int $index) => [$index + 1, self::SONG_LABELS[$index], null, null, 0,],
-                    range(2, count(self::SONG_LABELS) - 1),
+                    fn (int $index) => [$index + 1, self::STRUCTURE_LABELS[$index], null, null, 0, $this->emptyReason(self::STRUCTURE_LABELS[$index]),],
+                    range(2, count(self::STRUCTURE_LABELS) - 1),
                 ),
             ],
             array_map(fn (array $part) => [
-                $part['number'], $part['name'], $part['song']['title'] ?? null, $part['summary'], $part['slides_count'],
+                $part['number'], $part['name'], $part['song']['title'] ?? null, $part['summary'], $part['slides_count'], $part['skip_reason'],
             ], $response->json('data.parts')),
         );
         $this->assertSame($this->part($this->mass, 'Chant d\'entrée')->id, $response->json('data.parts.0.id'));
@@ -101,12 +101,13 @@ class MassProgramTest extends TestCase
         $this->orderSections($this->mass, 'Offertoire', [[$song->sections[0], false,], [$song->sections[1], false,],]);
         Sanctum::actingAs($this->member);
 
-        $this->getJson("/api/masses/{$this->mass->uuid}/program")
-            ->assertOk()
-            ->assertJsonPath('data.parts.8.song.title', 'Rorate caeli')
-            ->assertJsonPath('data.parts.8.summary', '')
-            ->assertJsonPath('data.parts.8.slides_count', 0)
-            ->assertJsonPath('data.slides', []);
+        $response = $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertOk()->assertJsonPath('data.slides', []);
+
+        $offertory = $this->programPart($response->json('data.parts'), 'Offertoire');
+        $this->assertSame('Rorate caeli', $offertory['song']['title']);
+        $this->assertSame('', $offertory['summary']);
+        $this->assertSame(0, $offertory['slides_count']);
+        $this->assertSame('no_section', $offertory['skip_reason']);
     }
 
     // Libellés de la fiche (KAN-97) : numéro saisi puis la suite, et une strophe « autre » sous son libellé
@@ -123,7 +124,7 @@ class MassProgramTest extends TestCase
         $response = $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertOk();
 
         $this->assertSame(['Envoi · Couplet 3', 'Envoi · Pont', 'Envoi · Couplet 4',], array_column($response->json('data.slides'), 'label'));
-        $response->assertJsonPath('data.parts.17.summary', 'C3 · Pont · C4');
+        $this->assertSame('C3 · Pont · C4', $this->programPart($response->json('data.parts'), 'Envoi')['summary']);
     }
 
     // Plusieurs refrains : « Refrain 1 », « Refrain 2 » sur les diapositives, « R1 », « R2 » dans le résumé (KAN-97)
@@ -140,7 +141,7 @@ class MassProgramTest extends TestCase
         $response = $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertOk();
 
         $this->assertSame(['Envoi · Refrain 1', 'Envoi · Couplet 1', 'Envoi · Refrain 2',], array_column($response->json('data.slides'), 'label'));
-        $response->assertJsonPath('data.parts.17.summary', 'R1 · C1 · R2');
+        $this->assertSame('R1 · C1 · R2', $this->programPart($response->json('data.parts'), 'Envoi')['summary']);
     }
 
     // Section trop longue : réduite puis continuée sur une autre diapositive, avec le même surtitre et la même taille
@@ -160,7 +161,7 @@ class MassProgramTest extends TestCase
             ],
             array_map(fn (array $slide) => [$slide['label'], $slide['lines'], $slide['font_size'],], $response->json('data.slides')),
         );
-        $response->assertJsonPath('data.parts.14.slides_count', 3);
+        $this->assertSame(3, $this->programPart($response->json('data.parts'), 'Communion (chant 1)')['slides_count']);
     }
 
     // Messe vide : les éléments chantés ignorés, aucune diapositive
@@ -170,8 +171,8 @@ class MassProgramTest extends TestCase
 
         $response = $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertOk()->assertJsonPath('data.slides', []);
 
-        $this->assertSame(array_fill(0, 18, 0), array_column($response->json('data.parts'), 'slides_count'));
-        $this->assertSame(range(1, 18), array_column($response->json('data.parts'), 'number'));
+        $this->assertSame(array_fill(0, 21, 0), array_column($response->json('data.parts'), 'slides_count'));
+        $this->assertSame(range(1, 21), array_column($response->json('data.parts'), 'number'));
     }
 
     // Lecture seule : le programme n'écrit rien
@@ -212,7 +213,7 @@ class MassProgramTest extends TestCase
     {
         Sanctum::actingAs($this->userWithRole($role));
 
-        $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertOk()->assertJsonCount(18, 'data.parts');
+        $this->getJson("/api/masses/{$this->mass->uuid}/program")->assertOk()->assertJsonCount(21, 'data.parts');
     }
 
     /**
@@ -287,5 +288,25 @@ class MassProgramTest extends TestCase
         DB::disableQueryLog();
 
         return count(DB::getQueryLog());
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $parts
+     * @return array<string, mixed>
+     */
+    private function programPart(array $parts, string $name): array
+    {
+        return collect($parts)->firstWhere('name', $name);
+    }
+
+    // Raison donnée pour un élément vide de la structure de départ (KAN-112)
+    private function emptyReason(string $label): string
+    {
+        return match ($label) {
+            '1re lecture', '2e lecture', 'Évangile' => 'reading',
+            'Psaume'                                => 'no_refrain',
+            'Prière universelle'                    => 'not_projected',
+            default                                 => 'no_song',
+        };
     }
 }
