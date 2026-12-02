@@ -109,7 +109,8 @@ class LiturgicalDayTest extends TestCase
         Http::assertSentCount(2);
     }
 
-    // 30 appels par minute et par compte, la 31e reçoit un 429 (revue de la PR)
+    // 30 appels par minute et par compte (compteur commun aux routes qui appellent l'AELF), le 31e reçoit un 429 (revue de
+    // la PR)
     public function test_the_calls_are_limited(): void
     {
         Sanctum::actingAs($this->userWithRole(RoleName::Member));

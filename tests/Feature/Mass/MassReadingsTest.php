@@ -120,8 +120,9 @@ class MassReadingsTest extends TestCase
         $this->assertSame('Is 40, 1-5 (bis)', $this->part($mass, '1re lecture')->reference);
     }
 
-    // 30 récupérations par minute et par compte, la 31e reçoit un 429 (revue de la PR)
-    public function test_the_fetches_are_limited(): void
+    // 30 appels par minute et par compte, en tout, pour les routes qui appellent l'AELF (compteur commun) : après 30
+    // récupérations, la récupération, la création, la duplication et le jour liturgique reçoivent un 429 (revue de la PR)
+    public function test_the_calls_to_the_aelf_are_limited_together(): void
     {
         $mass = $this->sundayMass();
         Http::fake([self::AELF.'*' => Http::response($this->aelfPayload()),]);
@@ -131,7 +132,29 @@ class MassReadingsTest extends TestCase
         }
 
         $this->postJson($this->url($mass))->assertStatus(429);
+        $this->postJson('/api/masses', ['date' => '2026-12-13', 'liturgical_name' => 'Messe', 'prayer_cycle' => 'B',])->assertStatus(429);
+        $this->postJson("/api/masses/{$mass->uuid}/duplicate", ['date' => '2026-12-13', 'liturgical_name' => 'Messe', 'prayer_cycle' => 'B',])->assertStatus(429);
+        $this->getJson('/api/liturgical-days/2026-12-06')->assertStatus(429);
+        $this->assertSame(1, Mass::count());
         Http::assertSentCount(1);
+    }
+
+    // Un jour sans lecture n'est pas gardé en cache : publiées ensuite par l'AELF, les lectures arrivent au nouvel essai
+    // (revue de la PR)
+    public function test_a_day_without_readings_is_not_cached(): void
+    {
+        $mass = $this->sundayMass();
+        Http::fakeSequence(self::AELF.'2026-12-06/afrique')
+            ->push($this->aelfPayload([], []))
+            ->push($this->aelfPayload());
+
+        $this->postJson($this->url($mass))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['readings' => 'L\'AELF ne donne pas de lectures pour ce jour.',]);
+        $this->postJson($this->url($mass))->assertOk();
+
+        $this->assertSame('Is 40, 1-5', $this->part($mass, '1re lecture')->reference);
+        Http::assertSentCount(2);
     }
 
     // Une messe dominicale du samedi prend les lectures du dimanche ; une messe du samedi qui ne l'est pas, celles du samedi

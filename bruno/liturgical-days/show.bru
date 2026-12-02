@@ -30,7 +30,8 @@ docs {
   Jour liturgique d'une date selon l'AELF (KAN-109) : tout compte validé qui a un rôle. Le nom que « Nouvelle messe » propose.
 
   - `{date}` : `AAAA-MM-JJ`, à moins de deux ans du jour de la chorale (422 sinon ; une autre forme donne un 404)
-  - 30 appels par minute et par compte (429 au-delà)
+  - 30 appels par minute et par compte, en tout avec la récupération des lectures, la création et la duplication d'une
+    messe (429 au-delà)
   - `?is_sunday_mass=1` : une messe dominicale du samedi prend le dimanche
   - Réponse : `date` (celle des lectures) et `name` (« 2e dimanche de l'Avent », « Mercredi de la 1re semaine de l'Avent »,
     ou null) ; 503 `AELF_UNAVAILABLE` si l'AELF ne répond pas

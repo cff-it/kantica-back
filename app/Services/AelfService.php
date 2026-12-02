@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\Http;
 /**
  * Client de l'AELF (KAN-109) : `/v1/messes/{date}/{calendrier}`, sans clé, qui donne le jour liturgique et les lectures de
  * ses messes. Appelé côté serveur, avec un délai maximal (`kantica.aelf.timeout`) ; le jour lu (nom et lectures nettoyées,
- * pas la réponse brute en HTML) est gardé en cache par date et calendrier (`kantica.aelf.cache_hours`), une erreur jamais.
+ * pas la réponse brute en HTML) est gardé en cache par date et calendrier (`kantica.aelf.cache_hours`), une erreur ou un
+ * jour sans lecture jamais.
  * Toute erreur (délai, réseau, statut, réponse illisible), comme les appels coupés (`kantica.aelf.enabled`), lève
  * AelfUnavailableException. Les routes qui l'appellent sont limitées en nombre d'appels (revue de la PR).
  */
@@ -34,7 +35,12 @@ class AelfService
         }
 
         $day = AelfDay::fromPayload($this->masses($date->toDateString(), $zone));
-        Cache::put($key, $day->toArray(), now()->addHours(config('kantica.aelf.cache_hours')));
+
+        // Un jour sans lecture n'est pas gardé : l'AELF peut publier ses lectures plus tard, et « Récupérer les lectures du
+        // jour » répondrait sinon « pas de lectures » pendant 24 h (revue de la PR)
+        if ($day->readings !== []) {
+            Cache::put($key, $day->toArray(), now()->addHours(config('kantica.aelf.cache_hours')));
+        }
 
         return $day;
     }

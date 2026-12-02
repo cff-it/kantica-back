@@ -212,10 +212,12 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
     // ── Jour liturgique ─────────────────────────────────────────────────
     // Nom du jour selon l'AELF (KAN-109), proposé par « Nouvelle messe » : les trois rôles. `?is_sunday_mass=1` pour une
     // messe dominicale du samedi (le dimanche). Une autre forme de date donne un 404
-    // Chaque date nouvelle appelle l'AELF (jusqu'à 6 s) : 30 appels par minute et par compte (revue de la PR)
+    // Chaque date nouvelle appelle l'AELF (jusqu'à 6 s) : 30 appels par minute et par compte, en tout, pour les quatre
+    // routes qui l'appellent (compteur commun « aelf » : jour liturgique, lectures, création et duplication d'une messe ;
+    // revue de la PR)
     Route::get('/liturgical-days/{date}', [LiturgicalDayController::class, 'show'])
         ->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}')
-        ->middleware('throttle:30,1')
+        ->middleware('throttle:30,1,aelf')
         ->can('viewAny', Mass::class);
 
     // ── Liturgie messes ─────────────────────────────────────────────────
@@ -228,15 +230,18 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
         // `?period=upcoming|past` (« À venir » par défaut) et `?page=`
         Route::get('/', [MassController::class, 'index'])
             ->can('viewAny', Mass::class);
+        // Création et duplication récupèrent les lectures du jour (KAN-109) : même compteur que le jour liturgique
         Route::post('/', [MassController::class, 'store'])
+            ->middleware('throttle:30,1,aelf')
             ->can('create', Mass::class);
         // Duplication (KAN-24) : une nouvelle messe, copie de la composition de `{mass}`
         Route::post('/{mass}/duplicate', [MassController::class, 'duplicate'])
+            ->middleware('throttle:30,1,aelf')
             ->can('create', Mass::class);
         // Lectures du jour (KAN-109) : récupérées de l'AELF et copiées dans les éléments, comme une modification de la messe ;
-        // 30 appels par minute et par compte, comme le jour liturgique
+        // même compteur que le jour liturgique
         Route::post('/{mass}/readings', [MassController::class, 'readings'])
-            ->middleware('throttle:30,1')
+            ->middleware('throttle:30,1,aelf')
             ->can('update', Mass::class);
         Route::get('/{mass}', [MassController::class, 'show'])
             ->can('view', Mass::class);
