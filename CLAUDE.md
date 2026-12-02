@@ -186,7 +186,7 @@ public function toDTO(): CheckInDTO
 | Module | Actions principales |
 |---|---|
 | **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=` ; KAN-96 : `?libretto=`, tri par page, un nombre seul trouve la page ; KAN-98 : noms usuels cherchés, `matched_alias` ; KAN-99 : `?mass_setting=` ; KAN-101 : recherche en SQL dans tout le chant, `match` ; KAN-102 : `categories[]`, `with_score`, `with_video`), `RefreshSongSearchAction` (`app:refresh-song-search`, KAN-101), `ListMassSettingsAction`, `ShowMassSettingAction`, `CreateMassSettingAction`, `UpdateMassSettingAction`, `DeleteMassSettingAction` (`/api/mass-settings`, KAN-99 : messes chantées), `StoreSongScoreAction`, `UpdateSongScoreAction`, `DeleteSongScoreAction`, `OpenSongScoreAction` (partitions, KAN-100), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ListLibrettiAction`, `CreateLibrettoAction`, `UpdateLibrettoAction`, `DeleteLibrettoAction` (`/api/libretti`, KAN-96 : livrets et page d'un chant dans chacun), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
-| **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `ListMassStructureAction` et `UpdateMassStructureAction` (`GET` et `PUT /api/mass-structure`, KAN-107 : structure des messes de la chorale, recopiée par chaque nouvelle messe), éléments d'une messe : `AddMassPartAction`, `UpdateMassPartAction`, `RemoveMassPartAction`, `SetMassPartOrderAction` (`POST /api/masses/{mass}/parts`, `PUT` et `DELETE …/parts/{part}`, `PUT …/parts/order`, KAN-107), `SetMassStatusAction` (`PUT /api/masses/{mass}/status`, KAN-110 : statut du programme, qui remplace le partage de KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{uuid}` et `/parts/{part}`, sans connexion, KAN-11, par UUID depuis KAN-105), `ResolveLegacyMassLinkAction` (`GET /api/public/masses/{token}` : ancien lien de partage vers l'UUID, KAN-105) ; toutes les routes `/api/masses/{mass}` désignent la messe par son UUID (KAN-105), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) |
+| **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `ListMassStructureAction` et `UpdateMassStructureAction` (`GET` et `PUT /api/mass-structure`, KAN-107 : structure des messes de la chorale, recopiée par chaque nouvelle messe), `ShowChoirSettingsAction` et `UpdateChoirSettingsAction` (`GET` et `PATCH /api/choir-settings`, KAN-106 : heure habituelle des messes ; création et duplication reçoivent aussi l'heure et « Messe dominicale »), éléments d'une messe : `AddMassPartAction`, `UpdateMassPartAction`, `RemoveMassPartAction`, `SetMassPartOrderAction` (`POST /api/masses/{mass}/parts`, `PUT` et `DELETE …/parts/{part}`, `PUT …/parts/order`, KAN-107), `SetMassStatusAction` (`PUT /api/masses/{mass}/status`, KAN-110 : statut du programme, qui remplace le partage de KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{uuid}` et `/parts/{part}`, sans connexion, KAN-11, par UUID depuis KAN-105), `ResolveLegacyMassLinkAction` (`GET /api/public/masses/{token}` : ancien lien de partage vers l'UUID, KAN-105) ; toutes les routes `/api/masses/{mass}` désignent la messe par son UUID (KAN-105), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) |
 | **Préférences** | `ShowPreferencesAction`, `UpdatePreferencesAction` (`GET` et `PATCH /api/me/preferences`, KAN-103 : informations de la liste du répertoire, thème, taille du texte des paroles) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté) |
@@ -1113,6 +1113,48 @@ public function toDTO(): CheckInDTO
   refusée, retrait avec le chant et renumérotation, structure intacte, ordre inversé, listes incomplète, étrangère et en
   double refusées, chant refusé sur une lecture et accepté sur le psaume, élément d'une autre messe, trois rôles, sans rôle et
   invité, verrou sous PostgreSQL), `MassAddressTest` (quinze routes `{mass}`) ; tests des messes sous SQLite et PostgreSQL.
+
+### Heure d'une messe et messe dominicale (KAN-106, lot 6)
+
+- Décisions du cadrage du lot 6 (2 décembre 2026) : à la création, une **heure** facultative et une case **« Messe
+  dominicale »**, cochée d'office un dimanche ou un samedi soir et modifiable, qui décide des éléments « Dimanche seulement »
+  de la structure (KAN-107 : Gloria, 2e lecture, Credo) ; l'heure par défaut est un réglage de la chorale, dans « Réglages
+  des messes ».
+- **Modèle** : `masses.time` (heure, facultative) et `masses.is_sunday_mass` (booléen, faux par défaut), migration
+  `2026_12_02_000012` : les messes existantes restent sans heure, celles d'un dimanche deviennent dominicales (une messe
+  anticipée du samedi ne se reconnaît pas sans heure). `Mass::time` se lit « HH:MM » (PostgreSQL rend les secondes).
+- **Champs** (`MassRequest`, création, duplication et modification) : `time` (`HH:MM`, de 00:00 à 23:59 ; `null` : sans
+  heure) et `is_sunday_mass` (booléen), facultatifs ; messages en français. Leur absence a un sens propre à chaque route
+  (`MassDTO::setsTime`, `isSundayMass` à null) :
+  - **création** (`CreateMassAction`) : sans `time`, l'heure habituelle de la chorale (null tant qu'elle n'est pas réglée) ;
+    sans `is_sunday_mass`, vraie un dimanche ou un samedi à partir de 16 h (`LiturgicalCalendar::isSundayMassByDefault`,
+    `SATURDAY_EVENING`), avec l'heure envoyée ou l'heure habituelle. Une messe qui n'est pas dominicale ne reçoit pas les
+    éléments `sunday_only` (`MassRepository::createParts`), les autres gardent leur ordre (positions 1 à 18) ;
+  - **duplication** (`DuplicateMassAction`) : sans valeur, l'heure et la case de la source (« la duplication recopie l'heure
+    et la case ») ; les éléments sont ceux de la source, quelle que soit la case ;
+  - **modification** (`UpdateMassAction`) : sans valeur, inchangées ; les éléments ne changent pas, même quand la case change.
+- **Réglages de la chorale** : table `choir_settings` (migration `2026_12_02_000013`, une ligne par réglage, `key` et `value`
+  en JSON, `ChoirSetting`), clés et valeurs par défaut dans `App\Support\ChoirSettings` (une valeur rangée invalide se lit
+  comme l'absence de réglage). Seul réglage pour l'instant : `mass_time`. `GET /api/choir-settings` (trois rôles : la création
+  propose l'heure habituelle) et `PATCH /api/choir-settings` (admin et secrétaire, `ChoirSettingPolicy`, rôle contrôlé avec la
+  classe ; seules les clés envoyées changent, une clé inconnue donne un 422 « Ce réglage n'existe pas. »), réponse
+  `ChoirSettingsResource`. Enregistrement par `upsert` (une requête par réglage, sans erreur sur la clé si deux
+  enregistrements se croisent). Changer l'heure habituelle ne touche pas les messes déjà créées. « mass-settings » reste la
+  route des messes chantées (KAN-99).
+- **Réponses** : `time` et `is_sunday_mass` dans `MassResource` (liste, fiche, création, duplication, modification) et dans
+  le programme (`MassProgramResource`) ; `time` seul dans le programme public. **Liste** : le même jour, par heure, les messes
+  sans heure après les autres (même ordre sous PostgreSQL et SQLite), puis par création ; une fois passées, de la plus
+  tardive à la plus matinale.
+- Requêtes Bruno `choir-settings/show` et `update` ; `masses/create`, `duplicate` et `update` documentent les deux champs
+  (`create` et `duplicate` testaient encore les sept parties d'avant KAN-107 : corrigés).
+- **Vérifié** : `MassTimeTest` (création avec heure et case, heure habituelle reprise ou remplacée par `null`, case proposée
+  pour cinq cas de date et d'heure, heure habituelle comptée pour la case, messe de semaine sans les éléments du dimanche,
+  case qui décide des éléments, sept saisies invalides, duplication qui recopie ou prend les valeurs envoyées, modification,
+  tri du même jour dans les deux onglets, programmes, migration des messes existantes), `ChoirSettingsTest` (lecture par les
+  trois rôles, réglage par l'admin et la secrétaire puis retrait, membre refusé, envoi vide, cinq saisies invalides dont une
+  clé inconnue, messes existantes inchangées, valeur rangée invalide, sans rôle, en attente, invité),
+  `LiturgicalCalendarTest` (huit cas de messe dominicale proposée), `PublicMassTest` mis à jour ; suite complète sous SQLite
+  (1637 réussis, 14 ignorés) et sous PostgreSQL (1637 réussis), `pint --test` ; migrations jouées sur la base de dev.
 
 ### Programme et PPTX d'une messe (KAN-5, KAN-19)
 

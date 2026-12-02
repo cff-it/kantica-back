@@ -1,0 +1,40 @@
+meta {
+  name: update
+  type: http
+  seq: 2
+}
+
+patch {
+  url: {{baseUrl}}/choir-settings
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "mass_time": "10:00"
+  }
+}
+
+tests {
+  test("heure habituelle enregistrée", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.mass_time).to.equal("10:00");
+  });
+}
+
+docs {
+  Règle l'heure habituelle des messes (KAN-106) : admin et secrétaire (403 pour un membre).
+
+  - Seules les clés envoyées changent ; une clé inconnue donne un 422 (« Ce réglage n'existe pas. »)
+  - `mass_time` : `HH:MM` (de 00:00 à 23:59), ou null pour la retirer
+  - Les messes déjà créées gardent leur heure. Réponse : tous les réglages, comme `show`
+}

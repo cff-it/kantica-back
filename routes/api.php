@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AttendanceHistoryController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ChoirSettingsController;
 use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\LibrettoController;
@@ -19,6 +20,7 @@ use App\Http\Controllers\SongController;
 use App\Http\Controllers\SongScoreController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserImportController;
+use App\Models\ChoirSetting;
 use App\Models\Event;
 use App\Models\Libretto;
 use App\Models\Mass;
@@ -197,6 +199,14 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
         ->can('viewAny', MassPartType::class);
     Route::put('/mass-structure', [MassStructureController::class, 'update'])
         ->can('update', MassPartType::class);
+
+    // ── Réglages de la chorale ──────────────────────────────────────────
+    // Heure habituelle des messes (KAN-106), proposée à la création d'une messe : lue par les trois rôles, réglée par l'admin
+    // et la secrétaire (« Réglages des messes »). Seules les clés envoyées changent
+    Route::get('/choir-settings', [ChoirSettingsController::class, 'show'])
+        ->can('viewAny', ChoirSetting::class);
+    Route::patch('/choir-settings', [ChoirSettingsController::class, 'update'])
+        ->can('update', ChoirSetting::class);
 
     // ── Liturgie messes ─────────────────────────────────────────────────
     // Messes (KAN-21, US-16) : lecture, création et modification pour les trois rôles (MassPolicy) ; suppression par le

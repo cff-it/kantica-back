@@ -16,6 +16,9 @@ class MassResource extends JsonResource
             'id'                => $this->id,
             'uuid'              => $this->uuid,
             'date'              => $this->date->toDateString(),
+            // Heure (« HH:MM ») ou null, et « Messe dominicale » (KAN-106)
+            'time'              => $this->time,
+            'is_sunday_mass'    => $this->is_sunday_mass,
             'liturgical_name'   => $this->liturgical_name,
             'prayer_cycle'      => $this->prayer_cycle?->value,
             // Temps liturgique (KAN-21) : calculé d'après la date (LiturgicalCalendar), jamais saisi

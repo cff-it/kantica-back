@@ -9,6 +9,7 @@ use App\Enums\MassStatus;
 use App\Support\ChoirTime;
 use App\Support\LiturgicalCalendar;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -23,6 +24,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $id
  * @property string $uuid
  * @property Carbon $date
+ * @property string|null $time
+ * @property bool $is_sunday_mass
  * @property string|null $liturgical_name
  * @property LiturgicalCycle|null $prayer_cycle
  * @property string|null $notes
@@ -39,7 +42,7 @@ class Mass extends Model
 
     // `share_token` (KAN-11) et `status` (KAN-110) ne sont pas remplissables en masse : seul MassRepository::setStatus les
     // pose, jamais une saisie. `is_public` (KAN-11) n'est plus lu depuis KAN-110 : le statut le remplace
-    protected $fillable = ['date', 'liturgical_name', 'prayer_cycle', 'notes', 'created_by'];
+    protected $fillable = ['date', 'time', 'is_sunday_mass', 'liturgical_name', 'prayer_cycle', 'notes', 'created_by'];
 
     // Adresses (KAN-105) : l'UUID est dans la colonne `uuid`, posé à la création ; `id` reste l'entier auto-incrémenté, clé
     // interne. Sans cette méthode, HasUuids écrirait l'UUID dans `id` (même correctif que MassPart et Song)
@@ -51,11 +54,19 @@ class Mass extends Model
     protected function casts(): array
     {
         return [
-            'date'         => 'date',
-            'prayer_cycle' => LiturgicalCycle::class,
-            'status'       => MassStatus::class,
-            'is_public'    => 'boolean',
+            'date'           => 'date',
+            'is_sunday_mass' => 'boolean',
+            'prayer_cycle'   => LiturgicalCycle::class,
+            'status'         => MassStatus::class,
+            'is_public'      => 'boolean',
         ];
+    }
+
+    // Heure de la messe (KAN-106), « HH:MM » ou null : PostgreSQL la rend avec les secondes (« 10:00:00 »), SQLite telle
+    // qu'elle a été écrite
+    protected function time(): Attribute
+    {
+        return Attribute::get(fn (?string $value) => $value === null ? null : substr($value, 0, 5));
     }
 
     // Éléments dans leur ordre (KAN-107) : leur place dans la messe, puis leur identifiant

@@ -57,14 +57,15 @@ class PublicMassTest extends TestCase
         $this->uuid = $this->mass->uuid;
     }
 
-    // Sans connexion : date, nom, temps, cycle, puis les parties chantées seulement (pas d'Offertoire sans section cochée, ni de
-    // partie vide), dans l'ordre. Rien d'autre : ni identifiant, ni créateur, ni animateur, ni note
+    // Sans connexion : date, heure (KAN-106), nom, temps, cycle, puis les parties chantées seulement (pas d'Offertoire sans
+    // section cochée, ni de partie vide), dans l'ordre. Rien d'autre : ni identifiant, ni créateur, ni animateur, ni note
     public function test_a_guest_reads_the_public_program(): void
     {
         $response = $this->getJson("/api/public/masses/{$this->uuid}")->assertOk();
 
         $response->assertExactJson(['data' => [
             'date'              => '2026-11-29',
+            'time'              => null,
             'liturgical_name'   => '1er dimanche de l\'Avent',
             'prayer_cycle'      => 'B',
             'liturgical_season' => 'advent',
