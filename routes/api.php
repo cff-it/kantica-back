@@ -10,6 +10,7 @@ use App\Http\Controllers\MassSettingController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MemberProfileController;
 use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\PreferencesController;
 use App\Http\Controllers\PublicMassController;
 use App\Http\Controllers\RankingController;
 use App\Http\Controllers\SongCategoryController;
@@ -284,6 +285,11 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
     // ── Historique de présence (KAN-22) ─────────────────────────────────
     // Celui du compte connecté seulement : aucun identifiant de membre dans l'adresse. `?page=`
     Route::get('/me/attendances', [AttendanceHistoryController::class, 'index']);
+
+    // ── Préférences (KAN-103) ───────────────────────────────────────────
+    // Celles du compte connecté : informations de la liste du répertoire, thème, taille du texte des paroles
+    Route::get('/me/preferences', [PreferencesController::class, 'show']);
+    Route::patch('/me/preferences', [PreferencesController::class, 'update']);
 
     // ── Classements (KAN-3, KAN-26) ─────────────────────────────────────
     // Lecture seule pour les trois rôles (porte `view-rankings`, RankingPolicy) : 403 pour un compte sans rôle

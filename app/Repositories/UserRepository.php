@@ -106,6 +106,24 @@ class UserRepository
         $user->syncRoles([$role->value,]);
     }
 
+    /**
+     * Préférences du compte (KAN-103), lues compte verrouillé : à appeler dans une transaction, avant de les réécrire
+     *
+     * @return array<string, mixed>|null
+     */
+    public function preferencesForUpdate(User $user): ?array
+    {
+        return User::query()->lockForUpdate()->findOrFail($user->id)->preferences;
+    }
+
+    /**
+     * @param  array<string, mixed>  $preferences
+     */
+    public function savePreferences(User $user, array $preferences): void
+    {
+        $user->forceFill(['preferences' => $preferences,])->save();
+    }
+
     public function findByMail(string $mail): ?User
     {
         return User::where('mail', $mail)->first();

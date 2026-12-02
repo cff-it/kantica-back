@@ -90,6 +90,7 @@ class ListSongsTest extends TestCase
                 'libretti'   => [],
                 'first_link' => null,
                 'first_score' => null,
+                'last_sung_at' => null,
                 'mass_setting' => null,
             ]);
     }
