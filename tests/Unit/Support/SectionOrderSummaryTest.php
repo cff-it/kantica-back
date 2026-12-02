@@ -13,14 +13,14 @@ use PHPUnit\Framework\TestCase;
 class SectionOrderSummaryTest extends TestCase
 {
     /**
-     * @param  list<array{0: SectionType, 1?: int|null}>  $sections  sections du cantique : [type, numéro saisi]
+     * @param  list<array{0: SectionType, 1?: int|null, 2?: string}>  $sections  strophes du chant : [type, numéro saisi, libellé]
      * @param  list<array{0: int, 1: bool}>  $order  [rang de la section dans le cantique, cochée]
      */
     #[DataProvider('orders')]
     public function test_the_summary_follows_the_selected_sections(array $sections, array $order, string $expected): void
     {
         $songSections = collect($sections)->map(function (array $section, int $index) {
-            $model = new SongSection(['type' => $section[0], 'number' => $section[1] ?? null,]);
+            $model = new SongSection(['type' => $section[0], 'number' => $section[1] ?? null, 'label' => $section[2] ?? null,]);
             $model->id = 100 + $index;
 
             return $model;
@@ -54,10 +54,22 @@ class SectionOrderSummaryTest extends TestCase
                 [[0, true,], [1, true,],],
                 'C3 · C4',
             ],
-            'pont' => [
-                [[SectionType::Verse,], [SectionType::Bridge,],],
+            // Une strophe « autre » s'écrit avec son libellé entier (KAN-97), suivi de son numéro saisi
+            'strophe autre' => [
+                [[SectionType::Verse,], [SectionType::Other, null, 'Pont',],],
                 [[0, true,], [1, true,],],
-                'C1 · P',
+                'C1 · Pont',
+            ],
+            'strophe autre numérotée' => [
+                [[SectionType::Verse,], [SectionType::Other, 2, 'Coda',],],
+                [[0, true,], [1, true,],],
+                'C1 · Coda 2',
+            ],
+            // Plusieurs refrains : chacun son numéro (KAN-97)
+            'plusieurs refrains' => [
+                [[SectionType::Chorus,], [SectionType::Verse,], [SectionType::Chorus,], [SectionType::Verse,],],
+                [[0, true,], [1, true,], [2, true,], [3, true,],],
+                'R1 · C1 · R2 · C2',
             ],
             // Kyrie, Sanctus ou Agnus Dei grégoriens de la maquette
             'une seule section' => [[[SectionType::Verse,],], [[0, true,],], SectionOrderSummary::FULL_TEXT,],

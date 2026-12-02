@@ -316,6 +316,34 @@ public function toDTO(): CheckInDTO
   modèles ont le même défaut (`Libretto`, `Prayer`, `UserPayment`, `SongLibretto`, `LinkType`, `MassPart`, `SongLink`,
   `SongTheme`), non corrigé ici (`SongTheme` l'a été par KAN-23, `MassPart` par KAN-21).
 
+### Strophes : libellés, type « autre », refrains numérotés (KAN-97, lot 5)
+
+- Trois types (`SectionType`) : `couplet`, `refrain`, `autre` (décision du 1er décembre 2026) ; une strophe « autre » porte un
+  libellé saisi à la main (`song_sections.label`, 50 caractères : « Pont », « Coda », « Antienne »), obligatoire pour ce type
+  et refusé pour les autres (`required_if`, `prohibited_unless` de `SongRequest`, messages en français). L'ancien type
+  `pont` est refusé. **Migration** `2026_12_02_000001` : les ponts existants deviennent des « autre » libellés « Pont » (aucun
+  texte perdu) ; `down()` rend les ponts (libellé « Pont », sans casse ni accents) et s'arrête avant tout
+  changement, en les listant, s'il existe d'autres strophes « autre » (« Coda ») : l'ancien type n'a pas d'équivalent, et
+  l'ancien code ne lirait pas une strophe « autre » (revue de la PR).
+- **Numéro affiché** (`VerseNumbering`, étendu) : le numéro saisi l'emporte toujours, pour tous les types, et reste attaché à
+  la strophe quand elle est déplacée ; sans lui, un couplet suit le couplet précédent, un refrain suit le refrain précédent
+  **seulement quand le chant en a plusieurs** (un refrain unique n'a pas de numéro), une strophe « autre » n'en a pas.
+- **Libellé affiché** (`App\Support\SectionLabels`) : « Couplet 2 », « Refrain » ou « Refrain 2 », « Pont » (« Pont 2 » avec un
+  numéro saisi). Renvoyé par `SongResource` (`label` : le libellé saisi, relu par le formulaire ; `display_label` : le
+  libellé affiché) et par les paroles publiques (`label`, `ShowPublicMassLyricsAction`) ; repris par le programme et le PPTX
+  (« Entrée · Couplet 2 », « Entrée · Pont », `MassProgramBuilder`) et par le résumé de l'ordre de chant
+  (`SectionOrderSummary` : « C2 », « R » ou « R1 », « R2 », et le libellé entier d'une strophe « autre », décision du cadrage).
+- `GET /api/songs/section-labels` (`ListSectionLabelsAction`, `SongSectionRepository::otherLabels`, admin comme la saisie d'un
+  chant) : `{data: ["Pont", "Coda"]}`, les libellés « autre » déjà utilisés, du plus fréquent au moins fréquent, 50 au plus,
+  pour les suggestions du formulaire. Regroupés sans casse ni accents, en PHP (« Pont » et « pont » : une seule suggestion,
+  sous l'orthographe la plus utilisée, usages additionnés ; revue de la PR).
+- **Vérifié** : `SectionLabelsTest` (8 cas), `SectionLabelMigrationTest` (ponts convertis, retour arrière, arrêt sur une « Coda »),
+  `VerseNumberingTest` (refrains unique, multiples, numérotés), `SectionOrderSummaryTest`, `SongSectionsTest` (type « autre »,
+  libellé obligatoire ou refusé, ancien type refusé, refrains numérotés, numéro saisi conservé après un déplacement, route
+  des libellés, regroupement sans casse ni accents et droits), `ShowSongTest`, `MassProgramTest`, `PublicMassTest` ; suite
+  complète sous SQLite (1288 réussis, 6 ignorés, avant la revue), ces fichiers sous SQLite et PostgreSQL après la revue,
+  `pint --test` ; migration jouée sur la base de dev.
+
 ### Ajout d'un cantique (KAN-13)
 
 - Ajout (US-01) : `POST /api/songs` (`CreateSongAction`, `CreateSongRequest`), **admin seulement**. La route, la Policy et

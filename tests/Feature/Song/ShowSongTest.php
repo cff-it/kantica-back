@@ -120,15 +120,15 @@ class ShowSongTest extends TestCase
         );
     }
 
-    // Le numéro saisi par l'admin (KAN-38) l'emporte, le couplet suivant sans numéro le suit ; un refrain n'a jamais de
-    // pastille, même numéroté, et un pont non plus
+    // Le numéro saisi par l'admin (KAN-38) l'emporte, le couplet suivant sans numéro le suit ; depuis KAN-97, un refrain
+    // numéroté à la main affiche son numéro, et une strophe « autre » sans numéro n'en a pas
     public function test_an_entered_number_is_shown_and_the_next_verses_follow_it(): void
     {
         $song = Song::create(['title' => 'Gloria',]);
         $this->section($song, 0, SectionType::Verse, 'Trois', 3);
         $this->section($song, 1, SectionType::Verse, 'Quatre');
         $this->section($song, 2, SectionType::Chorus, 'Refrain', 2);
-        $this->section($song, 3, SectionType::Bridge, 'Pont');
+        $this->section($song, 3, SectionType::Other, 'Pont', null, 'Pont');
         $this->section($song, 4, SectionType::Verse, 'Cinq');
         $this->actingAsRole(RoleName::Member);
 
@@ -138,8 +138,8 @@ class ShowSongTest extends TestCase
             [
                 ['couplet', 3, 3, 'Trois', 0,],
                 ['couplet', null, 4, 'Quatre', 1,],
-                ['refrain', 2, null, 'Refrain', 2,],
-                ['pont', null, null, 'Pont', 3,],
+                ['refrain', 2, 2, 'Refrain', 2,],
+                ['autre', null, null, 'Pont', 3,],
                 ['couplet', null, 5, 'Cinq', 4,],
             ],
             $this->sectionsOf($response->json('data.sections')),
@@ -222,9 +222,9 @@ class ShowSongTest extends TestCase
         Sanctum::actingAs($user);
     }
 
-    private function section(Song $song, int $position, SectionType $type, string $text, ?int $number = null): void
+    private function section(Song $song, int $position, SectionType $type, string $text, ?int $number = null, ?string $label = null): void
     {
-        $song->sections()->create(['type' => $type, 'lyrics' => $text, 'number' => $number, 'position' => $position,]);
+        $song->sections()->create(['type' => $type, 'lyrics' => $text, 'number' => $number, 'label' => $label, 'position' => $position,]);
     }
 
     /**

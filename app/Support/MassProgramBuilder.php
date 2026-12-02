@@ -5,11 +5,9 @@ namespace App\Support;
 use App\DTOs\Mass\MassProgramDTO;
 use App\DTOs\Mass\MassProgramPartDTO;
 use App\DTOs\Mass\MassProgramSlideDTO;
-use App\Enums\SectionType;
 use App\Models\Mass;
 use App\Models\MassPart;
 use App\Models\MassSong;
-use App\Models\SongSection;
 
 /**
  * Assemblage du programme d'une messe déjà chargée avec sa composition (`parts.type`, `parts.massSong.song.sections`,
@@ -56,7 +54,7 @@ final class MassProgramBuilder
     private static function slides(MassPart $part, MassSong $massSong): array
     {
         $sections = $massSong->song->sections->values();
-        $numbers = array_combine($sections->pluck('id')->all(), VerseNumbering::displayNumbers($sections));
+        $labels = array_combine($sections->pluck('id')->all(), SectionLabels::of($sections));
         $byId = $sections->keyBy('id');
         $partName = $part->type->name;
         $slides = [];
@@ -68,9 +66,9 @@ final class MassProgramBuilder
                 continue;
             }
 
-            $label = $sections->count() === 1
-                ? $partName
-                : self::label($partName, $section, $numbers[$section->id]);
+            // « Entrée · Couplet 2 », « Entrée · Refrain », « Entrée · Pont » (libellé de la strophe, KAN-97) ; le nom de la
+            // partie seul pour un chant d'une seule strophe
+            $label = $sections->count() === 1 ? $partName : $partName.' · '.$labels[$section->id];
             $layout = SlideLyrics::paginate($section->lyrics);
 
             foreach ($layout['pages'] as $lines) {
@@ -84,18 +82,5 @@ final class MassProgramBuilder
         }
 
         return $slides;
-    }
-
-    // « Entrée · Refrain », « Entrée · Couplet 2 » (numéro de la pastille de la fiche), « Entrée · Pont »
-    private static function label(string $partName, SongSection $section, ?int $number): string
-    {
-        $sectionName = match ($section->type) {
-            SectionType::Chorus => 'Refrain',
-            SectionType::Verse  => 'Couplet '.$number,
-            SectionType::Bridge => 'Pont',
-            default             => null,
-        };
-
-        return $sectionName === null ? $partName : $partName.' · '.$sectionName;
     }
 }

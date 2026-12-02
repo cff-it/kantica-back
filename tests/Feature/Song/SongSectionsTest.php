@@ -54,6 +54,7 @@ class SongSectionsTest extends TestCase
                 'type'     => $section[0],
                 'lyrics'   => $section[1],
                 'number'   => $section[2] ?? null,
+                'label'    => $section[3] ?? null,
                 'position' => $position,
             ]);
         }
@@ -518,7 +519,7 @@ class SongSectionsTest extends TestCase
         $this->postJson('/api/songs', $this->payload([['type' => 'strophe', 'number' => 0, 'text' => '',],]))
             ->assertUnprocessable()
             ->assertJsonValidationErrors([
-                'sections.0.type'   => 'Le type de la strophe doit être "couplet", "refrain" ou "pont".',
+                'sections.0.type'   => 'Le type de la strophe doit être "couplet", "refrain" ou "autre".',
                 'sections.0.number' => 'Le numéro de la strophe doit être au moins 1.',
                 'sections.0.text'   => 'Le texte de la strophe est obligatoire.',
             ]);
@@ -559,23 +560,168 @@ class SongSectionsTest extends TestCase
         $this->assertDatabaseCount('song_sections', 100);
     }
 
-    // ── Types (couplet, refrain, pont) et numéros saisis ────────────────────
+    // ── Types (couplet, refrain, autre) et numéros saisis ───────────────────
 
-    public function test_a_bridge_section_is_accepted(): void
+    // Une strophe « autre » porte un libellé saisi à la main (KAN-97), rangé tel quel et affiché au-dessus d'elle
+    public function test_an_other_section_with_a_label_is_accepted(): void
     {
         $this->actingAsAdmin();
 
         $response = $this->postJson('/api/songs', $this->payload([
             ['type' => 'couplet', 'text' => 'Un'],
-            ['type' => 'pont', 'text' => 'Passage du pont'],
+            ['type' => 'autre', 'label' => '  Pont ', 'text' => 'Passage du pont'],
         ]))
             ->assertCreated()
-            ->assertJsonPath('data.sections.1.type', 'pont');
+            ->assertJsonPath('data.sections.1.type', 'autre')
+            ->assertJsonPath('data.sections.1.label', 'Pont')
+            ->assertJsonPath('data.sections.1.display_label', 'Pont')
+            ->assertJsonPath('data.sections.0.label', null)
+            ->assertJsonPath('data.sections.0.display_label', 'Couplet 1');
 
-        $this->assertSame(
-            [['couplet', 'Un', 0,], ['pont', 'Passage du pont', 1,],],
-            $this->storedSections(Song::findOrFail($response->json('data.id'))),
-        );
+        $song = Song::findOrFail($response->json('data.id'));
+        $this->assertSame([['couplet', 'Un', 0,], ['autre', 'Passage du pont', 1,],], $this->storedSections($song));
+        $this->assertSame([null, 'Pont',], $song->sections()->pluck('label')->all());
+    }
+
+    // Le libellé est obligatoire pour une strophe « autre », refusé pour un couplet ou un refrain, 50 caractères au plus
+    #[DataProvider('invalidLabels')]
+    public function test_the_label_follows_the_type(array $section, string $message): void
+    {
+        $this->actingAsAdmin();
+
+        $this->postJson('/api/songs', $this->payload([$section,]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['sections.0.label' => $message,]);
+
+        $this->assertDatabaseCount('songs', 0);
+    }
+
+    public static function invalidLabels(): array
+    {
+        return [
+            'autre sans libellé'      => [['type' => 'autre', 'text' => 'Texte',], 'Le libellé d\'une strophe « Autre » est obligatoire.',],
+            'autre au libellé vide'   => [['type' => 'autre', 'label' => '   ', 'text' => 'Texte',], 'Le libellé d\'une strophe « Autre » est obligatoire.',],
+            'couplet avec un libellé' => [['type' => 'couplet', 'label' => 'Pont', 'text' => 'Texte',], 'Seule une strophe « Autre » porte un libellé.',],
+            'refrain avec un libellé' => [['type' => 'refrain', 'label' => 'Pont', 'text' => 'Texte',], 'Seule une strophe « Autre » porte un libellé.',],
+            'libellé trop long'       => [['type' => 'autre', 'label' => str_repeat('a', 51), 'text' => 'Texte',], 'Le libellé d\'une strophe ne peut pas dépasser 50 caractères.',],
+            'libellé non textuel'     => [['type' => 'autre', 'label' => ['Pont',], 'text' => 'Texte',], 'Le libellé de la strophe doit être un texte.',],
+        ];
+    }
+
+    // L'ancien type « pont » n'est plus accepté : il est devenu une strophe « autre » libellée « Pont »
+    public function test_the_former_bridge_type_is_refused(): void
+    {
+        $this->actingAsAdmin();
+
+        $this->postJson('/api/songs', $this->payload([['type' => 'pont', 'text' => 'Passage',],]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['sections.0.type' => 'Le type de la strophe doit être "couplet", "refrain" ou "autre".',]);
+    }
+
+    // Plusieurs refrains : « Refrain 1 », « Refrain 2 » d'après leur ordre ; un refrain unique reste « Refrain » (KAN-97)
+    public function test_several_choruses_get_numbered_labels(): void
+    {
+        $this->actingAsAdmin();
+
+        $this->postJson('/api/songs', $this->payload([
+            ['type' => 'refrain', 'text' => 'R1'],
+            ['type' => 'couplet', 'text' => 'C1'],
+            ['type' => 'refrain', 'text' => 'R2'],
+            ['type' => 'couplet', 'number' => 4, 'text' => 'C4'],
+        ]))
+            ->assertCreated()
+            ->assertJsonPath('data.sections.*.display_label', ['Refrain 1', 'Couplet 1', 'Refrain 2', 'Couplet 4',])
+            ->assertJsonPath('data.sections.*.display_number', [1, 1, 2, 4,]);
+
+        $this->postJson('/api/songs', $this->payload([
+            ['type' => 'refrain', 'text' => 'R'],
+            ['type' => 'couplet', 'text' => 'C1'],
+        ], 'Kyrie'))
+            ->assertCreated()
+            ->assertJsonPath('data.sections.*.display_label', ['Refrain', 'Couplet 1',])
+            ->assertJsonPath('data.sections.*.display_number', [null, 1,]);
+    }
+
+    // Un numéro saisi à la main est conservé tel quel quand la strophe est déplacée ; le numéro automatique, lui, suit
+    // le nouvel ordre
+    public function test_an_entered_number_stays_when_the_section_moves(): void
+    {
+        $this->actingAsAdmin();
+        $song = $this->song([[SectionType::Verse, 'Un', 1,], [SectionType::Verse, 'Deux',],]);
+        [$first, $second] = $this->sectionIds($song);
+
+        $this->putJson("/api/songs/{$song->id}", $this->payload([
+            ['id' => $second, 'type' => 'couplet', 'text' => 'Deux'],
+            ['id' => $first, 'type' => 'couplet', 'number' => 1, 'text' => 'Un'],
+        ]))
+            ->assertOk()
+            ->assertJsonPath('data.sections.*.display_label', ['Couplet 1', 'Couplet 1',])
+            ->assertJsonPath('data.sections.*.number', [null, 1,]);
+    }
+
+    // Libellés des strophes « autre » déjà utilisés, pour les suggestions du formulaire : du plus utilisé au moins
+    // utilisé, chacun une fois ; admin seulement
+    public function test_the_admin_reads_the_labels_already_used(): void
+    {
+        $this->song([[SectionType::Other, 'a', null, 'Pont',], [SectionType::Other, 'b', null, 'Coda',],], 'Un');
+        $this->song([[SectionType::Other, 'c', null, 'Pont',], [SectionType::Verse, 'd',],], 'Deux');
+        $this->actingAsAdmin();
+
+        $this->getJson('/api/songs/section-labels')
+            ->assertOk()
+            ->assertExactJson(['data' => ['Pont', 'Coda',],]);
+    }
+
+    // « Pont » et « pont », « Élévation » et « Elevation » sont un même libellé : une seule suggestion, sous l'orthographe la
+    // plus utilisée, et leurs usages s'additionnent (revue de la PR)
+    public function test_the_labels_already_used_are_grouped_without_case_or_accents(): void
+    {
+        $this->song([[SectionType::Other, 'a', null, 'Pont',], [SectionType::Other, 'b', null, 'Coda',], [SectionType::Other, 'c', null, 'Élévation',],], 'Un');
+        $this->song([[SectionType::Other, 'd', null, 'pont',], [SectionType::Other, 'e', null, 'Coda',], [SectionType::Other, 'f', null, 'Élévation',],], 'Deux');
+        $this->song([[SectionType::Other, 'g', null, 'Pont',], [SectionType::Other, 'h', null, 'Elevation',],], 'Trois');
+        $this->actingAsAdmin();
+
+        $this->getJson('/api/songs/section-labels')
+            ->assertOk()
+            ->assertExactJson(['data' => ['Élévation', 'Pont', 'Coda',],]);
+    }
+
+    // 50 suggestions au plus, coupées après le regroupement et le tri : le libellé le plus utilisé passe d'abord, même
+    // saisi sous deux orthographes (revue de la PR)
+    public function test_at_most_fifty_labels_are_suggested(): void
+    {
+        $sections = array_map(fn (int $n) => [SectionType::Other, "t{$n}", null, sprintf('Libellé %02d', $n),], range(1, 55));
+        $sections[] = [SectionType::Other, 'bis', null, 'libellé 55',];
+        $this->song($sections, 'Un');
+        $this->actingAsAdmin();
+
+        $labels = $this->getJson('/api/songs/section-labels')->assertOk()->json('data');
+
+        $this->assertCount(50, $labels);
+        $this->assertSame(['Libellé 55', 'Libellé 01', 'Libellé 02',], array_slice($labels, 0, 3));
+        $this->assertSame('Libellé 49', $labels[49]);
+    }
+
+    // Une strophe « autre » sans libellé, ou réduit à des espaces (écrite hors de l'API, qui les refuse), ne donne aucune
+    // suggestion ; un libellé entouré d'espaces se range avec le même sans espaces (revue de la PR)
+    public function test_empty_labels_are_not_suggested(): void
+    {
+        $this->song([[SectionType::Other, 'a', null, null,], [SectionType::Other, 'b', null, '   ',], [SectionType::Other, 'c', null, ' Pont ',],], 'Un');
+        $this->song([[SectionType::Other, 'd', null, 'Pont',],], 'Deux');
+        $this->actingAsAdmin();
+
+        $this->getJson('/api/songs/section-labels')
+            ->assertOk()
+            ->assertExactJson(['data' => ['Pont',],]);
+    }
+
+    public function test_only_the_admin_reads_the_labels_already_used(): void
+    {
+        $member = User::factory()->create();
+        $member->assignRole(RoleName::Member->value);
+        Sanctum::actingAs($member);
+
+        $this->getJson('/api/songs/section-labels')->assertForbidden();
     }
 
     public function test_the_numbers_entered_are_stored_as_sent(): void
@@ -621,13 +767,13 @@ class SongSectionsTest extends TestCase
             [SectionType::Verse, 'Un', 1,],
             [SectionType::Chorus, 'Refrain',],
             [SectionType::Verse, 'Deux', 2,],
-            [SectionType::Bridge, 'Pont',],
+            [SectionType::Other, 'Pont', null, 'Pont',],
         ]);
 
         $response = $this->getJson("/api/songs/{$song->id}")->assertOk();
 
         $this->assertSame(
-            [['couplet', 1,], ['refrain', null,], ['couplet', 2,], ['pont', null,],],
+            [['couplet', 1,], ['refrain', null,], ['couplet', 2,], ['autre', null,],],
             collect($response->json('data.sections'))->map(fn ($section) => [$section['type'], $section['number'],])->all(),
         );
     }
@@ -763,7 +909,7 @@ class SongSectionsTest extends TestCase
         $song = $this->song([[SectionType::Verse, 'Un',], [SectionType::Chorus, 'Deux',],]);
         $this->useInMass($song, ...$this->sectionIds($song));
 
-        $this->putJson("/api/songs/{$song->id}", $this->payload([['type' => 'pont', 'text' => 'Neuf',],]))
+        $this->putJson("/api/songs/{$song->id}", $this->payload([['type' => 'autre', 'label' => 'Coda', 'text' => 'Neuf',],]))
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['sections' => 'Une strophe utilisée dans l\'ordre d\'une messe ne peut pas être supprimée.',]);
 
