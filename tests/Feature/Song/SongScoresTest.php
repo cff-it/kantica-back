@@ -8,13 +8,17 @@ use App\Enums\RoleName;
 use App\Models\Song;
 use App\Models\SongScore;
 use App\Models\User;
+use App\Repositories\SongScoreRepository;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Laravel\Sanctum\Sanctum;
+use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -224,6 +228,21 @@ class SongScoresTest extends TestCase
         $this->assertModelMissing($other);
     }
 
+    // Un fichier qui ne part pas du disque (S3 ou volume indisponible) ne bloque rien, mais laisse une trace (revue de la PR)
+    public function test_a_file_that_cannot_be_removed_is_logged(): void
+    {
+        $disk = Mockery::mock(Filesystem::class);
+        $disk->shouldReceive('delete')->once()->with(['scores/a.pdf',])->andReturnFalse();
+        Storage::shouldReceive('disk')->with('local')->andReturn($disk);
+        Log::spy();
+
+        app(SongScoreRepository::class)->deleteFiles(['scores/a.pdf',]);
+
+        Log::shouldHaveReceived('warning')
+            ->once()
+            ->with('Partitions : fichiers non supprimés du disque.', ['disk' => 'local', 'paths' => ['scores/a.pdf',],]);
+    }
+
     // Un membre voit les partitions, sauf les masquées ; l'admin les voit toutes
     public function test_members_do_not_see_masked_scores(): void
     {
@@ -259,6 +278,8 @@ class SongScoresTest extends TestCase
         $this->assertStringContainsString('%PDF', $response->streamedContent());
         // Pas de cache : une partition masquée ou retirée ne reste pas ouverte dans le navigateur (revue de la PR)
         $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+        // Lu sous le type relevé au dépôt, jamais deviné par le navigateur (revue de la PR)
+        $this->assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));
     }
 
     public function test_an_unsigned_tampered_or_expired_url_is_refused(): void

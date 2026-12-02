@@ -4,6 +4,7 @@ namespace App\Repositories;
 
 use App\Models\Song;
 use App\Models\SongScore;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -20,13 +21,14 @@ class SongScoreRepository
     }
 
     // Le fichier, affiché dans l'onglet (PDF ou image) sous son nom d'origine. `no-store` : une partition masquée ou
-    // retirée ne reste pas dans le cache du navigateur (revue de la PR)
+    // retirée ne reste pas dans le cache du navigateur ; `nosniff` : servi depuis l'origine de l'API, il n'est lu que sous le
+    // type relevé sur son contenu au dépôt (revues de la PR)
     public function response(SongScore $score): StreamedResponse
     {
         return Storage::disk($this->disk())->response(
             $score->path,
             $score->original_name,
-            ['Content-Type' => $score->mime, 'Cache-Control' => 'private, no-store',],
+            ['Content-Type' => $score->mime, 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff',],
             'inline',
         );
     }
@@ -70,12 +72,15 @@ class SongScoreRepository
     }
 
     /**
+     * Un échec (disque S3 ou volume indisponible) ne bloque pas le retrait, déjà validé : il est journalisé, pour retrouver
+     * les fichiers restés sur le disque (revue de la PR)
+     *
      * @param  list<string>  $paths
      */
     public function deleteFiles(array $paths): void
     {
-        if ($paths !== []) {
-            Storage::disk($this->disk())->delete($paths);
+        if ($paths !== [] && !Storage::disk($this->disk())->delete($paths)) {
+            Log::warning('Partitions : fichiers non supprimés du disque.', ['disk' => $this->disk(), 'paths' => $paths,]);
         }
     }
 }

@@ -479,11 +479,13 @@ public function toDTO(): CheckInDTO
   - **Supprimer un chant retire ses fichiers** (`DeleteSongAction`) : dans une transaction, le chant est verrouillé
     (`findByIdForUpdate`, comme par un dépôt : un dépôt simultané passe avant, son fichier part avec les autres, ou après, et
     reçoit un 404), ses partitions partent par la clé étrangère en cascade, leurs fichiers une fois la suppression validée
-    (`DB::afterCommit`, revue de la PR).
+    (`DB::afterCommit`, revue de la PR). Un fichier qui ne part pas (disque indisponible) ne bloque rien mais est journalisé
+    (`SongScoreRepository::deleteFiles`, avertissement « Partitions : fichiers non supprimés du disque. »).
   - **Ouverture** : `GET /api/scores/{score}/file`, **hors du groupe authentifié** (un nouvel onglet n'envoie pas le jeton) :
     adresse **signée, relative et de courte durée** (`SongScoreUrl`, `signed:relative`, `KANTICA_SCORES_URL_MINUTES`, 120 par
     défaut ; relative pour rester valable derrière le proxy du front), `throttle:60,1`, fichier servi `inline` sous son nom
-    d'origine, `Cache-Control: private, no-store` (une partition masquée ou retirée ne reste pas en cache). La réponse est
+    d'origine, `Cache-Control: private, no-store` (une partition masquée ou retirée ne reste pas en cache) et
+    `X-Content-Type-Options: nosniff` (le navigateur s'en tient au type relevé au dépôt). La réponse est
     construite par `SongScoreRepository::response`, appelé par `OpenSongScoreAction`. Une partition **masquée** ne s'ouvre
     que par une adresse émise pour l'admin (`admin=1`, couvert par la signature) ; sinon, comme un fichier disparu du disque,
     404. Comme toute adresse signée, celle de l'admin ouvre le fichier à qui la détient (copiée, gardée dans un historique) :
@@ -511,7 +513,8 @@ public function toDTO(): CheckInDTO
   refusée, partition masquée ouverte par la seule adresse de l'admin, fichier disparu, limite de 60 ouvertures,
   `first_score` ; après la seconde revue : adresse de l'admin réservée aux partitions masquées et refusée après 10 minutes,
   erreurs de l'onglet en français, fichiers gardés quand la suppression d'un chant ou d'une partition est annulée et retirés
-  seulement à la validation d'une transaction englobante, ces deux tests échouant sur l'ancien code), `DeleteSongTest`
+  seulement à la validation d'une transaction englobante, ces deux tests échouant sur l'ancien code ; après la troisième :
+  en-tête `nosniff`, échec de suppression journalisé), `DeleteSongTest`
   (verrou du chant sous PostgreSQL) ; suite complète sous SQLite (1447 réussis, 8 ignorés, avant la seconde revue),
   `tests/Feature/Song`, `tests/Feature/Mass` et les livrets sous PostgreSQL (653 réussis), ces fichiers sous SQLite et
   PostgreSQL après la seconde revue, `pint --test` ; migration jouée sur la base de dev. **Non vérifié** : le disque de
