@@ -253,7 +253,8 @@ class MassReadingsTest extends TestCase
         ];
     }
 
-    // L'AELF qui ne répond pas : 503 avec son code, rien ne change ; l'échec n'est pas gardé en cache, le second essai réussit
+    // L'AELF qui ne répond pas : 503 avec son code, rien ne change. Pendant la minute qui suit, elle n'est plus appelée
+    // (coupe-circuit, revue de la PR) ; l'échec n'est pas gardé en cache, l'essai suivant réussit
     #[DataProvider('failures')]
     public function test_aelf_down_gives_a_503_and_changes_nothing(string $failure): void
     {
@@ -272,8 +273,14 @@ class MassReadingsTest extends TestCase
             ->assertJsonPath('message', 'L\'AELF ne répond pas pour l\'instant : réessayez dans un moment.');
         $this->assertNull($this->part($mass, '1re lecture')->reference);
 
+        $this->postJson($this->url($mass))->assertStatus(503)->assertJsonPath('code', 'AELF_UNAVAILABLE');
+        $this->getJson('/api/liturgical-days/2026-12-06')->assertStatus(503);
+        Http::assertSentCount(1);
+
+        $this->travel(61)->seconds();
         $this->postJson($this->url($mass))->assertOk();
         $this->assertSame('Is 40, 1-5', $this->part($mass, '1re lecture')->reference);
+        Http::assertSentCount(2);
     }
 
     public function test_aelf_turned_off_gives_a_503(): void
@@ -341,6 +348,8 @@ class MassReadingsTest extends TestCase
             ->assertJsonPath('meta.readings', 'unavailable')
             ->assertJsonPath('data.parts.3.reference', null)
             ->assertJsonPath('data.parts.3.text', null);
+        // Après un échec, l'AELF n'est plus appelée pendant une minute (coupe-circuit)
+        $this->travel(61)->seconds();
         $this->postJson("/api/masses/{$source['uuid']}/duplicate", $this->massPayload('2026-12-20'))
             ->assertCreated()
             ->assertJsonPath('meta.readings', 'fetched')

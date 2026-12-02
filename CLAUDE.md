@@ -1172,7 +1172,9 @@ public function toDTO(): CheckInDTO
 - **Client** (`App\Services\AelfService`) : appel côté serveur, délai maximal `kantica.aelf.timeout` (6 s, connexion 3 s),
   jour lu (nom et lectures nettoyées, `AelfDayDTO::toArray`, pas la réponse brute en HTML) gardé en cache par date et
   calendrier (`kantica.aelf.cache_hours`, 24 h ; une erreur ou un jour sans lecture jamais, l'AELF pouvant publier ses lectures
-  plus tard ; des tableaux, le cache ne relisant pas d'objets) ; toute
+  plus tard ; des tableaux, le cache ne relisant pas d'objets) ; **coupe-circuit** : après un échec, l'AELF n'est plus
+  appelée pendant une minute (clé `aelf:pause`, les jours en cache restent servis), pour qu'une panne ne retienne pas un
+  worker PHP-FPM par appel jusqu'au délai maximal (pool commun ; revue de la PR) ; toute
   erreur (délai, réseau, statut, réponse illisible) lève `AelfUnavailableException` (503, `code: AELF_UNAVAILABLE`, « L'AELF
   ne répond pas pour l'instant : réessayez dans un moment. »). `kantica.aelf.enabled` (`KANTICA_AELF_ENABLED`) coupe tout
   appel : **faux dans `phpunit.xml`** ; les tests qui l'allument simulent l'AELF (`Http::fake`), et `Tests\TestCase`
@@ -1210,7 +1212,9 @@ public function toDTO(): CheckInDTO
     lectures récupérées après l'enregistrement, hors transaction, `tryFill` ; `meta.readings` de la réponse dit l'issue. La
     copie ne reprend pas les lectures de la source (`copyPart` vide référence, titre et texte d'un élément de lecture).
     `tryFill` rend `unavailable` pour toute erreur, journalisée (`report`) : la messe est déjà enregistrée, une erreur 500
-    ferait réessayer le client et créer un doublon (revue de la PR) ;
+    ferait réessayer le client et créer un doublon (revue de la PR). La réponse attend la récupération (6 s au plus, aussitôt
+    pendant le coupe-circuit) : choix du cadrage, pour que la messe s'ouvre avec ses lectures ; une file de tâches viendra si
+    la préprod montre des créations lentes. `KANTICA_AELF_ENABLED=false` (tests) donne aussi `unavailable` ;
   - **modification** (`UpdateMassAction`, `PUT /api/masses/{mass}`) : quand la date ou la case changent le jour des
     lectures, celles de l'ancien jour sont vidées dans la transaction de la modification (messe verrouillée), puis
     récupérées pour le nouveau jour (`tryFill`), et la réponse en donne l'issue (`meta.readings`, absent si le jour n'a pas
@@ -1233,7 +1237,7 @@ public function toDTO(): CheckInDTO
 - **Vérifié** : `MassReadingsTest` (24 tests : remplissage et texte nettoyé, jour sans 2e lecture, nouvelle récupération et
   cache du jour lu, jour sans lecture non gardé, date changée pendant l'appel puis nouvel essai, compteur commun de 30 appels,
   lectures remplacées ou vidées quand la date de la messe change, erreur inattendue journalisée sans faire échouer la création, samedi dominical, calendrier de la chorale, messe du jour parmi plusieurs, trois pannes de l'AELF dont le délai
-  dépassé sans mise en cache de l'échec, appels coupés, jour sans lecture, messe sans élément de lecture, création et
+  dépassé sans mise en cache de l'échec puis coupe-circuit d'une minute, appels coupés, jour sans lecture, messe sans élément de lecture, création et
   duplication avec `meta.readings`, programme public sans texte, droits), `LiturgicalDayTest` (nom proposé, samedi
   dominical, panne, dates invalides, fenêtre de deux ans, limite de 30 appels, droits), `AelfDayTest` (neuf noms, lectures retenues, messe retenue, nettoyage),
   `MassStructureTest` (lectures de la structure de départ, déplacement d'une lecture, lecture en double refusée, structure

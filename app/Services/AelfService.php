@@ -15,11 +15,18 @@ use Illuminate\Support\Facades\Http;
  * ses messes. Appelé côté serveur, avec un délai maximal (`kantica.aelf.timeout`) ; le jour lu (nom et lectures nettoyées,
  * pas la réponse brute en HTML) est gardé en cache par date et calendrier (`kantica.aelf.cache_hours`), une erreur ou un
  * jour sans lecture jamais.
- * Toute erreur (délai, réseau, statut, réponse illisible), comme les appels coupés (`kantica.aelf.enabled`), lève
- * AelfUnavailableException. Les routes qui l'appellent sont limitées en nombre d'appels (revue de la PR).
+ * Toute erreur (délai, réseau, statut, réponse illisible), comme les appels coupés (`kantica.aelf.enabled`) ou suspendus
+ * (coupe-circuit d'une minute après un échec), lève AelfUnavailableException. Les routes qui l'appellent sont limitées en nombre d'appels (revue de la PR).
  */
 class AelfService
 {
+    // Coupe-circuit : après un échec, l'AELF n'est plus appelée pendant une minute (les jours en cache restent servis). Chaque
+    // appel retiendrait sinon un worker PHP-FPM jusqu'au délai maximal, et une panne de l'AELF saturerait l'API, dont le pool
+    // est commun (revue de la PR)
+    private const string PAUSE_KEY = 'aelf:pause';
+
+    private const int PAUSE_SECONDS = 60;
+
     // Le jour liturgique d'une date, dans un calendrier (`afrique`, `france`, `romain`…)
     public function day(CarbonInterface $date, string $zone): AelfDayDTO
     {
@@ -34,7 +41,19 @@ class AelfService
             return AelfDayDTO::fromArray($cached);
         }
 
-        $day = AelfDay::fromPayload($this->masses($date->toDateString(), $zone));
+        if (Cache::has(self::PAUSE_KEY)) {
+            throw new AelfUnavailableException('L\'AELF a échoué il y a moins d\'une minute : appel suspendu.');
+        }
+
+        try {
+            $payload = $this->masses($date->toDateString(), $zone);
+        } catch (AelfUnavailableException $exception) {
+            Cache::put(self::PAUSE_KEY, true, now()->addSeconds(self::PAUSE_SECONDS));
+
+            throw $exception;
+        }
+
+        $day = AelfDay::fromPayload($payload);
 
         // Un jour sans lecture n'est pas gardé : l'AELF peut publier ses lectures plus tard, et « Récupérer les lectures du
         // jour » répondrait sinon « pas de lectures » pendant 24 h (revue de la PR)
