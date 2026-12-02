@@ -102,6 +102,17 @@ class PreferencesTest extends TestCase
         $this->assertNull($this->member->fresh()->preferences);
     }
 
+    // Une taille envoyée en chaîne est rangée et renvoyée en entier (revue de la PR)
+    public function test_the_lyrics_size_is_stored_as_an_integer(): void
+    {
+        Sanctum::actingAs($this->member);
+
+        $response = $this->patchJson('/api/me/preferences', ['lyrics_size' => '3',])->assertOk();
+
+        $this->assertSame(3, $response->json('data.lyrics_size'));
+        $this->assertSame(3, $this->member->fresh()->preferences['lyrics_size']);
+    }
+
     // Le thème et la taille du texte se remettent à « non enregistrés » (null)
     public function test_the_theme_and_the_lyrics_size_can_be_cleared(): void
     {

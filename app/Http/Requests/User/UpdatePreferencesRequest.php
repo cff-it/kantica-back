@@ -55,10 +55,19 @@ class UpdatePreferencesRequest extends FormRequest
     }
 
     /**
-     * @return array<string, mixed> les préférences envoyées, et elles seules
+     * Les préférences envoyées, et elles seules. La taille du texte est rangée en entier même envoyée en chaîne (« 3 »),
+     * que la règle `integer` accepte : la réponse annonce un entier (revue de la PR)
+     *
+     * @return array<string, mixed>
      */
     public function changes(): array
     {
-        return array_intersect_key($this->validated(), array_flip(UserPreferences::KEYS));
+        $changes = array_intersect_key($this->validated(), array_flip(UserPreferences::KEYS));
+
+        if (isset($changes['lyrics_size'])) {
+            $changes['lyrics_size'] = (int) $changes['lyrics_size'];
+        }
+
+        return $changes;
     }
 }

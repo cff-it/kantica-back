@@ -471,7 +471,8 @@ public function toDTO(): CheckInDTO
 - **Routes** (groupe `account.active`, le compte du jeton, aucun identifiant dans l'adresse) : `GET /api/me/preferences`
   (`ShowPreferencesAction`) et `PATCH /api/me/preferences` (`UpdatePreferencesAction`, `UpdatePreferencesRequest`) : seules
   les clés envoyées changent ; une clé inconnue est refusée (422 « Cette préférence n'existe pas. ») ; colonnes connues et
-  distinctes, thème clair ou sombre, taille de -3 à 4, messages en français. Le compte est verrouillé avant d'être relu
+  distinctes, thème clair ou sombre, taille de -3 à 4 (rangée en entier même envoyée en chaîne, revue de la PR), messages
+  en français. Le compte est verrouillé avant d'être relu
   (`UserRepository::preferencesForUpdate`, `FOR UPDATE`) : deux enregistrements simultanés (le thème depuis la barre
   latérale, la liste depuis « Préférences ») passent l'un après l'autre. Réponse : `UserPreferencesResource`.
 - **Liste du répertoire** : chaque ligne porte `last_sung_at` (« 2026-11-29 » ou null), la date de la messe la plus récente,
