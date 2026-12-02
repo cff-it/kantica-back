@@ -238,10 +238,13 @@ public function toDTO(): CheckInDTO
   actions (`CreateSongAction`, `UpdateSongAction`, `SyncSongSectionsAction`, `SetMassPartSectionOrderAction`,
   `GenerateMassPptxAction` : « Aucun chant à projeter : … »). Les libellés des diapositives (« Couplet 2 », « Refrain »)
   ne changent pas.
+- Chaque règle de `SongRequest` a désormais son message en français (titre, auteur, cote, notes, texte d'une strophe :
+  « La cote ne peut pas dépasser 50 caractères. ») : sans lui, Laravel répondait en anglais avec le nom brut du champ
+  (« The reference field must not be greater than 50 characters. », `APP_LOCALE=en`, revue de la PR).
 - Les sections plus anciennes de ce fichier gardent l'ancien vocabulaire (cantique, section, référence) : même sens.
-- **Vérifié** : tests qui comparent ces messages mis à jour (`CreateSongTest`, `SongSectionsTest`, `SongThemeTest`,
-  `AssignSongToMassPartTest`, `SetMassPartSectionOrderTest`, `GenerateMassPptxTest`), suite complète sous SQLite (1241
-  réussis, 5 ignorés), `pint --test`.
+- **Vérifié** : tests qui comparent ces messages mis à jour (`CreateSongTest`, dont le message exact de chaque champ
+  invalide, `SongSectionsTest`, `SongThemeTest`, `AssignSongToMassPartTest`, `SetMassPartSectionOrderTest`,
+  `GenerateMassPptxTest`), suite complète sous SQLite (1241 réussis, 5 ignorés), `pint --test`.
 
 ### Répertoire (KAN-18)
 

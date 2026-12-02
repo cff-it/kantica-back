@@ -55,9 +55,19 @@ abstract class SongRequest extends FormRequest
         ];
     }
 
+    // Toutes les règles ont leur message en français, dans le vocabulaire de la chorale (KAN-94) : les messages par défaut
+    // de Laravel sont en anglais et citent le nom brut du champ (« The reference field… »)
     public function messages(): array
     {
         return [
+            'title.required'           => 'Le titre est obligatoire.',
+            'title.string'             => 'Le titre doit être un texte.',
+            'title.max'                => 'Le titre ne peut pas dépasser :max caractères.',
+            'author.string'            => 'L\'auteur doit être un texte.',
+            'author.max'               => 'L\'auteur ne peut pas dépasser :max caractères.',
+            'reference.string'         => 'La cote doit être un texte.',
+            'reference.max'            => 'La cote ne peut pas dépasser :max caractères.',
+            'notes.string'             => 'Les notes doivent être un texte.',
             'notes.max'                => 'Les notes ne peuvent pas dépasser :max caractères.',
             'theme_ids.array'          => 'Les thèmes liturgiques doivent être envoyés sous forme de liste.',
             'theme_ids.max'            => 'Un chant ne peut pas avoir plus de :max thèmes.',
@@ -80,6 +90,7 @@ abstract class SongRequest extends FormRequest
             'sections.*.number.min'    => 'Le numéro de la strophe doit être au moins :min.',
             'sections.*.number.max'    => 'Le numéro de la strophe ne peut pas dépasser :max.',
             'sections.*.text.required' => 'Le texte de la strophe est obligatoire.',
+            'sections.*.text.string'   => 'Le texte de la strophe est invalide.',
         ];
     }
 
