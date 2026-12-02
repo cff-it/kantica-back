@@ -55,6 +55,21 @@ class AelfDayTest extends TestCase
         $this->assertSame('Jn 20, 1-9', $day->readings['evangile']->reference);
     }
 
+    // Une référence anormalement longue est coupée à 255 caractères (sa colonne) ; un psaume garde son « Ps » (revue de la PR)
+    public function test_a_long_reference_is_cut_to_its_column(): void
+    {
+        $day = AelfDay::fromPayload(['informations' => [], 'messes' => [
+            ['nom' => 'Messe du jour', 'lectures' => [
+                ['type' => 'lecture_1', 'ref' => str_repeat('É', 300), 'contenu' => '<p>A</p>',],
+                ['type' => 'psaume', 'ref' => '84 '.str_repeat('x', 300), 'contenu' => '<p>B</p>',],
+            ],],
+        ],]);
+
+        $this->assertSame(str_repeat('É', 255), $day->readings['lecture_1']->reference);
+        $this->assertSame(255, mb_strlen($day->readings['psaume']->reference));
+        $this->assertStringStartsWith('Ps 84 ', $day->readings['psaume']->reference);
+    }
+
     // Sans « Messe du jour », la première messe qui a des lectures ; aucune : aucune lecture
     public function test_the_mass_kept(): void
     {

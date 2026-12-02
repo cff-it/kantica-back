@@ -1182,7 +1182,8 @@ public function toDTO(): CheckInDTO
   qui en tient lieu, `lecture_2`, `evangile`) ; l'acclamation est le verset de l'Évangile. Texte HTML rendu en texte simple
   (un retour à la ligne du code HTML n'est qu'un espace, `<br />` une ligne, `</p>` une ligne vide, espaces insécables
   intérieurs gardés) ; une lecture et l'Évangile commencent par leur introduction (« Lecture du livre du prophète Isaïe ») ;
-  le psaume porte son refrain en titre et « Ps » devant sa référence. Nom proposé : « 2ème Dimanche de l'Avent (semaine II
+  le psaume porte son refrain en titre et « Ps » devant sa référence ; une référence est coupée à 255 caractères, la taille
+  de sa colonne (revue de la PR). Nom proposé : « 2ème Dimanche de l'Avent (semaine II
   du Psautier) » devient « 2e dimanche de l'Avent », un jour de semaine sans fête « Mercredi de la 1re semaine de l'Avent ».
 - **Modèle** (migration `2026_12_02_000014`) : `mass_part_types.reading` et `mass_parts.reading` (énumération
   `MassReading` : `lecture_1`, `psaume`, `lecture_2`, `acclamation`, `evangile`), `mass_parts.reference` et `mass_parts.title`.
@@ -1212,8 +1213,9 @@ public function toDTO(): CheckInDTO
     ferait réessayer le client et créer un doublon (revue de la PR) ;
   - **modification** (`UpdateMassAction`, `PUT /api/masses/{mass}`) : quand la date ou la case changent le jour des
     lectures, celles de l'ancien jour sont vidées dans la transaction de la modification (messe verrouillée), puis
-    récupérées pour le nouveau jour (`tryFill`) ; si l'AELF ne répond pas, les éléments restent vides plutôt que de montrer,
-    jusque sur le programme public, les lectures d'un autre jour (revue de la PR) ;
+    récupérées pour le nouveau jour (`tryFill`), et la réponse en donne l'issue (`meta.readings`, absent si le jour n'a pas
+    changé ; `UpdatedMassDTO`) ; si l'AELF ne répond pas, les éléments restent vides plutôt que de montrer, jusque sur le
+    programme public, les lectures d'un autre jour (revue de la PR) ;
   - `GET /api/liturgical-days/{date}?is_sunday_mass=` (`ShowLiturgicalDayAction`, `LiturgicalDayResource`, trois rôles) :
     `{date, name}`, le nom proposé par l'AELF (le dimanche pour une messe dominicale du samedi) ; 503 si l'AELF ne répond pas ;
     une date à moins de deux ans du jour de la chorale (422 « La date doit être à moins de deux ans d'aujourd'hui. » :

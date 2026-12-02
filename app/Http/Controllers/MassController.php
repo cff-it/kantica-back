@@ -87,7 +87,11 @@ class MassController extends Controller
 
     public function update(UpdateMassRequest $request, int $mass, UpdateMassAction $action): MassResource
     {
-        return MassResource::make($action($mass, $request->toDTO()));
+        $updated = $action($mass, $request->toDTO());
+
+        // `meta.readings` (KAN-109) : issue de la nouvelle récupération des lectures, quand leur jour a changé
+        return MassResource::make($updated->mass)
+            ->additional($updated->readings === null ? [] : ['meta' => ['readings' => $updated->readings->value,],]);
     }
 
     // Réservée au créateur de la messe et à l'admin : contrôlé par DeleteMassRequest, avec la messe

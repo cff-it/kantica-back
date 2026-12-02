@@ -155,13 +155,16 @@ class MassReadingsTest extends TestCase
         $this->postJson($this->url($mass))->assertOk();
         $update = fn (string $date, string $name) => $this->putJson("/api/masses/{$mass->uuid}", ['date' => $date, 'liturgical_name' => $name, 'prayer_cycle' => 'B',]);
 
-        $update('2026-12-13', '3e dimanche de l\'Avent')->assertOk()->assertJsonPath('data.date', '2026-12-13');
+        $update('2026-12-13', '3e dimanche de l\'Avent')
+            ->assertOk()
+            ->assertJsonPath('data.date', '2026-12-13')
+            ->assertJsonPath('meta.readings', 'fetched');
         $this->assertSame('Is 40, 1-5 (bis)', $this->part($mass, '1re lecture')->reference);
 
-        $update('2026-12-13', 'Gaudete')->assertOk();
+        $update('2026-12-13', 'Gaudete')->assertOk()->assertJsonMissingPath('meta.readings');
         Http::assertSentCount(2);
 
-        $update('2026-12-20', '4e dimanche de l\'Avent')->assertOk();
+        $update('2026-12-20', '4e dimanche de l\'Avent')->assertOk()->assertJsonPath('meta.readings', 'unavailable');
         $this->assertReading($mass, '1re lecture', null, null, null);
         $this->assertReading($mass, 'Évangile', null, null, null);
     }

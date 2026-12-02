@@ -23,6 +23,8 @@ use Illuminate\Support\Str;
  */
 final class AelfDay
 {
+    private const int REFERENCE_MAX = 255;
+
     // Les lectures copiées, par type de l'AELF (la première trouvée de chaque type)
     private const array READING_TYPES = [
         'lecture_1' => MassReading::FirstReading,
@@ -110,6 +112,15 @@ final class AelfDay
                 }
             }
         }
+
+        // Une référence tient dans sa colonne (`mass_parts.reference`, 255 caractères) : une réponse anormale de l'AELF ne fait
+        // pas échouer l'écriture (revue de la PR). Titre et texte sont des colonnes `text`, sans limite
+        $result = array_map(
+            fn (AelfReadingDTO $reading) => $reading->reference === null || mb_strlen($reading->reference) <= self::REFERENCE_MAX
+                ? $reading
+                : new AelfReadingDTO(mb_substr($reading->reference, 0, self::REFERENCE_MAX), $reading->title, $reading->text),
+            $result,
+        );
 
         // Une lecture sans rien (ni référence, ni titre, ni texte) ne remplit rien
         return array_filter(
