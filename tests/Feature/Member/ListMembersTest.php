@@ -12,11 +12,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Member\Concerns\CreatesMembers;
+use Tests\Feature\Member\Concerns\FindsVoiceTypes;
 use Tests\TestCase;
 
 class ListMembersTest extends TestCase
 {
-    use CreatesMembers, RefreshDatabase;
+    use CreatesMembers, FindsVoiceTypes, RefreshDatabase;
 
     // La secrétaire qui consulte est elle-même une choriste : elle fait partie de la liste
     private User $secretary;
@@ -46,9 +47,11 @@ class ListMembersTest extends TestCase
         );
     }
 
+    // Le pupitre et, depuis KAN-116, le type de voix de la fiche
     public function test_a_row_carries_the_identity_the_voice_the_contacts_and_the_account_status(): void
     {
         $member = $this->member('Andriamihaja', 'Feno', 'S');
+        $member->profile->update(['voice_id' => $this->voiceTypeId('S', 'Lyrique'),]);
         Sanctum::actingAs($this->secretary);
 
         $this->getJson('/api/members')
@@ -59,7 +62,7 @@ class ListMembersTest extends TestCase
                 'last_name'    => 'Andriamihaja',
                 'first_name'   => 'Feno',
                 'voice_group'  => 'S',
-                'voice'        => null,
+                'voice'        => 'Lyrique',
                 'phone'        => '034 12 345 67',
                 'contact_mail' => $member->mail,
                 'status'       => 'active',
@@ -90,7 +93,7 @@ class ListMembersTest extends TestCase
             [$withoutProfile->id, $this->secretary->id, $withoutName->id,],
             $response->json('data.*.id'),
         );
-        // Sans fiche : ni voix ni téléphone, mais l'email du compte reste disponible comme contact
+        // Sans fiche : ni pupitre ni téléphone, mais l'email du compte reste disponible comme contact
         $response->assertJsonPath('data.0.voice_group', null)
             ->assertJsonPath('data.0.voice', null)
             ->assertJsonPath('data.0.phone', null)
@@ -192,7 +195,7 @@ class ListMembersTest extends TestCase
 
         $this->getJson('/api/members?voice=X')
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['voice' => 'Le groupe de voix doit être S, A, T ou B.',]);
+            ->assertJsonValidationErrors(['voice' => 'Le pupitre doit être S, A, T ou B.',]);
     }
 
     public function test_the_list_is_paginated_and_the_links_keep_the_search(): void

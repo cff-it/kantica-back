@@ -11,18 +11,18 @@ use App\Models\User;
 use App\Models\UserEngagement;
 use App\Models\UserProfile;
 use App\Models\UserSacrament;
-use App\Models\Voice;
 use App\Models\VoiceGroup;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\VoiceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\Feature\Member\Concerns\CreatesMembers;
+use Tests\Feature\Member\Concerns\FindsVoiceTypes;
 use Tests\TestCase;
 
 class AssignVoiceTest extends TestCase
 {
-    use CreatesMembers, RefreshDatabase;
+    use CreatesMembers, FindsVoiceTypes, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -61,7 +61,7 @@ class AssignVoiceTest extends TestCase
 
     public function test_the_voice_of_an_incomplete_record_can_be_changed_without_the_rest_of_the_record(): void
     {
-        // La fiche de test n'a qu'un groupe de voix et un téléphone : le PUT complet répondrait 422
+        // La fiche de test n'a qu'un pupitre et un téléphone : le PUT complet répondrait 422
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
@@ -73,10 +73,10 @@ class AssignVoiceTest extends TestCase
         $this->assertSame(1, UserProfile::where('user_id', $member->id)->count());
     }
 
-    public function test_the_precise_voice_is_cleared_when_the_group_changes(): void
+    public function test_the_voice_type_is_cleared_when_the_pupitre_changes(): void
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
-        $member->profile->update(['voice_id' => Voice::where('name', 'A2')->value('id'),]);
+        $member->profile->update(['voice_id' => $this->voiceTypeId('A', 'Contralto'),]);
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->putJson("/api/members/{$member->uuid}/voice", ['voice' => 'S',])
@@ -85,23 +85,108 @@ class AssignVoiceTest extends TestCase
             ->assertJsonPath('data.profile.voice', null);
     }
 
-    public function test_the_precise_voice_is_kept_when_the_group_is_unchanged(): void
+    public function test_the_voice_type_is_kept_when_the_pupitre_is_unchanged(): void
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
-        $member->profile->update(['voice_id' => Voice::where('name', 'A2')->value('id'),]);
+        $member->profile->update(['voice_id' => $this->voiceTypeId('A', 'Contralto'),]);
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->putJson("/api/members/{$member->uuid}/voice", ['voice' => 'A',])
             ->assertOk()
             ->assertJsonPath('data.profile.voice_group', 'A')
-            ->assertJsonPath('data.profile.voice', 'A2');
+            ->assertJsonPath('data.profile.voice', 'Contralto');
+    }
+
+    // KAN-116 : la feuille « Attribuer le pupitre » envoie aussi le type de voix, choisi dans la liste du pupitre
+    public function test_the_voice_type_is_assigned_with_the_pupitre(): void
+    {
+        $member = $this->member('Rasoanaivo', 'Hanta', 'A');
+        $member->profile->update(['voice_id' => $this->voiceTypeId('A', 'Contralto'),]);
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
+
+        $this->putJson("/api/members/{$member->uuid}/voice", ['voice' => 'B', 'type' => 'Baryton',])
+            ->assertOk()
+            ->assertJsonPath('data.profile.voice_group', 'B')
+            ->assertJsonPath('data.profile.voice', 'Baryton');
+
+        $this->assertDatabaseHas('user_profiles', [
+            'user_id'        => $member->id,
+            'voice_group_id' => VoiceGroup::where('abbreviation', 'B')->value('id'),
+            'voice_id'       => $this->voiceTypeId('B', 'Baryton'),
+        ]);
+    }
+
+    // « Lyrique » existe en soprano et en ténor : c'est celui du pupitre choisi
+    public function test_a_type_name_shared_by_two_pupitres_is_the_one_of_the_chosen_pupitre(): void
+    {
+        $member = $this->member('Rasoanaivo', 'Hanta', 'S');
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
+
+        $this->putJson("/api/members/{$member->uuid}/voice", ['voice' => 'T', 'type' => 'Lyrique',])
+            ->assertOk()
+            ->assertJsonPath('data.profile.voice_group', 'T')
+            ->assertJsonPath('data.profile.voice', 'Lyrique');
+
+        $this->assertSame($this->voiceTypeId('T', 'Lyrique'), $member->profile()->value('voice_id'));
+    }
+
+    public function test_the_voice_type_is_changed_or_removed_within_the_same_pupitre(): void
+    {
+        $member = $this->member('Rasoanaivo', 'Hanta', 'A');
+        $member->profile->update(['voice_id' => $this->voiceTypeId('A', 'Contralto'),]);
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
+
+        $this->putJson("/api/members/{$member->uuid}/voice", ['voice' => 'A', 'type' => 'Mezzo-soprano',])
+            ->assertOk()
+            ->assertJsonPath('data.profile.voice_group', 'A')
+            ->assertJsonPath('data.profile.voice', 'Mezzo-soprano');
+
+        // `null` (ou une chaîne vide) retire le type ; le pupitre reste
+        $this->putJson("/api/members/{$member->uuid}/voice", ['voice' => 'A', 'type' => null,])
+            ->assertOk()
+            ->assertJsonPath('data.profile.voice_group', 'A')
+            ->assertJsonPath('data.profile.voice', null);
+
+        $member->profile()->update(['voice_id' => $this->voiceTypeId('A', 'Contralto'),]);
+
+        $this->putJson("/api/members/{$member->uuid}/voice", ['voice' => 'A', 'type' => '',])
+            ->assertOk()
+            ->assertJsonPath('data.profile.voice', null);
+    }
+
+    public function test_the_voice_type_is_validated(): void
+    {
+        $member = $this->member('Rasoanaivo', 'Hanta', 'A');
+        $member->profile->update(['voice_id' => $this->voiceTypeId('A', 'Contralto'),]);
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
+
+        $cases = [
+            // Type d'un autre pupitre, ancienne voix précise retirée, type inconnu, autre casse
+            ['Baryton', 'Ce type de voix n\'existe pas dans le pupitre choisi.',],
+            ['A2', 'Ce type de voix n\'existe pas dans le pupitre choisi.',],
+            ['Mezzo', 'Ce type de voix n\'existe pas dans le pupitre choisi.',],
+            ['contralto', 'Ce type de voix n\'existe pas dans le pupitre choisi.',],
+            [['Alto',], 'Le type de voix doit être un texte.',],
+            [12, 'Le type de voix doit être un texte.',],
+        ];
+
+        foreach ($cases as [$type, $message]) {
+            $this->putJson("/api/members/{$member->uuid}/voice", ['voice' => 'A', 'type' => $type,])
+                ->assertUnprocessable()
+                ->assertJsonPath('errors.type.0', $message);
+        }
+
+        // Rien n'a changé
+        $profile = $member->profile()->first();
+        $this->assertSame(VoiceGroup::where('abbreviation', 'A')->value('id'), $profile->voice_group_id);
+        $this->assertSame($this->voiceTypeId('A', 'Contralto'), $profile->voice_id);
     }
 
     public function test_the_rest_of_the_record_is_untouched_when_the_group_changes(): void
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
         $member->profile->update([
-            'voice_id'      => Voice::where('name', 'A2')->value('id'),
+            'voice_id'      => $this->voiceTypeId('A', 'Contralto'),
             'address'       => 'Lot II A 12 Faravohitra',
             'birth_place'   => 'Antananarivo',
             'social_pseudo' => 'hanta.r',
@@ -142,7 +227,7 @@ class AssignVoiceTest extends TestCase
     public function test_nothing_is_written_when_the_group_is_unchanged(): void
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
-        $member->profile->update(['voice_id' => Voice::where('name', 'A2')->value('id'),]);
+        $member->profile->update(['voice_id' => $this->voiceTypeId('A', 'Contralto'),]);
         $updatedAt = $member->profile->refresh()->updated_at;
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
@@ -152,7 +237,7 @@ class AssignVoiceTest extends TestCase
 
         $profile = $member->profile->refresh();
         $this->assertTrue($profile->updated_at->equalTo($updatedAt));
-        $this->assertSame(Voice::where('name', 'A2')->value('id'), $profile->voice_id);
+        $this->assertSame($this->voiceTypeId('A', 'Contralto'), $profile->voice_id);
     }
 
     public function test_the_voice_of_a_pending_member_can_be_assigned(): void
@@ -185,12 +270,12 @@ class AssignVoiceTest extends TestCase
 
         $this->putJson("/api/members/{$member->uuid}/voice", [])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.voice.0', 'La voix est obligatoire.');
+            ->assertJsonPath('errors.voice.0', 'Le pupitre est obligatoire.');
 
         foreach (['X', 's', 'Soprano', 'A2', ['S',], ['voice' => 'S',], 1, true,] as $voice) {
             $this->putJson("/api/members/{$member->uuid}/voice", ['voice' => $voice,])
                 ->assertUnprocessable()
-                ->assertJsonPath('errors.voice.0', 'La voix doit être S, A, T ou B.');
+                ->assertJsonPath('errors.voice.0', 'Le pupitre doit être S, A, T ou B.');
         }
 
         $this->assertSame(

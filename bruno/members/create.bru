@@ -20,7 +20,7 @@ body:json {
     "last_name": "Rasoanaivo",
     "first_name": "Hanta",
     "voice_group": "A",
-    "voice": "A2",
+    "voice": "Contralto",
     "phone": "034 12 345 67",
     "birth_date": "12/03/1998",
     "birth_place": "Antananarivo",
@@ -57,7 +57,7 @@ tests {
     expect(res.body.data.profile.last_name).to.equal("Rasoanaivo");
     expect(res.body.data.profile.first_name).to.equal("Hanta");
     expect(res.body.data.profile.voice_group).to.equal("A");
-    expect(res.body.data.profile.voice).to.equal("A2");
+    expect(res.body.data.profile.voice).to.equal("Contralto");
     expect(res.body.data.profile.phone).to.equal("034 12 345 67");
     // Les dates sont écrites selon ce qui est connu : jour, mois ou année seulement
     expect(res.body.data.profile.birth_date).to.equal("1998-03-12");
@@ -80,7 +80,7 @@ docs {
   Obligatoires : `mail`, `last_name`, `first_name`, `voice_group` (S, A, T ou B), `phone`, `birth_date` (jj/mm/aaaa), `birth_place`,
   `address`, `adhesion_date`, `baptism`, `first_communion`, `confirmation` (chacun `{date, place}`) et `emergency_contact`
   (`{relationships[], name, phone}`).
-  Facultatifs : `voice` (S1, A2..., doit appartenir au groupe), `social_pseudo`, `region_registration_number`, `engagement_date`,
+  Facultatifs : `voice` (type de voix de KAN-116, Contralto…, par son nom dans le pupitre `voice_group`), `social_pseudo`, `region_registration_number`, `engagement_date`,
   `engagement_place` et `marriage` (`{spouse, date, place}` ; un bloc sans conjoint, date ni lieu ne crée pas de mariage).
 
   Dates : jour, mois ou année seulement (`12/03/1998`, `05/1998`, `Septembre 2019`, `2008`, ou `1998-03-12`, `1998-05`), jamais

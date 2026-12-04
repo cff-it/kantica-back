@@ -35,6 +35,8 @@ readonly class AnalyzeUsersImportAction
         'prenoms'           => 'first_name',
         'nometprenom'       => 'full_name',
         'nometprenoms'      => 'full_name',
+        // « Pupitre » depuis KAN-116 ; « Voix », l'intitulé du formulaire de recensement et des anciens modèles
+        'pupitre'           => 'voice',
         'voix'              => 'voice',
         'telephone'         => 'phone',
         'tel'               => 'phone',
@@ -76,7 +78,7 @@ readonly class AnalyzeUsersImportAction
 
     // Autres colonnes obligatoires (le téléphone est facultatif)
     private const array REQUIRED_COLUMNS = [
-        'voice' => 'Voix',
+        'voice' => 'Pupitre',
         'mail'  => 'Email',
     ];
 
@@ -329,7 +331,7 @@ readonly class AnalyzeUsersImportAction
         return $columns;
     }
 
-    // « Voix (S, A, T ou B) » devient « voix », « Prénom » devient « prenom », « E-mail » devient « email »
+    // « Pupitre (S, A, T ou B) » devient « pupitre », « Prénom » devient « prenom », « E-mail » devient « email »
     private function normalizeHeader(string $header): string
     {
         $header = preg_replace('/\(.*?\)/u', '', $header) ?? $header;
@@ -361,7 +363,7 @@ readonly class AnalyzeUsersImportAction
      */
     private function normalize(array $values, array $groups): array
     {
-        // La voix est reconnue par son initiale ou son nom (« Ténor »), sans tenir compte de la casse ni des accents ;
+        // Le pupitre est reconnu par son initiale ou son nom (« Ténor »), sans tenir compte de la casse ni des accents ;
         // sinon la valeur saisie est gardée pour le message d'erreur
         $part = VoicePart::fromLabel($values['voice']);
 
@@ -422,8 +424,8 @@ readonly class AnalyzeUsersImportAction
             'last_name.max'       => 'Nom trop long (100 caractères maximum).',
             'first_name.required' => 'Prénom manquant.',
             'first_name.max'      => 'Prénom trop long (100 caractères maximum).',
-            'voice.required'      => 'Voix manquante : indiquez S, A, T ou B.',
-            'voice.in'            => 'Voix « :input » non reconnue : indiquez S, A, T ou B.',
+            'voice.required'      => 'Pupitre manquant : indiquez S, A, T ou B.',
+            'voice.in'            => 'Pupitre « :input » non reconnu : indiquez S, A, T ou B.',
             'phone.max'           => 'Téléphone trop long (30 caractères maximum).',
             'mail.required'       => 'Email manquant.',
             'mail.email'          => 'Email invalide : « :input ».',

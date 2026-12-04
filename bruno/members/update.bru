@@ -23,7 +23,7 @@ body:json {
     "last_name": "Rasoanaivo",
     "first_name": "Hanta",
     "voice_group": "A",
-    "voice": "A2",
+    "voice": "Contralto",
     "phone": "034 12 345 67",
     "birth_date": "12/03/1998",
     "birth_place": "Antananarivo",
@@ -51,7 +51,7 @@ tests {
     expect(res.body.data.id).to.equal(bru.getVar("memberId"));
     expect(res.body.data.profile.completed).to.equal(true);
     expect(res.body.data.profile.voice_group).to.equal("A");
-    expect(res.body.data.profile.voice).to.equal("A2");
+    expect(res.body.data.profile.voice).to.equal("Contralto");
     // Les dates sont écrites selon ce qui est connu : jour, mois ou année seulement
     expect(res.body.data.profile.birth_date).to.equal("1998-03-12");
     expect(res.body.data.profile.adhesion_date).to.equal("2019-09");
@@ -77,8 +77,9 @@ docs {
   Dates : jour, mois ou année seulement (`12/03/1998`, `05/1998`, `Septembre 2019`, `2008`, ou `1998-03-12`, `1998-05`), jamais
   dans le futur ; la date de naissance est complète. La réponse les écrit `1998-03-12`, `1998-05` ou `2008` selon ce qui est connu.
 
-  `voice` (S1, A2..., facultative, doit appartenir au groupe) : sans cette clé, la voix précise reste tant que le groupe ne change
-  pas ; `null` l'efface. Le bureau et l'admin peuvent changer la voix d'un membre.
+  `voice_group` est le pupitre ; `voice` le type de voix (KAN-116 : Contralto, Baryton…, facultatif), par son nom dans ce
+  pupitre (liste de `members/voice-types`) : sans cette clé, le type reste tant que le pupitre ne change pas ; `null` l'efface.
+  Qui gère les membres peut changer le pupitre et le type d'un membre.
   `emergency_contact.relationships` : au moins un lien (Parents, Famille, Tuteur/Tutrice, Ami(e) proche), sans virgule ; une seule
   ligne de contact par membre.
 

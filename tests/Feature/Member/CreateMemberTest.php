@@ -14,7 +14,6 @@ use App\Models\UserEmergencyContact;
 use App\Models\UserEngagement;
 use App\Models\UserProfile;
 use App\Models\UserSacrament;
-use App\Models\Voice;
 use App\Models\VoiceGroup;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\VoiceSeeder;
@@ -27,11 +26,12 @@ use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Member\Concerns\BuildsMemberRecords;
 use Tests\Feature\Member\Concerns\CreatesMembers;
+use Tests\Feature\Member\Concerns\FindsVoiceTypes;
 use Tests\TestCase;
 
 class CreateMemberTest extends TestCase
 {
-    use BuildsMemberRecords, CreatesMembers, RefreshDatabase;
+    use BuildsMemberRecords, CreatesMembers, FindsVoiceTypes, RefreshDatabase;
 
     private const string MAIL = 'hanta.razafy@example.com';
 
@@ -107,7 +107,7 @@ class CreateMemberTest extends TestCase
 
         $profile = UserProfile::where('user_id', $member->id)->firstOrFail();
         $this->assertSame(VoiceGroup::where('abbreviation', 'B')->value('id'), $profile->voice_group_id);
-        $this->assertSame(Voice::where('name', 'B1')->value('id'), $profile->voice_id);
+        $this->assertSame($this->voiceTypeId('B', 'Baryton'), $profile->voice_id);
         $this->assertSame('032 98 765 43', $profile->phone);
         $this->assertSame('1998-03-12', $profile->birth_date->toDateString());
         $this->assertSame('Antananarivo', $profile->birth_place);
@@ -400,9 +400,10 @@ class CreateMemberTest extends TestCase
             'nom trop long'              => [['last_name' => str_repeat('a', 101),], 'last_name',],
             'prénom manquant'            => [['first_name' => null,], 'first_name',],
             'prénom trop long'           => [['first_name' => str_repeat('a', 101),], 'first_name',],
-            'groupe de voix manquant'    => [['voice_group' => null,], 'voice_group',],
-            'groupe de voix inconnu'     => [['voice_group' => 'X',], 'voice_group',],
-            'voix hors du groupe choisi' => [['voice_group' => 'A', 'voice' => 'B1',], 'voice',],
+            'pupitre manquant'           => [['voice_group' => null,], 'voice_group',],
+            'pupitre inconnu'            => [['voice_group' => 'X',], 'voice_group',],
+            'type hors du pupitre'       => [['voice_group' => 'A', 'voice' => 'Baryton',], 'voice',],
+            'ancienne voix précise'      => [['voice_group' => 'B', 'voice' => 'B1',], 'voice',],
             'téléphone manquant'         => [['phone' => null,], 'phone',],
             'téléphone trop long'        => [['phone' => str_repeat('0', 31),], 'phone',],
             'naissance manquante'        => [['birth_date' => null,], 'birth_date',],

@@ -4,7 +4,6 @@ namespace App\Actions\Member;
 
 use App\DTOs\Member\MemberProfileDTO;
 use App\Models\User;
-use App\Models\Voice;
 use App\Models\VoiceGroup;
 use App\Repositories\MemberProfileRepository;
 use App\Repositories\VoiceRepository;
@@ -18,21 +17,25 @@ readonly class UpdateOwnProfileAction
         private VoiceRepository $voices,
     ) {}
 
-    // Crée la fiche si elle n'existe pas, sinon la met à jour (upsert sur l'utilisateur courant)
+    // Crée la fiche si elle n'existe pas, sinon la met à jour (upsert sur l'utilisateur courant). Le type de voix n'est jamais
+    // saisi ici (KAN-116) : il reste tant que le pupitre ne change pas, et part avec l'ancien pupitre
     public function __invoke(User $user, MemberProfileDTO $dto): User
     {
         $attributes = ['phone' => $dto->phone,];
 
         if ($dto->voiceGroup !== null) {
             $voiceGroup = $this->voices->findGroupByAbbreviation($dto->voiceGroup);
-            $voice = $dto->voice !== null ? $this->voices->findVoiceInGroup($voiceGroup, $dto->voice) : null;
 
-            // Voix modifiable : on l'enregistre. Sinon elle doit être identique à celle de la fiche (voir UserPolicy)
+            // Pupitre modifiable : on l'enregistre. Sinon il doit être celui de la fiche (voir UserPolicy)
             if ($user->can('updateOwnVoice', User::class)) {
                 $attributes['voice_group_id'] = $voiceGroup->id;
-                $attributes['voice_id'] = $voice?->id;
             } else {
-                $this->ensureVoiceIsUnchanged($user, $voiceGroup, $voice);
+                $this->ensureVoiceGroupIsUnchanged($user, $voiceGroup);
+            }
+
+            // Le type de voix n'appartient qu'à l'ancien pupitre
+            if ($user->profile !== null && $user->profile->voice_group_id !== $voiceGroup->id) {
+                $attributes['voice_id'] = null;
             }
         }
 
@@ -56,17 +59,15 @@ readonly class UpdateOwnProfileAction
         return array_values(array_filter(explode(' ', $firstName), fn (string $word) => $word !== ''));
     }
 
-    // Renvoyer la voix déjà enregistrée reste permis (le formulaire est pré-rempli avec la fiche)
-    private function ensureVoiceIsUnchanged(User $user, VoiceGroup $voiceGroup, ?Voice $voice): void
+    // Renvoyer le pupitre déjà enregistré reste permis (le formulaire est pré-rempli avec la fiche)
+    private function ensureVoiceGroupIsUnchanged(User $user, VoiceGroup $voiceGroup): void
     {
-        $profile = $user->profile;
-
-        if ($profile->voice_group_id === $voiceGroup->id && $profile->voice_id === $voice?->id) {
+        if ($user->profile->voice_group_id === $voiceGroup->id) {
             return;
         }
 
         throw ValidationException::withMessages([
-            'voice_group' => 'Votre voix ne peut être modifiée que par un administrateur.',
+            'voice_group' => 'Votre pupitre ne peut être modifié que par le bureau ou un administrateur.',
         ]);
     }
 }

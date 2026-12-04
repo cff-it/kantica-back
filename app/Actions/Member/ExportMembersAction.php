@@ -20,10 +20,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 readonly class ExportMembersAction
 {
-    private const array COLUMNS = ['Nom', 'Prénoms', 'Voix', 'Voix précise', 'Téléphone', 'Email',];
+    // « Pupitre » (S, A, T, B) et « Type de voix » depuis KAN-116 (avant : « Voix » et « Voix précise »)
+    private const array COLUMNS = ['Nom', 'Prénoms', 'Pupitre', 'Type de voix', 'Téléphone', 'Email',];
 
     // Largeur des colonnes du fichier Excel, dans l'ordre de COLUMNS
-    private const array XLSX_COLUMN_WIDTHS = [24, 28, 8, 14, 20, 38,];
+    private const array XLSX_COLUMN_WIDTHS = [24, 28, 9, 18, 20, 38,];
 
     public function __construct(
         private UserRepository $users,
@@ -131,10 +132,12 @@ readonly class ExportMembersAction
             ->download($filename);
     }
 
-    // Rappel du périmètre exporté, comme dans le panneau « Exporter la liste » (« 9 choristes · toutes les voix »)
+    // Rappel du périmètre exporté, comme dans le panneau « Exporter la liste » (« 9 choristes · tous les pupitres »,
+    // « 3 choristes · pupitre Ténor »)
     private function scope(int $count, ?VoicePart $voice): string
     {
-        return $count.' '.($count > 1 ? 'choristes' : 'choriste').' · '.($voice === null ? 'toutes les voix' : 'voix '.$voice->value);
+        return $count.' '.($count > 1 ? 'choristes' : 'choriste').' · '
+            .($voice === null ? 'tous les pupitres' : 'pupitre '.$voice->label());
     }
 
     // Les champs sont saisis par les utilisateurs : un tableur ne doit jamais les interpréter comme une formule

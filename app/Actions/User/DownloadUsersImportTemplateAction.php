@@ -12,7 +12,8 @@ readonly class DownloadUsersImportTemplateAction
 {
     // En-têtes de l'onglet « Réponses » du formulaire de recensement (« Fiche d'identification CFF »), dans leur ordre
     // réel, avec la largeur de chaque colonne. Un export du formulaire se colle donc tel quel dans le modèle.
-    // « Horodateur » n'est pas repris par l'import (il apparaît dans `ignored_columns`).
+    // « Horodateur » n'est pas repris par l'import (il apparaît dans `ignored_columns`). « Pupitre » remplace « Voix » du
+    // formulaire (KAN-116) : l'import reconnaît les deux en-têtes.
     private const array COLUMNS = [
         'Horodateur'                                                  => 20,
         'Nom et prénom(s)'                                            => 30,
@@ -20,7 +21,7 @@ readonly class DownloadUsersImportTemplateAction
         'Adresse'                                                     => 32,
         'Numéro de téléphone'                                         => 22,
         'Date et Lieu de naissance'                                   => 30,
-        'Voix'                                                        => 12,
+        'Pupitre'                                                     => 12,
         'Pseudo sur Facebook ou Messenger'                            => 32,
         "N° Matricule et Quartier (dans l'Ecar Faravohitra)"          => 46,
         'Date du Baptême'                                             => 18,

@@ -43,7 +43,7 @@ class ScenarioDatasetsTest extends TestCase
             ['Rakoto', 'Randrianasolo', 'Ravoavy',],
             collect($response->json('data'))->where('status', 'pending')->pluck('last_name')->all(),
         );
-        // L4 : le membre sans fiche n'a pas de voix et n'est compté dans aucun groupe (3 + 3 + 1 + 2 = 9 sur 13)
+        // L4 : le membre sans fiche n'a pas de pupitre et n'est compté dans aucun (3 + 3 + 1 + 2 = 9 sur 13)
         $response->assertJsonPath('data.0.last_name', 'Aaa')
             ->assertJsonPath('data.0.voice_group', null)
             ->assertJsonPath('data.0.voice', null);
@@ -93,7 +93,7 @@ class ScenarioDatasetsTest extends TestCase
 
         $this->getJson('/api/members?voice=X')
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['voice' => 'Le groupe de voix doit être S, A, T ou B.',]);
+            ->assertJsonValidationErrors(['voice' => 'Le pupitre doit être S, A, T ou B.',]);
     }
 
     public function test_the_reference_accounts_cover_the_show_and_update_scenarios(): void
@@ -108,7 +108,7 @@ class ScenarioDatasetsTest extends TestCase
             ->assertJsonPath('data.profile.last_name', 'Rasoanaivo')
             ->assertJsonPath('data.profile.first_name', 'Hanta')
             ->assertJsonPath('data.profile.voice_group', 'A')
-            ->assertJsonPath('data.profile.voice', 'A2')
+            ->assertJsonPath('data.profile.voice', 'Contralto')
             ->assertJsonPath('data.profile.completed', true)
             // V4 : la fiche complète du jeu, dates partielles comprises (adhésion au mois, communion à l'année)
             ->assertJsonPath('data.profile.birth_date', '1998-03-12')
@@ -131,7 +131,7 @@ class ScenarioDatasetsTest extends TestCase
         $this->putJson('/api/members/'.$this->uuid('rasoanaivo.hanta'), $this->recordPayload())
             ->assertOk()
             ->assertJsonPath('data.profile.voice_group', 'B')
-            ->assertJsonPath('data.profile.voice', 'B1')
+            ->assertJsonPath('data.profile.voice', 'Baryton')
             ->assertJsonPath('data.firstnames.0.first_name', 'Hantaniaina');
 
         // M4 : fiche créée pour le compte en attente sans fiche, qui reste en attente (M5)

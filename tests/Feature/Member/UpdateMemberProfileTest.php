@@ -13,7 +13,6 @@ use App\Models\UserEmergencyContact;
 use App\Models\UserEngagement;
 use App\Models\UserProfile;
 use App\Models\UserSacrament;
-use App\Models\Voice;
 use App\Models\VoiceGroup;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\VoiceSeeder;
@@ -22,11 +21,12 @@ use Illuminate\Support\Arr;
 use Laravel\Sanctum\Sanctum;
 use Tests\Feature\Member\Concerns\BuildsMemberRecords;
 use Tests\Feature\Member\Concerns\CreatesMembers;
+use Tests\Feature\Member\Concerns\FindsVoiceTypes;
 use Tests\TestCase;
 
 class UpdateMemberProfileTest extends TestCase
 {
-    use BuildsMemberRecords, CreatesMembers, RefreshDatabase;
+    use BuildsMemberRecords, CreatesMembers, FindsVoiceTypes, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -56,7 +56,7 @@ class UpdateMemberProfileTest extends TestCase
         $this->assertDatabaseHas('user_profiles', [
             'user_id'        => $member->id,
             'voice_group_id' => VoiceGroup::where('abbreviation', 'B')->value('id'),
-            'voice_id'       => Voice::where('name', 'B1')->value('id'),
+            'voice_id'       => $this->voiceTypeId('B', 'Baryton'),
             'phone'          => '032 98 765 43',
         ]);
         $this->assertSame(1, UserProfile::where('user_id', $member->id)->count());
@@ -170,7 +170,7 @@ class UpdateMemberProfileTest extends TestCase
             ->assertJsonPath('data.phone', '032 98 765 43');
     }
 
-    public function test_the_identity_and_voice_validations_are_the_same_as_the_personal_profile(): void
+    public function test_the_identity_pupitre_and_voice_type_are_validated(): void
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
@@ -182,11 +182,18 @@ class UpdateMemberProfileTest extends TestCase
 
         $this->putJson("/api/members/{$member->uuid}", [...$this->recordPayload(), 'voice_group' => 'X', 'voice' => null,])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['voice_group' => 'Le groupe de voix doit être S, A, T ou B.',]);
+            ->assertJsonValidationErrors(['voice_group' => 'Le pupitre doit être S, A, T ou B.',]);
 
-        $this->putJson("/api/members/{$member->uuid}", [...$this->recordPayload(), 'voice' => 'S1',])
+        // « Lyrique » existe en soprano et en ténor, pas chez les basses ; « B1 » est une ancienne voix précise retirée
+        foreach (['Lyrique', 'B1', 'baryton',] as $voice) {
+            $this->putJson("/api/members/{$member->uuid}", [...$this->recordPayload(), 'voice' => $voice,])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['voice' => 'Ce type de voix n\'existe pas dans le pupitre choisi.',]);
+        }
+
+        $this->putJson("/api/members/{$member->uuid}", [...$this->recordPayload(), 'voice' => ['Baryton',],])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['voice' => 'Cette voix n\'existe pas dans le groupe de voix choisi.',]);
+            ->assertJsonValidationErrors(['voice' => 'Le type de voix doit être un texte.',]);
 
         $this->putJson("/api/members/{$member->uuid}", [...$this->recordPayload(), 'phone' => str_repeat('0', 31),])
             ->assertUnprocessable()
@@ -432,29 +439,43 @@ class UpdateMemberProfileTest extends TestCase
             ->assertJsonPath('data.profile.adhesion_date', '2019-09');
     }
 
-    public function test_the_precise_voice_is_kept_when_its_key_is_absent_and_the_group_is_unchanged(): void
+    public function test_the_voice_type_is_kept_when_its_key_is_absent_and_the_pupitre_is_unchanged(): void
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
-        $member->profile->update(['voice_id' => Voice::where('name', 'A2')->value('id'),]);
+        $member->profile->update(['voice_id' => $this->voiceTypeId('A', 'Contralto'),]);
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        // Même groupe, sans clé `voice` : A2 reste
+        // Même pupitre, sans clé `voice` (écran d'avant KAN-116) : Contralto reste
         $this->putJson("/api/members/{$member->uuid}", Arr::except($this->recordPayload(['voice_group' => 'A',]), 'voice'))
             ->assertOk()
             ->assertJsonPath('data.profile.voice_group', 'A')
-            ->assertJsonPath('data.profile.voice', 'A2');
+            ->assertJsonPath('data.profile.voice', 'Contralto');
 
-        // Autre groupe, sans clé `voice` : A2 ne ferait plus partie du groupe, elle est effacée
+        // Autre pupitre, sans clé `voice` : Contralto ne ferait plus partie du pupitre, il est effacé
         $this->putJson("/api/members/{$member->uuid}", Arr::except($this->recordPayload(), 'voice'))
             ->assertOk()
             ->assertJsonPath('data.profile.voice_group', 'B')
             ->assertJsonPath('data.profile.voice', null);
 
-        // Clé `voice` nulle : effacée même dans le même groupe
-        $member->profile->update(['voice_id' => Voice::where('name', 'B1')->value('id'),]);
+        // Clé `voice` nulle : effacé même dans le même pupitre
+        $member->profile()->update(['voice_id' => $this->voiceTypeId('B', 'Baryton'),]);
         $this->putJson("/api/members/{$member->uuid}", $this->recordPayload(['voice' => null,]))
             ->assertOk()
             ->assertJsonPath('data.profile.voice', null);
+    }
+
+    // « Lyrique » existe en soprano et en ténor : c'est celui du pupitre choisi
+    public function test_a_type_name_shared_by_two_pupitres_is_the_one_of_the_chosen_pupitre(): void
+    {
+        $member = $this->member('Rasoanaivo', 'Hanta', 'A');
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
+
+        $this->putJson("/api/members/{$member->uuid}", $this->recordPayload(['voice_group' => 'T', 'voice' => 'Lyrique',]))
+            ->assertOk()
+            ->assertJsonPath('data.profile.voice_group', 'T')
+            ->assertJsonPath('data.profile.voice', 'Lyrique');
+
+        $this->assertSame($this->voiceTypeId('T', 'Lyrique'), $member->profile()->value('voice_id'));
     }
 
     public function test_the_required_fields_of_the_record_are_validated(): void

@@ -28,11 +28,11 @@ class MemberReferenceSeeder extends MemberScenarioSeeder
             status: UserStatus::Pending,
         );
 
-        // Membres de référence du plan (nom, prénom, voix)
-        $this->member('andriamihaja.feno', 'Andriamihaja', 'Feno', 'S', 'S1', phone: '034 20 000 01');
+        // Membres de référence du plan (nom, prénom, pupitre et type de voix, KAN-116)
+        $this->member('andriamihaja.feno', 'Andriamihaja', 'Feno', 'S', 'Lyrique', phone: '034 20 000 01');
         // V1, V4, M1 : la seule fiche complète (maquette « Modifier la fiche »), avec des dates partielles
-        $this->fullRecord($this->member('rasoanaivo.hanta', 'Rasoanaivo', 'Hanta', 'A', 'A2', phone: '034 20 000 02'));
-        $this->member('zafy.lova', 'Zafy', 'Lova', 'T', 'T1', phone: '034 20 000 03');
+        $this->fullRecord($this->member('rasoanaivo.hanta', 'Rasoanaivo', 'Hanta', 'A', 'Contralto', phone: '034 20 000 02'));
+        $this->member('zafy.lova', 'Zafy', 'Lova', 'T', 'Léger', phone: '034 20 000 03');
         $this->member('elysee.noel', 'Élysée', 'Noël', 'S', phone: '034 20 000 04');
         $this->member('rakotoarisoa.hanta', 'Rakotoarisoa', 'Hanta Rasoa', 'A', phone: '034 20 000 05');
         $this->member('rakoto.jean', 'Rakoto', 'Jean', 'B', status: UserStatus::Pending, phone: '034 20 000 06');

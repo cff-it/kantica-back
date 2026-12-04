@@ -1,0 +1,47 @@
+meta {
+  name: voice-types-create
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/voice-types
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "voice_group": "T",
+    "name": "Haute-contre"
+  }
+}
+
+script:post-response {
+  if (res.status === 201) {
+    bru.setVar("voiceTypeId", res.body.data.id);
+  }
+}
+
+tests {
+  test("type de voix ajouté à la fin de la liste du pupitre", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.data.name).to.equal("Haute-contre");
+    expect(res.body.data.members_count).to.equal(0);
+  });
+}
+
+docs {
+  Ajout d'un type de voix dans un pupitre (KAN-116), admin seulement (403 pour tout autre compte, même avec tous les droits) :
+  lancer d'abord `auth/login` avec un compte admin. `voice_group` : S, A, T ou B ; `name` : obligatoire, 50 caractères au plus,
+  unique dans le pupitre sans tenir compte de la casse ni des accents (422 « Ce type de voix existe déjà dans ce pupitre. ») ; le
+  même nom reste permis dans un autre pupitre. Range `voiceTypeId` pour les requêtes suivantes.
+}

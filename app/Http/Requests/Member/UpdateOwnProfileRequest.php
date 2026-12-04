@@ -7,6 +7,11 @@ use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
+/**
+ * Fiche saisie par le membre lui-même (inscription, « Modifier ma fiche ») : nom, prénom, pupitre et téléphone. Le type de voix
+ * (KAN-116, ancienne voix précise S1, A2…) n'en fait plus partie : il est saisi par qui gère les membres (décision du cadrage
+ * du lot 7). Une clé `voice` encore envoyée (écran d'avant KAN-116) est ignorée.
+ */
 class UpdateOwnProfileRequest extends FormRequest
 {
     public function authorize(): bool
@@ -16,24 +21,13 @@ class UpdateOwnProfileRequest extends FormRequest
 
     public function rules(): array
     {
-        // Groupe de voix obligatoire uniquement si le membre peut encore le modifier (voir UserPolicy)
+        // Pupitre obligatoire uniquement si le membre peut encore le modifier (voir UserPolicy)
         $voiceGroupRequirement = $this->user()->can('updateOwnVoice', User::class) ? 'required' : 'nullable';
 
         return [
             'last_name'   => ['required', 'string', 'max:100',],
             'first_name'  => ['required', 'string', 'max:100',],
             'voice_group' => [$voiceGroupRequirement, 'string', Rule::exists('voice_groups', 'abbreviation'),],
-            // Voix précise facultative (S1, S2, ...), qui doit appartenir au groupe choisi
-            'voice'       => [
-                'nullable',
-                'string',
-                Rule::exists('voices', 'name')->where(fn ($query) => $query->whereIn(
-                    'vocal_group_id',
-                    fn ($groups) => $groups->select('id')
-                        ->from('voice_groups')
-                        ->where('abbreviation', $this->input('voice_group')),
-                )),
-            ],
             'phone'       => ['required', 'string', 'max:30',],
         ];
     }
@@ -43,9 +37,8 @@ class UpdateOwnProfileRequest extends FormRequest
         return [
             'last_name.required'   => 'Le nom est obligatoire.',
             'first_name.required'  => 'Le prénom est obligatoire.',
-            'voice_group.required' => 'Le groupe de voix est obligatoire.',
-            'voice_group.exists'   => 'Le groupe de voix doit être S, A, T ou B.',
-            'voice.exists'         => 'Cette voix n\'existe pas dans le groupe de voix choisi.',
+            'voice_group.required' => 'Le pupitre est obligatoire.',
+            'voice_group.exists'   => 'Le pupitre doit être S, A, T ou B.',
             'phone.required'       => 'Le téléphone est obligatoire.',
         ];
     }
@@ -56,7 +49,6 @@ class UpdateOwnProfileRequest extends FormRequest
             lastName: $this->input('last_name'),
             firstName: $this->input('first_name'),
             voiceGroup: $this->input('voice_group'),
-            voice: $this->input('voice'),
             phone: $this->input('phone'),
         );
     }

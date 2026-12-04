@@ -1,0 +1,30 @@
+meta {
+  name: voice-types-delete
+  type: http
+  seq: 10
+}
+
+delete {
+  url: {{baseUrl}}/voice-types/{{voiceTypeId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("type de voix supprimé", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Suppression d'un type de voix (KAN-116), admin seulement : les fiches qui le portaient le perdent (leur pupitre reste). L'écran
+  annonce d'abord `members_count`. 404 pour un type inconnu.
+}
