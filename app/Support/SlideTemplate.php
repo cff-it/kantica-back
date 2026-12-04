@@ -15,7 +15,9 @@ use App\DTOs\Mass\MassProgramSlideDTO;
  * center, right), `uppercase`, `letter_spacing` (en points) et `line_height` (interligne, en multiple de la taille).
  *
  * Une diapositive générée reprend le gabarit du PPTX (MassSlideDeck) : surtitre doré en capitales, paroles en Cormorant
- * Garamond blanc ; le fond bleu nuit et le logo restent ceux du masque, communs à toutes les diapositives.
+ * Garamond blanc ; le fond bleu nuit et le logo restent ceux du masque, communs à toutes les diapositives. Les positions sont
+ * celles de l'aperçu du front, relevées sur la maquette (surtitre à 154 px du haut, 152 dans le PPTX) : le dessin de l'écran
+ * fait foi, le PPTX s'y accorde (KAN-128).
  */
 final class SlideTemplate
 {
@@ -47,7 +49,7 @@ final class SlideTemplate
                 'id'             => 'label',
                 'type'           => 'text',
                 'x'              => self::MARGIN_LEFT,
-                'y'              => 152,
+                'y'              => 154,
                 'width'          => self::TEXT_WIDTH,
                 'height'         => 50,
                 'text'           => $slide->label,

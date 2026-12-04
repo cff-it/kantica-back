@@ -1694,9 +1694,11 @@ public function toDTO(): CheckInDTO
   Une zone de texte (`type` `text`) a un **seul style** : `font` (`Cormorant Garamond` ou `Source Sans 3`), `size`, `bold`,
   `italic`, `color` (`#rrggbb`), `align`, `uppercase`, `letter_spacing` (points), `line_height`. Une diapositive générée a
   deux objets, au gabarit du PPTX (`MassSlideDeck`) : `label` (surtitre, Source Sans 3 gras 20 pt `#e7c766`, capitales,
-  espacement 2 pt ; 90, 152, 1100 × 50) et `lyrics` (paroles, Cormorant Garamond blanc à la taille de `SlideLyrics`,
-  interligne 1,335 ; 90, 215, 1100 × 465). Fond et logo restent ceux du masque, communs à toutes les diapositives. JSON écrit
-  `1.0` comme `1` : un `line_height` de 1 revient entier.
+  espacement 2 pt ; 90, 154, 1100 × 50) et `lyrics` (paroles, Cormorant Garamond blanc à la taille de `SlideLyrics`,
+  interligne 1,335 ; 90, 215, 1100 × 465). Positions de l'aperçu du front, relevées sur la maquette (le PPTX pose le surtitre
+  à 152) : le dessin de l'écran fait foi, le PPTX s'y accordera (KAN-128). Une diapositive générée non retouchée reprend le
+  gabarit à chaque mise à jour : le changer la refait. Fond et logo restent ceux du masque, communs à toutes les
+  diapositives. JSON écrit `1.0` comme `1` : un `line_height` de 1 revient entier.
 - **Source** : `MassProgramBuilder` donne à chaque diapositive du programme sa clé (`MassProgramSlideDTO::$sourceKey`, que le
   programme ne renvoie pas) : `song:{strophe}:{rang}:{page}` (le rang compte les apparitions de la strophe dans l'ordre de
   chant, cochées ou non : décocher le 1er refrain ne fait pas passer les retouches du 2e sur un autre), `refrain:{page}`

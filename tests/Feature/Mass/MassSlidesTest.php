@@ -78,7 +78,7 @@ class MassSlidesTest extends TestCase
                     'id'             => 'label',
                     'type'           => 'text',
                     'x'              => 90,
-                    'y'              => 152,
+                    'y'              => 154,
                     'width'          => 1100,
                     'height'         => 50,
                     'text'           => 'Chant d\'entrée · Refrain',
