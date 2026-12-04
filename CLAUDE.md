@@ -569,6 +569,11 @@ public function toDTO(): CheckInDTO
     court et confirmation différente refusés (422), puis bon jeton 200 et même lien une seconde fois 422 ; connexion avec
     l'ancien mot de passe 401, avec le nouveau 200 ; session ouverte puis nouvelle réinitialisation : `GET /api/me` 200 avant,
     401 après, aucun jeton de connexion restant.
+- **Test instable corrigé après la fusion** (la CI de `develop` a échoué, rien n'a été déployé) : « seconde demande dans la
+  minute » échouait environ 4 fois sur 10 (8 sur 20 en local). L'heure du lien est enregistrée sans les fractions de seconde :
+  quand la demande et le saut de 59 secondes tombent de part et d'autre d'une seconde, la minute de Laravel est déjà passée et
+  un second lien part. Le test fige l'heure sur une seconde pleine (`freezeSecond()`) : 0 échec sur 30 (SQLite) et sur 10
+  (PostgreSQL). Tout test qui compte des secondes après une écriture en base doit faire de même.
 - **Non vérifié** : la préprod Railway (après la fusion), et un envoi réel (aucun SMTP configuré).
 
 ### Vocabulaire du répertoire (KAN-94, lot 5)

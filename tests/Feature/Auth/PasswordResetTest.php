@@ -99,6 +99,9 @@ class PasswordResetTest extends TestCase
 
     public function test_a_second_request_within_a_minute_sends_nothing_and_a_later_one_replaces_the_link(): void
     {
+        // Heure figée sur une seconde pleine : l'heure du lien est enregistrée sans les fractions de seconde. Sans cela, quand
+        // la demande et le saut de 59 secondes tombent de part et d'autre d'une seconde, la minute est déjà passée
+        $this->freezeSecond();
         $user = User::factory()->create(['mail' => 'hanta@example.com',]);
 
         $this->postJson('/api/password/forgot', ['mail' => 'hanta@example.com',])->assertOk();
