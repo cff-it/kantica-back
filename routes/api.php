@@ -1,8 +1,10 @@
 <?php
 
+use App\Enums\RoleName;
 use App\Http\Controllers\AttendanceHistoryController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ChoirSettingsController;
+use App\Http\Controllers\CommissionController;
 use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\LibrettoController;
@@ -16,6 +18,7 @@ use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PreferencesController;
 use App\Http\Controllers\PublicMassController;
 use App\Http\Controllers\RankingController;
+use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SongCategoryController;
 use App\Http\Controllers\SongController;
 use App\Http\Controllers\SongScoreController;
@@ -90,13 +93,14 @@ Route::middleware('auth:sanctum')->group(function () {
 // ── Routes réservées aux comptes validés ───────────────────────────────
 Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
 
-    // ── Fiches de recensement des membres (Bureau et Admin) ─────────
+    // ── Fiches de recensement des membres (droit « gérer les membres », KAN-114) ─────────
     // `{member}` est l'UUID du compte (KAN-113), traduit en identifiant avant le contrôleur (`Route::bind`,
-    // AppServiceProvider) ; une autre forme, le numéro compris, donne un 404. Chaque route contrôle le rôle avec la classe :
+    // AppServiceProvider) ; une autre forme, le numéro compris, donne un 404. Chaque route contrôle le droit avec la classe :
     // 403 avant tout 404. La contrainte garde aussi `/members/export` (KAN-30) hors de la fiche
+    // La liste s'ouvre aussi au droit « régler les messes », sans les coordonnées : on y choisit les animateurs d'une messe
     Route::get('/members', [MemberController::class, 'index'])
         ->can('viewAny', UserProfile::class);
-    // Ajout d'un membre (KAN-89) : compte actif créé par le bureau ou l'admin, qui reçoit un mail d'invitation
+    // Ajout d'un membre (KAN-89) : compte actif créé par qui gère les membres, qui reçoit un mail d'invitation
     Route::post('/members', [MemberController::class, 'store'])
         ->can('create', UserProfile::class);
     Route::get('/members/{member}', [MemberController::class, 'show'])
@@ -116,14 +120,15 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
         ->whereUuid('member')
         ->can('validate', User::class);
 
-    // ── Export de la liste des membres (Bureau et Admin) ────────────
+    // ── Export de la liste des membres (droit « gérer les membres ») ────────────
     Route::get('/members/export', [MemberController::class, 'export'])
         ->can('export', User::class);
 
     // ── Répertoire chants ───────────────────────────────────────────────
     // Catégories de chants (KAN-95, anciens thèmes liturgiques de KAN-23) : lecture pour les trois rôles (formulaire,
-    // filtres du répertoire), ajout, modification et suppression par l'admin (écran « Catégories »). Chaque route contrôle
-    // le rôle avec la classe : 403 avant tout 404. `{category}` limité à 18 chiffres, comme `{song}`
+    // filtres du répertoire), ajout, modification et suppression avec le droit « gérer le répertoire » (KAN-114 ; avant,
+    // l'admin ; écran « Catégories »). Chaque route contrôle le droit avec la classe : 403 avant tout 404. `{category}` limité
+    // à 18 chiffres, comme `{song}`
     Route::prefix('song-categories')->where(['category' => '[0-9]{1,18}',])->group(function () {
         Route::get('/', [SongCategoryController::class, 'index'])
             ->can('viewAny', SongCategory::class);
@@ -136,8 +141,8 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
     });
 
     // Livrets (KAN-96) : lecture pour les trois rôles (formulaire d'un chant, choix d'un livret au-dessus du répertoire),
-    // ajout, modification et suppression par l'admin (écran « Livrets »). Chaque route contrôle le rôle avec la classe :
-    // 403 avant tout 404. `{libretto}` limité à 18 chiffres, comme `{song}`
+    // ajout, modification et suppression avec le droit « gérer le répertoire » (écran « Livrets »). Chaque route contrôle le
+    // droit avec la classe : 403 avant tout 404. `{libretto}` limité à 18 chiffres, comme `{song}`
     Route::prefix('libretti')->where(['libretto' => '[0-9]{1,18}',])->group(function () {
         Route::get('/', [LibrettoController::class, 'index'])
             ->can('viewAny', Libretto::class);
@@ -150,8 +155,8 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
     });
 
     // Messes chantées (KAN-99) : lecture pour les trois rôles (formulaire d'un chant, filtre du répertoire, fiche), ajout,
-    // modification et suppression par l'admin (écran « Messes chantées »). Chaque route contrôle le rôle avec la classe :
-    // 403 avant tout 404. `{massSetting}` limité à 18 chiffres, comme `{song}`
+    // modification et suppression avec le droit « gérer le répertoire » (écran « Messes chantées »). Chaque route contrôle
+    // le droit avec la classe : 403 avant tout 404. `{massSetting}` limité à 18 chiffres, comme `{song}`
     Route::prefix('mass-settings')->where(['massSetting' => '[0-9]{1,18}',])->group(function () {
         Route::get('/', [MassSettingController::class, 'index'])
             ->can('viewAny', MassSetting::class);
@@ -172,12 +177,12 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
         // Répertoire (KAN-18, US-04) : `?search=` (titre ou auteur) et `?page=`
         Route::get('/', [SongController::class, 'index'])
             ->can('viewAny', Song::class);
-        // Chaque route contrôle le rôle elle-même, avec la classe (403 avant tout 404) : lecture pour les trois rôles,
-        // ajout, modification et suppression pour l'admin (KAN-13). Avant, tout compte validé pouvait écrire. Les
+        // Chaque route contrôle le droit elle-même, avec la classe (403 avant tout 404) : lecture pour les trois rôles,
+        // ajout, modification et suppression avec le droit « gérer le répertoire » (KAN-114 ; avant, l'admin, KAN-13). Les
         // FormRequests le vérifient aussi (UpdateSongRequest avec le cantique, lu grâce à la contrainte de `{song}`)
         Route::post('/', [SongController::class, 'store'])
             ->can('create', Song::class);
-        // Libellés des strophes « autre » déjà utilisés (KAN-97), pour le formulaire : admin, comme la saisie d'un chant.
+        // Libellés des strophes « autre » déjà utilisés (KAN-97), pour le formulaire : même droit que la saisie d'un chant.
         // Le segment fixe ne peut pas être pris pour `{song}`, limité à des chiffres
         Route::get('/section-labels', [SongController::class, 'sectionLabels'])
             ->can('update', Song::class);
@@ -186,30 +191,32 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
             ->can('viewAny', Song::class);
         Route::put('/{song}', [SongController::class, 'update'])
             ->can('update', Song::class);
-        // Partitions (KAN-100) : dépôt, masquage et retrait par l'admin. `{score}` limité à 18 chiffres
+        // Partitions (KAN-100) : dépôt, masquage et retrait, droit « déposer des partitions » (KAN-114 ; avant, l'admin).
+        // `{score}` limité à 18 chiffres
         Route::post('/{song}/scores', [SongScoreController::class, 'store'])
-            ->can('update', Song::class);
+            ->can('manageScores', Song::class);
         Route::patch('/{song}/scores/{score}', [SongScoreController::class, 'update'])
             ->where('score', '[0-9]{1,18}')
-            ->can('update', Song::class);
+            ->can('manageScores', Song::class);
         Route::delete('/{song}/scores/{score}', [SongScoreController::class, 'destroy'])
             ->where('score', '[0-9]{1,18}')
-            ->can('delete', Song::class);
+            ->can('manageScores', Song::class);
         Route::delete('/{song}', [SongController::class, 'destroy'])
             ->can('delete', Song::class);
     });
 
     // ── Structure des messes ────────────────────────────────────────────
-    // Structure de la chorale (KAN-107) : ses éléments dans l'ordre, lus par les trois rôles, réglés par l'admin et le
-    // bureau (« Réglages des messes »), la liste complète d'un coup. Une nouvelle messe en recopie les éléments
+    // Structure de la chorale (KAN-107) : ses éléments dans l'ordre, lus par les trois rôles, réglés avec le droit « régler
+    // les messes » (KAN-114 ; avant, l'admin et le bureau ; « Réglages des messes »), la liste complète d'un coup. Une
+    // nouvelle messe en recopie les éléments
     Route::get('/mass-structure', [MassStructureController::class, 'index'])
         ->can('viewAny', MassPartType::class);
     Route::put('/mass-structure', [MassStructureController::class, 'update'])
         ->can('update', MassPartType::class);
 
     // ── Réglages de la chorale ──────────────────────────────────────────
-    // Heure habituelle des messes (KAN-106), proposée à la création d'une messe : lue par les trois rôles, réglée par l'admin
-    // et le bureau (« Réglages des messes »). Seules les clés envoyées changent
+    // Heure habituelle des messes (KAN-106), proposée à la création d'une messe : lue par les trois rôles, réglée avec le droit
+    // « régler les messes » (« Réglages des messes »). Seules les clés envoyées changent
     Route::get('/choir-settings', [ChoirSettingsController::class, 'show'])
         ->can('viewAny', ChoirSetting::class);
     Route::patch('/choir-settings', [ChoirSettingsController::class, 'update'])
@@ -227,9 +234,10 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
         ->can('viewAny', Mass::class);
 
     // ── Liturgie messes ─────────────────────────────────────────────────
-    // Messes (KAN-21, US-16) : lecture, création et modification pour les trois rôles (MassPolicy) ; suppression par le
-    // créateur de la messe ou l'admin, contrôlée avec la messe par DeleteMassRequest. Chaque route contrôle le rôle avec la
-    // classe : 403 avant tout 404. Avant KAN-21, aucune route des messes ne contrôlait le rôle. `{mass}` est l'UUID de la messe
+    // Messes (KAN-21, US-16) : lecture pour les trois rôles, création et modification avec le droit « modifier les messes »
+    // (KAN-114 ; avant, les trois rôles ; MassPolicy) ; suppression par le créateur de la messe, s'il a ce droit, ou l'admin,
+    // contrôlée avec la messe par DeleteMassRequest. Chaque route contrôle le droit avec la classe : 403 avant tout 404.
+    // Avant KAN-21, aucune route des messes ne contrôlait le rôle. `{mass}` est l'UUID de la messe
     // (KAN-105), traduit en identifiant avant le contrôleur (`Route::bind`, AppServiceProvider) ; `{part}` est limité à 18
     // chiffres, comme `{song}`. Une autre forme donne un 404
     Route::prefix('masses')->where(['mass' => '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}', 'part' => '[0-9]{1,18}',])->group(function () {
@@ -275,8 +283,8 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
             ->can('update', Mass::class);
         Route::put('/{mass}/parts/{part}/sections', [MassController::class, 'setSectionOrder'])
             ->can('update', Mass::class);
-        // Animateurs (KAN-26) : le bureau et l'admin choisissent les membres qui animent la messe (rôle de messe
-        // « Animation ») ; la réponse est la messe composée
+        // Animateurs (KAN-26) : droit « régler les messes » (KAN-114 ; avant, le bureau et l'admin) ; on choisit les membres
+        // qui animent la messe (rôle de messe « Animation ») ; la réponse est la messe composée
         Route::put('/{mass}/animators', [MassController::class, 'setAnimators'])
             ->can('assignAnimators', Mass::class);
         // Statut du programme (KAN-110) : brouillon ou prêt, par toute personne qui peut modifier la messe. Il remplace le
@@ -292,12 +300,13 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
 
     // ── Membres & rôles ─────────────────────────────────────────────────
     Route::prefix('users')->group(function () {
-        // Import Excel (KAN-31) : déclaré avant `/{user}` ; réservé à l'admin et au bureau
+        // Import Excel (KAN-31) : déclaré avant `/{user}` ; droit « gérer les membres » (KAN-114 ; avant, l'admin et le
+        // bureau)
         Route::prefix('import')->middleware('can:import,'.User::class)->group(function () {
             Route::get('/template', [UserImportController::class, 'template']);
             Route::post('/preview', [UserImportController::class, 'preview']);
             Route::post('/', [UserImportController::class, 'import']);
-            // Historique : l'admin voit tous les imports, le bureau les siens
+            // Historique : l'admin voit tous les imports, les autres les leurs
             Route::get('/', [UserImportController::class, 'index']);
             // Détail et suivi d'un import en tâche de fond : réservé à celui qui l'a lancé et à l'admin (UserImportPolicy)
             Route::get('/{userImport}', [UserImportController::class, 'show'])
@@ -320,20 +329,49 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
             ->can('assignRole', User::class);
     });
 
+    // ── Commissions et droits (KAN-114) ─────────────────────────────────
+    // Écran « Commissions et droits », réservé à l'admin (porte `manage-rights`, RightsPolicy) : commissions (nom, membres,
+    // droits) et droits du Bureau et du Membre. Les droits de l'admin ne se règlent pas : il les a tous. `{commission}` limité
+    // à 18 chiffres, comme `{song}`
+    Route::middleware('can:manage-rights')->group(function () {
+        Route::prefix('commissions')->where(['commission' => '[0-9]{1,18}',])->group(function () {
+            Route::get('/', [CommissionController::class, 'index']);
+            Route::post('/', [CommissionController::class, 'store']);
+            Route::put('/{commission}', [CommissionController::class, 'update']);
+            Route::delete('/{commission}', [CommissionController::class, 'destroy']);
+            // Membres et droits : la liste complète à chaque fois
+            Route::put('/{commission}/members', [CommissionController::class, 'setMembers']);
+            Route::put('/{commission}/rights', [CommissionController::class, 'setRights']);
+        });
+
+        Route::get('/roles', [RoleController::class, 'index']);
+        // Bureau et Membre seulement : `admin`, ou un autre nom, donne un 404
+        Route::put('/roles/{role}/rights', [RoleController::class, 'setRights'])
+            ->whereIn('role', [RoleName::Bureau->value, RoleName::Member->value,]);
+    });
+
     // ── Événements ──────────────────────────────────────────────────────
     Route::prefix('events')->group(function () {
         Route::get('/', [EventController::class, 'index']);
-        // Création (KAN-12, « Nouvel événement ») : Bureau et Admin, Policy appelée avec la classe (403 avant tout)
+        // Création (KAN-12, « Nouvel événement ») : droit « gérer les événements » (KAN-114), Policy appelée avec la classe
+        // (403 avant tout)
         Route::post('/', [EventController::class, 'store'])->can('create', Event::class);
         // Choix de l'événement des présences (KAN-12) : à déclarer avant `/{event}`, qui n'a pas de contrainte numérique
         // et prendrait « attendance-overview » pour un identifiant
         Route::get('/attendance-overview', [EventController::class, 'attendanceOverview'])
             ->can('manageAttendances', Event::class);
         Route::get('/{event}', [EventController::class, 'show']);
-        Route::post('/{event}/subscribe', [EventController::class, 'subscribe']);
-        Route::post('/{event}/check-in', [EventController::class, 'checkIn']);
-        // Saisie des présences (KAN-12, US-11) : Bureau et Admin. Policy appelée avec la classe, sans événement : le
-        // refus 403 passe avant tout 404 ; `{event}` limité à 18 chiffres (sous PHP_INT_MAX), comme `{song}`
+        // Inscription et pointage d'un membre : sans contrôle avant KAN-114, réservés jusqu'au lot 8 aux droits « gérer les
+        // événements » et « saisir les présences » (décision du cadrage du lot 7)
+        Route::post('/{event}/subscribe', [EventController::class, 'subscribe'])
+            ->where('event', '[0-9]{1,18}')
+            ->can('manageRegistrations', Event::class);
+        Route::post('/{event}/check-in', [EventController::class, 'checkIn'])
+            ->where('event', '[0-9]{1,18}')
+            ->can('manageAttendances', Event::class);
+        // Saisie des présences (KAN-12, US-11) : droit « saisir les présences » (KAN-114). Policy appelée avec la classe,
+        // sans événement : le refus 403 passe avant tout 404 ; `{event}` limité à 18 chiffres (sous PHP_INT_MAX), comme
+        // `{song}`
         Route::get('/{event}/attendances', [EventController::class, 'attendances'])
             ->where('event', '[0-9]{1,18}')
             ->can('manageAttendances', Event::class);
@@ -361,7 +399,9 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
     });
 
     // ── Paiements ───────────────────────────────────────────────────────
-    Route::prefix('events/{event}/payments')->group(function () {
+    // Cotisations d'un événement : droit « suivre les cotisations » (KAN-114 ; avant, aucun contrôle), Policy appelée avec la
+    // classe (403 avant tout 404)
+    Route::prefix('events/{event}/payments')->where(['event' => '[0-9]{1,18}',])->middleware('can:trackDues,'.Event::class)->group(function () {
         Route::get('/', [PaymentController::class, 'index']);
         Route::get('/users', [PaymentController::class, 'userPayments']);
         Route::post('/record', [PaymentController::class, 'record']);

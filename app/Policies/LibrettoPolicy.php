@@ -2,33 +2,35 @@
 
 namespace App\Policies;
 
+use App\Enums\PermissionName;
 use App\Enums\RoleName;
 use App\Models\Libretto;
 use App\Models\User;
+use App\Services\UserRightsService;
 
-// Livrets (KAN-96). Les routes appellent la Policy avec la classe (403 avant tout 404) ; la modification et la suppression
-// l'appellent aussi avec le livret (FormRequests), d'où `?Libretto $libretto = null`
 class LibrettoPolicy
 {
+    public function __construct(private readonly UserRightsService $rights) {}
+
     // Formulaire d'un chant, choix d'un livret au-dessus du répertoire : les trois rôles, comme le répertoire
     public function viewAny(User $user): bool
     {
         return $user->hasRole([RoleName::Admin->value, RoleName::Bureau->value, RoleName::Member->value,]);
     }
 
-    // Ajout, modification et suppression réservés à l'admin, comme pour les chants et les catégories
+    // Ajout, modification et suppression : droit « gérer le répertoire », comme les chants et les catégories (KAN-114)
     public function create(User $user): bool
     {
-        return $user->hasRole(RoleName::Admin->value);
+        return $this->rights->has($user, PermissionName::ManageSongs);
     }
 
     public function update(User $user, ?Libretto $libretto = null): bool
     {
-        return $user->hasRole(RoleName::Admin->value);
+        return $this->rights->has($user, PermissionName::ManageSongs);
     }
 
     public function delete(User $user, ?Libretto $libretto = null): bool
     {
-        return $user->hasRole(RoleName::Admin->value);
+        return $this->rights->has($user, PermissionName::ManageSongs);
     }
 }

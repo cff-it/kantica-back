@@ -6,18 +6,22 @@ use App\DTOs\User\AssignRoleDTO;
 use App\Enums\RoleName;
 use App\Models\User;
 use App\Repositories\UserRepository;
+use App\Services\UserRightsService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 readonly class AssignRoleAction
 {
-    public function __construct(private UserRepository $users) {}
+    public function __construct(
+        private UserRepository $users,
+        private UserRightsService $rights,
+    ) {}
 
     // Remplace le rôle d'un compte (un seul rôle par compte, US-25). Deux garde-fous : le compte administrateur originel
     // garde son rôle, et le dernier admin ne peut pas perdre le sien.
     public function __invoke(AssignRoleDTO $dto): User
     {
-        return DB::transaction(function () use ($dto): User {
+        $user = DB::transaction(function () use ($dto): User {
             // Verrou d'abord, lecture ensuite : deux changements de rôle simultanés (sur le même compte, ou deux admins
             // qui se retirent le rôle) passent l'un après l'autre et chacun lit des rôles à jour
             $this->users->lockRoleChanges();
@@ -40,5 +44,10 @@ readonly class AssignRoleAction
 
             return $this->users->findWithRolesById($dto->userId);
         });
+
+        // Les droits du compte suivent son rôle (KAN-114)
+        $this->rights->forget();
+
+        return $user;
     }
 }

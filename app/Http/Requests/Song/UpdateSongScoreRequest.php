@@ -5,12 +5,13 @@ namespace App\Http\Requests\Song;
 use App\Repositories\SongRepository;
 use Illuminate\Foundation\Http\FormRequest;
 
-// Masquer ou montrer une partition (KAN-100, admin) : `is_masked`. Une partition masquée n'est montrée qu'à l'admin
+// Masquer ou montrer une partition (KAN-100) : `is_masked`. Une partition masquée n'est montrée qu'aux comptes qui ont le droit
+// « déposer des partitions » (KAN-114)
 class UpdateSongScoreRequest extends FormRequest
 {
     public function authorize(SongRepository $songs): bool
     {
-        return $this->user()->can('update', $songs->findById((int) $this->route('song')));
+        return $this->user()->can('manageScores', $songs->findById((int) $this->route('song')));
     }
 
     public function rules(): array

@@ -5,8 +5,10 @@ namespace App\Providers;
 use App\Models\UserProfile;
 use App\Policies\MemberProfilePolicy;
 use App\Policies\RankingPolicy;
+use App\Policies\RightsPolicy;
 use App\Repositories\MassRepository;
 use App\Repositories\UserRepository;
+use App\Services\UserRightsService;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route;
@@ -20,7 +22,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Droits des comptes (KAN-114) : une instance par requête (et par tâche de la file), qui garde les droits déjà lus
+        $this->app->scoped(UserRightsService::class);
     }
 
     /**
@@ -36,6 +39,9 @@ class AppServiceProvider extends ServiceProvider
 
         // KAN-3 : classements, sans modèle propre (routes `/api/rankings`)
         Gate::define('view-rankings', [RankingPolicy::class, 'view']);
+
+        // KAN-114 : écran « Commissions et droits », sans modèle propre (routes `/api/commissions` et `/api/roles`)
+        Gate::define('manage-rights', [RightsPolicy::class, 'manage']);
 
         // KAN-105 : les adresses des messes portent leur UUID (`/api/masses/{mass}`). Il est traduit en identifiant avant le
         // contrôleur, qui, avec les requêtes et les actions, travaille toujours sur l'identifiant. La traduction ne lève

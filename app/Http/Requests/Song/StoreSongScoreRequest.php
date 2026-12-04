@@ -15,7 +15,7 @@ class StoreSongScoreRequest extends FormRequest
     // Le chant est lu ici (404 s'il n'existe pas) ; le rôle est déjà contrôlé avec la classe par la route (403 avant tout 404)
     public function authorize(SongRepository $songs): bool
     {
-        return $this->user()->can('update', $songs->findById((int) $this->route('song')));
+        return $this->user()->can('manageScores', $songs->findById((int) $this->route('song')));
     }
 
     public function rules(): array

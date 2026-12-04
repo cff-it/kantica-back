@@ -1,0 +1,30 @@
+meta {
+  name: delete
+  type: http
+  seq: 8
+}
+
+delete {
+  url: {{baseUrl}}/commissions/{{commissionId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("commission supprimée", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Suppression d'une commission (KAN-114), admin seulement : ses membres la quittent et perdent ses droits (ceux de leur
+  rôle et de leurs autres commissions restent). 404 pour une commission inconnue.
+}

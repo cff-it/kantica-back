@@ -34,9 +34,11 @@ class SongDetailResource extends JsonResource
                 'last_sung'  => $usage->lastSung ? $this->entry($usage->lastSung) : null,
                 'history'    => array_map(fn (SongUseDTO $use) => $this->entry($use), $usage->history),
             ],
-            // La route exige un compte connecté ; sans compte (ressource sérialisée ailleurs), aucun droit
+            // La route exige un compte connecté ; sans compte (ressource sérialisée ailleurs), aucun droit. `update` : droit
+            // « gérer le répertoire » ; `manage_scores` : droit « déposer des partitions » (KAN-114)
             'can' => [
-                'update' => $request->user()?->can('update', $song) ?? false,
+                'update'        => $request->user()?->can('update', $song) ?? false,
+                'manage_scores' => $request->user()?->can('manageScores', $song) ?? false,
             ],
         ];
     }

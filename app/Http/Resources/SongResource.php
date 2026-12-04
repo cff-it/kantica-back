@@ -40,9 +40,10 @@ class SongResource extends JsonResource
                 'url'  => $link->url,
                 'type' => SongLinkKind::fromUrl($link->url)->value,
             ])->values()->all()),
-            // Partitions (KAN-100) : toutes pour l'admin (masquées comprises, `is_masked`), les autres pour les autres rôles
+            // Partitions (KAN-100) : toutes pour qui a le droit « déposer des partitions » (masquées comprises, `is_masked`,
+            // KAN-114 ; avant, l'admin), les autres pour les autres comptes
             'scores'     => $this->whenLoaded('scores', fn () => SongScoreResource::collection(
-                $this->scores->filter(fn (SongScore $score) => !$score->is_masked || $this->viewerIsAdmin($request))->values(),
+                $this->scores->filter(fn (SongScore $score) => !$score->is_masked || $this->viewerManagesScores($request))->values(),
             )),
             'sections'   => $this->whenLoaded('sections', fn () => $this->sectionsInOrder()),
             'created_at' => $this->created_at->toIso8601String(),
@@ -50,10 +51,11 @@ class SongResource extends JsonResource
         ];
     }
 
-    // L'admin voit les partitions masquées ; la ressource peut être servie hors d'une route protégée (aucun droit alors)
-    private function viewerIsAdmin(Request $request): bool
+    // Qui peut déposer des partitions voit les partitions masquées ; la ressource peut être servie hors d'une route protégée
+    // (aucun droit alors)
+    private function viewerManagesScores(Request $request): bool
     {
-        return $request->user()?->can('update', Song::class) ?? false;
+        return $request->user()?->can('manageScores', Song::class) ?? false;
     }
 
     /**

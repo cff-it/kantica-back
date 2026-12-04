@@ -1,0 +1,41 @@
+meta {
+  name: members
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/commissions/{{commissionId}}/members
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "member_ids": []
+  }
+}
+
+tests {
+  test("membres enregistrés", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.members).to.be.an("array");
+  });
+}
+
+docs {
+  Membres d'une commission (KAN-114), admin seulement : `member_ids`, la liste complète des identifiants de comptes (ceux
+  de `members/list`), qui remplace l'ancienne ; `[]` les retire tous. Un compte peut être dans plusieurs commissions.
+
+  - 422 « Membre inconnu : … » pour un compte hors de la liste de saisie des présences (actifs et en attente, sans le
+    compte administrateur originel), « Un membre est choisi deux fois. » pour un doublon ; 1000 membres au plus
+  - Réponse : la commission, comme une ligne de `list`
+}

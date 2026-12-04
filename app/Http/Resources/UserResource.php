@@ -2,8 +2,10 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Commission;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Str;
 
 class UserResource extends JsonResource
 {
@@ -24,6 +26,12 @@ class UserResource extends JsonResource
                 'default'    => $f->default,
             ])),
             'roles'      => $this->whenLoaded('roles', fn () => $this->roles->pluck('name')),
+            // Commissions du compte (KAN-114), par nom : fiche d'un membre
+            'commissions' => $this->whenLoaded('commissions', fn () => $this->commissions
+                ->sortBy(fn (Commission $commission) => [Str::ascii(Str::lower($commission->name)), $commission->id,])
+                ->values()
+                ->map(fn (Commission $commission) => ['id' => $commission->id, 'name' => $commission->name,])
+                ->all()),
             // Fiche de recensement (même format que GET /api/me/profile)
             'profile'    => $this->when(
                 $this->relationLoaded('profile') && $this->relationLoaded('firstnames'),

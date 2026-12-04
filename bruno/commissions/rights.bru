@@ -1,0 +1,42 @@
+meta {
+  name: rights
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{baseUrl}}/commissions/{{commissionId}}/rights
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "rights": ["manage_songs", "upload_scores"]
+  }
+}
+
+tests {
+  test("droits enregistrés dans l'ordre des droits", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.rights).to.eql(["manage_songs", "upload_scores"]);
+  });
+}
+
+docs {
+  Droits d'une commission (KAN-114), admin seulement : `rights`, la liste complète, qui remplace l'ancienne ; `[]` les
+  retire tous. Ses membres les ont en plus de ceux de leur rôle, dès la requête suivante.
+
+  Droits : `manage_songs` (gérer le répertoire), `upload_scores` (déposer des partitions), `edit_masses` (modifier les
+  messes), `configure_masses` (régler les messes : structure, heure habituelle, animateurs), `manage_members` (gérer les
+  membres), `manage_events` (gérer les événements), `record_attendances` (saisir les présences), `track_dues` (suivre les
+  cotisations). 422 « Ce droit n'existe pas. » ou « Un droit est choisi deux fois. ».
+}

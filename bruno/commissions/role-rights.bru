@@ -1,0 +1,39 @@
+meta {
+  name: role-rights
+  type: http
+  seq: 7
+}
+
+put {
+  url: {{baseUrl}}/roles/bureau/rights
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "rights": ["edit_masses", "configure_masses", "manage_members", "manage_events", "record_attendances", "track_dues"]
+  }
+}
+
+tests {
+  test("droits du bureau enregistrés", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.name).to.equal("bureau");
+    expect(res.body.data.editable).to.equal(true);
+  });
+}
+
+docs {
+  Droits du Bureau (`/roles/bureau/rights`) ou du Membre (`/roles/membre/rights`) (KAN-114), admin seulement : `rights`, la
+  liste complète, qui vaut pour tous les comptes de ce rôle dès la requête suivante. `admin` ou un autre nom : 404. Mêmes
+  règles que `rights` d'une commission. Le corps donné ici remet les droits de départ du Bureau.
+}
