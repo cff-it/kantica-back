@@ -10,7 +10,7 @@ use Illuminate\Validation\Rule;
 
 class ExportMembersRequest extends FormRequest
 {
-    // L'accès (Secrétaire et Admin) est contrôlé par la Policy sur la route
+    // L'accès (Bureau et Admin) est contrôlé par la Policy sur la route
     public function authorize(): bool
     {
         return true;

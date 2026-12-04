@@ -31,6 +31,7 @@ script:post-response {
   if (res.status === 201) {
     bru.setVar("token", res.body.token);
     bru.setVar("memberId", res.body.user.id);
+    bru.setVar("memberUuid", res.body.user.uuid);
   }
 }
 
@@ -38,7 +39,7 @@ docs {
   Étape 1 de l'inscription. Mot de passe : 8 caractères minimum, majuscule, minuscule,
   chiffre et caractère spécial. Limité à 5 requêtes par minute.
 
-  Enregistre `token`, `memberId` et `memberMail` en variables d'exécution (non écrites sur disque).
+  Enregistre `token`, `memberId`, `memberUuid` (adresses des membres et des comptes, KAN-113) et `memberMail` en variables d'exécution (non écrites sur disque).
 }
 
 tests {

@@ -40,7 +40,7 @@ class ListUsersImportsTest extends TestCase
 
         $this->seed(RoleSeeder::class);
 
-        $this->secretary = $this->member('Rakoto', 'Fanja', null, role: RoleName::Secretary);
+        $this->secretary = $this->member('Rakoto', 'Fanja', null, role: RoleName::Bureau);
     }
 
     public function test_a_secretary_lists_her_imports_from_the_newest_to_the_oldest(): void
@@ -133,7 +133,7 @@ class ListUsersImportsTest extends TestCase
     public function test_a_secretary_sees_only_her_own_imports(): void
     {
         $mine = $this->importOf($this->secretary);
-        $this->importOf($this->member('Andria', 'Lova', null, role: RoleName::Secretary));
+        $this->importOf($this->member('Andria', 'Lova', null, role: RoleName::Bureau));
         Sanctum::actingAs($this->secretary);
 
         $response = $this->getJson('/api/users/import')->assertOk();
@@ -145,7 +145,7 @@ class ListUsersImportsTest extends TestCase
     public function test_an_admin_sees_every_import_with_its_author(): void
     {
         $first = $this->importOf($this->secretary, createdAt: CarbonImmutable::parse('2026-11-10 08:00:00'));
-        $other = $this->member('Andria', 'Lova', null, role: RoleName::Secretary);
+        $other = $this->member('Andria', 'Lova', null, role: RoleName::Bureau);
         $second = $this->importOf($other, createdAt: CarbonImmutable::parse('2026-11-11 08:00:00'));
         Sanctum::actingAs($this->userWithRole(RoleName::Admin));
 
@@ -244,7 +244,7 @@ class ListUsersImportsTest extends TestCase
         $queriesForOneImport = count(DB::getQueryLog());
 
         foreach (['Andria', 'Razafy', 'Randria', 'Rabe',] as $lastName) {
-            $this->importOf($this->member($lastName, 'Lova', null, role: RoleName::Secretary));
+            $this->importOf($this->member($lastName, 'Lova', null, role: RoleName::Bureau));
         }
 
         DB::flushQueryLog();
@@ -304,7 +304,7 @@ class ListUsersImportsTest extends TestCase
     public function test_another_secretary_cannot_read_the_detail(): void
     {
         $import = $this->importOf($this->secretary);
-        Sanctum::actingAs($this->member('Andria', 'Lova', null, role: RoleName::Secretary));
+        Sanctum::actingAs($this->member('Andria', 'Lova', null, role: RoleName::Bureau));
 
         $this->getJson('/api/users/import/'.$import->id)->assertForbidden();
     }

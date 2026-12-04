@@ -45,7 +45,7 @@ class PublicMassFollowTest extends TestCase
         $this->postJson("/api/masses/{$this->mass->uuid}/parts", ['label' => 'Annonces', 'kind' => 'annonce', 'allows_song' => false, 'allows_text' => true,])->assertOk();
         $this->putJson("/api/masses/{$this->mass->uuid}/parts/{$this->part($this->mass, 'Annonces')->id}", ['text' => 'Répétition jeudi.',])->assertOk();
         // Un animateur (KAN-26) : un membre nommé, qui ne doit pas apparaître
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $this->putJson("/api/masses/{$this->mass->uuid}/animators", ['member_ids' => [$this->member->id,],])->assertOk();
         DB::table('masses')->where('id', $this->mass->id)->update(['status' => 'ready',]);
         $this->app['auth']->forgetGuards();

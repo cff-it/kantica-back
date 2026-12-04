@@ -149,7 +149,7 @@ class AnimationRankingTest extends TestCase
     {
         $mass = $this->mass('2026-11-22');
         $mialy = $this->member('Rabe', 'Mialy');
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->putJson("/api/masses/{$mass->uuid}/animators", ['member_ids' => [$mialy->id,],])->assertOk();
 
@@ -181,7 +181,7 @@ class AnimationRankingTest extends TestCase
 
     public function test_the_three_roles_read_the_ranking_but_not_an_account_without_role_nor_a_guest(): void
     {
-        foreach ([RoleName::Member, RoleName::Secretary, RoleName::Admin,] as $role) {
+        foreach ([RoleName::Member, RoleName::Bureau, RoleName::Admin,] as $role) {
             Sanctum::actingAs($this->userWithRole($role));
             $this->getJson('/api/rankings/animation')->assertOk();
         }

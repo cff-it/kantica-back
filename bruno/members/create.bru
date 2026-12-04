@@ -74,7 +74,7 @@ tests {
 docs {
   Ajoute un membre avec sa fiche complète : crée son compte (directement actif et vérifié, rôle `membre`) et toute sa fiche de
   recensement, puis lui envoie un mail d'invitation. Lancer d'abord `login-secretary` (token `secretaryToken`). Le token doit
-  appartenir à un compte actif et vérifié ayant le rôle `secretaire` ou `admin` (403 sinon, même avant la validation du payload).
+  appartenir à un compte actif et vérifié ayant le rôle `bureau` ou `admin` (403 sinon, même avant la validation du payload).
 
   Mêmes champs et mêmes validations que `members/update`, plus `mail` (obligatoire).
   Obligatoires : `mail`, `last_name`, `first_name`, `voice_group` (S, A, T ou B), `phone`, `birth_date` (jj/mm/aaaa), `birth_place`,

@@ -54,7 +54,7 @@ class ExportMembersTest extends TestCase
 
     public function test_a_secretary_can_export_the_members_as_csv(): void
     {
-        $this->actingAsRole(RoleName::Secretary);
+        $this->actingAsRole(RoleName::Bureau);
 
         $this->getJson(self::CSV_URL)
             ->assertOk()
@@ -72,7 +72,7 @@ class ExportMembersTest extends TestCase
     public function test_the_csv_lists_the_members_with_the_expected_columns(): void
     {
         $this->member('Ravélo', 'Hélène Marie', 'S', 'S1', '034 12 345 67', ['mail' => 'helene@example.com',]);
-        $this->actingAsRole(RoleName::Secretary);
+        $this->actingAsRole(RoleName::Bureau);
 
         $rows = $this->csvRows(self::CSV_URL);
 
@@ -86,7 +86,7 @@ class ExportMembersTest extends TestCase
     public function test_the_csv_is_opened_correctly_by_excel(): void
     {
         $this->member('Ravélo', 'Hélène', 'S');
-        $this->actingAsRole(RoleName::Secretary);
+        $this->actingAsRole(RoleName::Bureau);
 
         $content = $this->getJson(self::CSV_URL)->streamedContent();
 
@@ -102,7 +102,7 @@ class ExportMembersTest extends TestCase
         $this->member('Rakoto', 'Tojo', 'T');
         $this->member('Andry', 'Jean', 'S');
         $this->member('Mamy', 'Lova', 'A');
-        $this->actingAsRole(RoleName::Secretary);
+        $this->actingAsRole(RoleName::Bureau);
 
         $this->assertSame(
             ['Andry', 'Mamy', 'Rakoto', 'Zafy',],
@@ -112,7 +112,7 @@ class ExportMembersTest extends TestCase
 
     public function test_a_member_without_profile_is_exported_with_empty_voice_and_phone(): void
     {
-        $secretary = $this->actingAsRole(RoleName::Secretary);
+        $secretary = $this->actingAsRole(RoleName::Bureau);
 
         $rows = $this->csvRows(self::CSV_URL);
 
@@ -123,7 +123,7 @@ class ExportMembersTest extends TestCase
     {
         $this->member('Andry', 'Jean', 'S');
         $this->member('Attente', 'Lova', 'S', attributes: ['status' => UserStatus::Pending,]);
-        $this->actingAsRole(RoleName::Secretary);
+        $this->actingAsRole(RoleName::Bureau);
 
         $this->assertSame(['Andry', 'Zafy',], $this->lastNames($this->csvRows(self::CSV_URL)));
     }
@@ -156,7 +156,7 @@ class ExportMembersTest extends TestCase
     {
         $this->member('=SUM(A1)', '@cmd', 'S', phone: '+1+1', attributes: ['mail' => 'formula@example.com',]);
         $this->member('Andry', 'Jean', 'S', phone: '+261 34 00 000 00', attributes: ['mail' => 'phone@example.com',]);
-        $this->actingAsRole(RoleName::Secretary);
+        $this->actingAsRole(RoleName::Bureau);
 
         $rows = array_column($this->csvRows(self::CSV_URL), null, 5);
 
@@ -175,7 +175,7 @@ class ExportMembersTest extends TestCase
         $this->member('Mamy', 'Lova', 'A', 'A1');
         $this->member('Rakoto', 'Tojo', 'A', 'A2');
         $this->member('Soa', 'Hery', 'T');
-        $this->actingAsRole(RoleName::Secretary);
+        $this->actingAsRole(RoleName::Bureau);
 
         $rows = $this->csvRows(self::CSV_URL.'&voice=A');
 
@@ -188,7 +188,7 @@ class ExportMembersTest extends TestCase
         $this->member('Mamy', 'Lova', 'A');
         $this->member('Rakoto', 'Tojo', 'T');
         $this->member('Soa', 'Hery', 'B');
-        $this->actingAsRole(RoleName::Secretary);
+        $this->actingAsRole(RoleName::Bureau);
 
         $this->assertSame(
             ['Andry', 'Mamy', 'Rakoto', 'Soa', 'Zafy',],
@@ -200,7 +200,7 @@ class ExportMembersTest extends TestCase
     {
         $this->member('Andry', 'Jean', 'S');
         $this->member('Mamy', 'Lova', 'A');
-        $this->actingAsRole(RoleName::Secretary);
+        $this->actingAsRole(RoleName::Bureau);
 
         $this->assertSame(
             ['Andry', 'Mamy', 'Zafy',],
@@ -211,7 +211,7 @@ class ExportMembersTest extends TestCase
     public function test_a_voice_without_member_gives_a_csv_with_only_the_header(): void
     {
         $this->member('Andry', 'Jean', 'S');
-        $this->actingAsRole(RoleName::Secretary);
+        $this->actingAsRole(RoleName::Bureau);
 
         $rows = $this->csvRows(self::CSV_URL.'&voice=B');
 
@@ -222,7 +222,7 @@ class ExportMembersTest extends TestCase
 
     public function test_a_secretary_can_export_the_members_as_xlsx(): void
     {
-        $this->actingAsRole(RoleName::Secretary);
+        $this->actingAsRole(RoleName::Bureau);
 
         $response = $this->getJson(self::XLSX_URL)
             ->assertOk()
@@ -243,7 +243,7 @@ class ExportMembersTest extends TestCase
     public function test_the_xlsx_lists_the_members_with_the_expected_columns(): void
     {
         $this->member('Ravélo', 'Hélène Marie', 'S', 'S1', '034 12 345 67', ['mail' => 'helene@example.com',]);
-        $this->actingAsRole(RoleName::Secretary);
+        $this->actingAsRole(RoleName::Bureau);
 
         $rows = $this->xlsxRows(self::XLSX_URL);
 
@@ -256,7 +256,7 @@ class ExportMembersTest extends TestCase
 
     public function test_the_xlsx_has_a_single_sheet_named_members(): void
     {
-        $this->actingAsRole(RoleName::Secretary);
+        $this->actingAsRole(RoleName::Bureau);
 
         $zip = new ZipArchive();
         $zip->open($this->downloadXlsx(self::XLSX_URL));
@@ -271,7 +271,7 @@ class ExportMembersTest extends TestCase
         $this->member('Andry', 'Jean', 'S');
         $this->member('Mamy', 'Lova', 'A', 'A1');
         $this->member('Attente', 'Sarobidy', 'A', attributes: ['status' => UserStatus::Pending,]);
-        $this->actingAsRole(RoleName::Secretary);
+        $this->actingAsRole(RoleName::Bureau);
 
         // Tri par nom, comptes en attente exclus
         $this->assertSame(
@@ -288,7 +288,7 @@ class ExportMembersTest extends TestCase
     public function test_values_typed_by_members_are_never_formulas_in_the_xlsx(): void
     {
         $this->member('=SUM(A1)', '@cmd', 'S', phone: '+1+1', attributes: ['mail' => 'formula@example.com',]);
-        $this->actingAsRole(RoleName::Secretary);
+        $this->actingAsRole(RoleName::Bureau);
         $path = $this->downloadXlsx(self::XLSX_URL);
 
         // Les valeurs sont conservées telles quelles : ce sont des textes, pas des formules
@@ -309,7 +309,7 @@ class ExportMembersTest extends TestCase
     public function test_a_secretary_can_export_the_members_as_pdf(): void
     {
         $this->member('Ravélo', 'Hélène', 'S');
-        $this->actingAsRole(RoleName::Secretary);
+        $this->actingAsRole(RoleName::Bureau);
 
         $response = $this->getJson('/api/members/export?format=pdf')
             ->assertOk()
@@ -336,7 +336,7 @@ class ExportMembersTest extends TestCase
         });
         $this->member('Andry', 'Jean', 'S');
         $this->member('Mamy', 'Lova', 'A');
-        $this->actingAsRole(RoleName::Secretary);
+        $this->actingAsRole(RoleName::Bureau);
 
         $this->getJson('/api/members/export?format=pdf')->assertOk();
         $this->getJson('/api/members/export?format=pdf&voice=A')->assertOk();
@@ -394,7 +394,7 @@ class ExportMembersTest extends TestCase
     public function test_a_pending_secretary_cannot_export_the_members(): void
     {
         $secretary = User::factory()->pending()->create();
-        $secretary->assignRole(RoleName::Secretary->value);
+        $secretary->assignRole(RoleName::Bureau->value);
         Sanctum::actingAs($secretary);
 
         $this->getJson(self::CSV_URL)
@@ -406,7 +406,7 @@ class ExportMembersTest extends TestCase
 
     public function test_the_format_is_required(): void
     {
-        $this->actingAsRole(RoleName::Secretary);
+        $this->actingAsRole(RoleName::Bureau);
 
         $this->getJson('/api/members/export')
             ->assertUnprocessable()
@@ -415,7 +415,7 @@ class ExportMembersTest extends TestCase
 
     public function test_an_unknown_format_is_refused(): void
     {
-        $this->actingAsRole(RoleName::Secretary);
+        $this->actingAsRole(RoleName::Bureau);
 
         $this->getJson('/api/members/export?format=docx')
             ->assertUnprocessable()
@@ -424,7 +424,7 @@ class ExportMembersTest extends TestCase
 
     public function test_an_unknown_voice_is_refused(): void
     {
-        $this->actingAsRole(RoleName::Secretary);
+        $this->actingAsRole(RoleName::Bureau);
 
         $this->getJson(self::CSV_URL.'&voice=X')
             ->assertUnprocessable()

@@ -242,7 +242,7 @@ readonly class AnalyzeUsersImportAction
                     if ($columns === null) {
                         if (array_filter($cells, fn (string $cell): bool => $cell !== '') !== []) {
                             $columns = $this->mapColumns($cells);
-                            // Colonnes que l'import ne reprend pas : le front peut les signaler à la secrétaire
+                            // Colonnes que l'import ne reprend pas : le front peut les signaler au bureau
                             $ignored = array_values(array_filter(
                                 $cells,
                                 fn (string $header, int $index): bool => $header !== '' && !isset($columns[$index]),

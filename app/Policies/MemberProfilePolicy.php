@@ -35,6 +35,6 @@ class MemberProfilePolicy
 
     private function manages(User $user): bool
     {
-        return $user->hasRole([RoleName::Admin->value, RoleName::Secretary->value,]);
+        return $user->hasRole([RoleName::Admin->value, RoleName::Bureau->value,]);
     }
 }

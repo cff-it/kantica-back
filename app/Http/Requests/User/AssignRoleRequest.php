@@ -29,7 +29,7 @@ class AssignRoleRequest extends FormRequest
     {
         return [
             'role.required' => 'Le rôle est obligatoire.',
-            'role.enum'     => 'Le rôle doit être admin, secretaire ou membre.',
+            'role.enum'     => 'Le rôle doit être admin, bureau ou membre.',
         ];
     }
 

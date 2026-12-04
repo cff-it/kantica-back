@@ -13,7 +13,7 @@ class MassSettingPolicy
     // Formulaire d'un chant, filtre du répertoire, fiche : les trois rôles, comme le répertoire
     public function viewAny(User $user): bool
     {
-        return $user->hasRole([RoleName::Admin->value, RoleName::Secretary->value, RoleName::Member->value,]);
+        return $user->hasRole([RoleName::Admin->value, RoleName::Bureau->value, RoleName::Member->value,]);
     }
 
     public function view(User $user, ?MassSetting $massSetting = null): bool

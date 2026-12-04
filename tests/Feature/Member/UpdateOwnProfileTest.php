@@ -409,7 +409,7 @@ class UpdateOwnProfileTest extends TestCase
     public function test_a_validated_secretary_cannot_change_their_own_voice(): void
     {
         $user = $this->actingAsValidatedMemberWithProfile();
-        $user->assignRole(RoleName::Secretary->value);
+        $user->assignRole(RoleName::Bureau->value);
 
         $this->putJson('/api/me/profile', [...self::PAYLOAD, 'voice_group' => 'S', 'voice' => 'S1',])
             ->assertUnprocessable()

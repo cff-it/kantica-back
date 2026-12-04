@@ -28,9 +28,9 @@ class ValidateMemberTest extends TestCase
     public function test_a_secretary_can_validate_a_pending_member(): void
     {
         $member = $this->pendingMember();
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->postJson("/api/members/{$member->id}/validate")
+        $this->postJson("/api/members/{$member->uuid}/validate")
             ->assertOk()
             ->assertJsonPath('data.status', UserStatus::Active->value);
 
@@ -43,7 +43,7 @@ class ValidateMemberTest extends TestCase
         $member = $this->pendingMember();
         Sanctum::actingAs($this->userWithRole(RoleName::Admin));
 
-        $this->postJson("/api/members/{$member->id}/validate")->assertOk();
+        $this->postJson("/api/members/{$member->uuid}/validate")->assertOk();
 
         $this->assertSame(UserStatus::Active, $member->refresh()->status);
     }
@@ -53,7 +53,7 @@ class ValidateMemberTest extends TestCase
         $member = $this->pendingMember();
         Sanctum::actingAs($this->userWithRole(RoleName::Member));
 
-        $this->postJson("/api/members/{$member->id}/validate")->assertForbidden();
+        $this->postJson("/api/members/{$member->uuid}/validate")->assertForbidden();
 
         $this->assertSame(UserStatus::Pending, $member->refresh()->status);
         Notification::assertNothingSent();
@@ -63,9 +63,9 @@ class ValidateMemberTest extends TestCase
     {
         $member = User::factory()->create();
         $member->assignRole(RoleName::Member->value);
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->postJson("/api/members/{$member->id}/validate")
+        $this->postJson("/api/members/{$member->uuid}/validate")
             ->assertOk()
             ->assertJsonPath('data.status', UserStatus::Active->value);
 
@@ -74,26 +74,26 @@ class ValidateMemberTest extends TestCase
 
     public function test_validating_an_unknown_member_returns_404(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->postJson('/api/members/999999/validate')->assertNotFound();
+        $this->postJson('/api/members/00000000-0000-4000-8000-000000000000/validate')->assertNotFound();
     }
 
     public function test_a_guest_cannot_validate_an_account(): void
     {
         $member = $this->pendingMember();
 
-        $this->postJson("/api/members/{$member->id}/validate")->assertUnauthorized();
+        $this->postJson("/api/members/{$member->uuid}/validate")->assertUnauthorized();
     }
 
     public function test_a_pending_secretary_cannot_validate_an_account(): void
     {
         $member = $this->pendingMember();
         $secretary = User::factory()->pending()->create();
-        $secretary->assignRole(RoleName::Secretary->value);
+        $secretary->assignRole(RoleName::Bureau->value);
         Sanctum::actingAs($secretary);
 
-        $this->postJson("/api/members/{$member->id}/validate")
+        $this->postJson("/api/members/{$member->uuid}/validate")
             ->assertForbidden()
             ->assertJsonPath('code', EnsureAccountIsActive::ERROR_CODE);
 
@@ -106,13 +106,13 @@ class ValidateMemberTest extends TestCase
 
         Sanctum::actingAs($member);
         $this->getJson('/api/me')->assertOk();
-        $this->postJson("/api/members/{$member->id}/validate")->assertForbidden();
+        $this->postJson("/api/members/{$member->uuid}/validate")->assertForbidden();
 
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
-        $this->postJson("/api/members/{$member->id}/validate")->assertOk();
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
+        $this->postJson("/api/members/{$member->uuid}/validate")->assertOk();
 
         Sanctum::actingAs($member->refresh());
-        $this->postJson("/api/members/{$member->id}/validate")
+        $this->postJson("/api/members/{$member->uuid}/validate")
             ->assertForbidden()
             ->assertJsonMissingPath('code');
     }

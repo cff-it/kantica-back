@@ -15,7 +15,7 @@ class MemberReferenceSeeder extends MemberScenarioSeeder
     protected function members(): void
     {
         // Comptes qui agissent dans les scénarios. La secrétaire et l'admin sont aussi des choristes de la liste
-        $this->member('secretaire', 'Ratsimba', 'Sarah', 'A', role: RoleName::Secretary, phone: '034 10 000 01');
+        $this->member('secretaire', 'Ratsimba', 'Sarah', 'A', role: RoleName::Bureau, phone: '034 10 000 01');
         $this->member('admin', 'Randria', 'Tojo', 'B', role: RoleName::Admin, phone: '034 10 000 02');
         $this->member('membre', 'Ravelo', 'Soa', 'S', phone: '034 10 000 03');
         // A5 : secrétaire dont le compte n'est pas encore validé
@@ -24,7 +24,7 @@ class MemberReferenceSeeder extends MemberScenarioSeeder
             lastName: 'Ravoavy',
             firstNames: 'Mamy',
             voiceGroup: null,
-            role: RoleName::Secretary,
+            role: RoleName::Bureau,
             status: UserStatus::Pending,
         );
 

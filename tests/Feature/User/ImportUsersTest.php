@@ -107,7 +107,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_secretary_can_preview_a_valid_file(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([
             self::HEADER,
@@ -142,7 +142,7 @@ class ImportUsersTest extends TestCase
 
     public function test_the_preview_writes_nothing(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $usersBefore = User::count();
 
         $this->previewFile([self::HEADER, $this->validRow(),])->assertOk();
@@ -155,7 +155,7 @@ class ImportUsersTest extends TestCase
 
     public function test_invalid_rows_are_reported_with_their_excel_line_and_a_clear_message(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $rows = [self::HEADER,];
 
         // Lignes 2 à 16 : toutes valides sauf la 7 (voix inconnue) et la 15 (email manquant)
@@ -179,7 +179,7 @@ class ImportUsersTest extends TestCase
 
     public function test_line_numbers_follow_excel_when_the_file_has_blank_rows(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([
             self::HEADER,
@@ -195,7 +195,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_row_with_several_problems_lists_them_all(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([self::HEADER, ['', 'Nivo', 'X', '', 'pas-un-email',],])
             ->assertOk()
@@ -208,7 +208,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_row_without_any_name_has_a_null_name(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([self::HEADER, ['', '', 'S', '', 'sans-nom@example.com',],])
             ->assertOk()
@@ -218,7 +218,7 @@ class ImportUsersTest extends TestCase
 
     public function test_each_required_field_is_checked(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([
             self::HEADER,
@@ -239,7 +239,7 @@ class ImportUsersTest extends TestCase
 
     public function test_too_long_values_are_rejected(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([
             self::HEADER,
@@ -255,7 +255,7 @@ class ImportUsersTest extends TestCase
 
     public function test_the_voice_is_accepted_whatever_its_case_and_surrounding_spaces(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([
             self::HEADER,
@@ -270,7 +270,7 @@ class ImportUsersTest extends TestCase
 
     public function test_only_the_four_voice_groups_are_accepted(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([
             self::HEADER,
@@ -285,7 +285,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_duplicate_email_inside_the_file_is_an_error_on_the_later_row(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([
             self::HEADER,
@@ -302,7 +302,7 @@ class ImportUsersTest extends TestCase
 
     public function test_an_invalid_row_does_not_reserve_its_email(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([
             self::HEADER,
@@ -317,7 +317,7 @@ class ImportUsersTest extends TestCase
 
     public function test_an_existing_account_is_skipped_whatever_the_case_of_the_email(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         User::factory()->create(['mail' => 'fanja@example.com', 'last_name' => 'Rakoto',]);
 
         $this->previewFile([
@@ -339,7 +339,7 @@ class ImportUsersTest extends TestCase
 
     public function test_an_existing_account_stored_with_a_mixed_case_email_is_still_found(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         User::factory()->create(['mail' => 'Fanja@Example.com',]);
 
         $this->previewFile([self::HEADER, ['Rakoto', 'Fanja', 'S', '', 'fanja@example.com',],])
@@ -353,7 +353,7 @@ class ImportUsersTest extends TestCase
         string $lastName,
         string $firstName,
     ): void {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([
             self::HEADER,
@@ -382,7 +382,7 @@ class ImportUsersTest extends TestCase
 
     public function test_the_same_first_name_with_another_last_name_is_not_a_duplicate(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([
             self::HEADER,
@@ -396,7 +396,7 @@ class ImportUsersTest extends TestCase
 
     public function test_the_email_message_comes_first_when_the_email_and_the_name_are_both_duplicated(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([
             self::HEADER,
@@ -409,7 +409,7 @@ class ImportUsersTest extends TestCase
 
     public function test_an_existing_member_with_the_same_name_is_skipped_even_with_another_email(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $this->existingMember('ancien@example.com', 'Rakoto', ['Hélène Marie',]);
 
         $this->previewFile([
@@ -430,7 +430,7 @@ class ImportUsersTest extends TestCase
 
     public function test_an_existing_member_is_found_by_its_default_first_name_or_by_all_its_first_names(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $this->existingMember('ancien@example.com', 'Rakoto', ['Fanja', 'Marie',]);
 
         // Prénom par défaut seul, puis tous les prénoms : doublons ; « Marie » seul : un autre membre
@@ -450,7 +450,7 @@ class ImportUsersTest extends TestCase
 
     public function test_an_existing_member_with_another_last_name_is_not_a_duplicate(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $this->existingMember('ancien@example.com', 'Rabe', ['Fanja',]);
 
         $this->previewFile([self::HEADER, ['Rakoto', 'Fanja', 'S', '', 'nouveau@example.com',],])
@@ -461,7 +461,7 @@ class ImportUsersTest extends TestCase
 
     public function test_importing_a_member_whose_name_already_exists_creates_nothing_and_changes_nothing(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $existing = $this->existingMember('ancien@example.com', 'Rakoto', ['Fanja',]);
         $usersBefore = User::count();
 
@@ -477,7 +477,7 @@ class ImportUsersTest extends TestCase
 
     public function test_the_columns_can_be_in_any_order_with_any_case_accents_or_synonyms(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([
             ['E-mail', 'VOIX', 'prenoms', 'nom', 'TÉLÉPHONE', 'Commentaire',],
@@ -491,7 +491,7 @@ class ImportUsersTest extends TestCase
 
     public function test_the_phone_column_is_optional(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([
             ['Nom', 'Prénom', 'Voix', 'Email',],
@@ -503,7 +503,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_file_exported_by_the_members_export_can_be_read_back(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([
             ['Nom', 'Prénoms', 'Voix', 'Voix précise', 'Téléphone', 'Email',],
@@ -515,7 +515,7 @@ class ImportUsersTest extends TestCase
 
     public function test_the_voice_is_accepted_by_name_whatever_the_case_and_accents(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([
             self::HEADER,
@@ -538,7 +538,7 @@ class ImportUsersTest extends TestCase
 
     public function test_the_registration_form_export_is_read_as_is(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([
             self::FORM_HEADER,
@@ -564,7 +564,7 @@ class ImportUsersTest extends TestCase
 
     public function test_the_registration_form_export_is_imported_with_split_names_and_the_members_own_phone(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->importFile([
             self::FORM_HEADER,
@@ -591,7 +591,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_full_name_that_cannot_be_split_is_reported_with_its_raw_value(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([
             ['Nom et prénom(s)', 'Voix', 'Email',],
@@ -617,7 +617,7 @@ class ImportUsersTest extends TestCase
 
     public function test_the_last_name_can_also_come_last_in_the_full_name(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([
             ['Nom et prénom(s)', 'Voix', 'Email',],
@@ -630,7 +630,7 @@ class ImportUsersTest extends TestCase
 
     public function test_separate_name_columns_win_over_the_full_name_column(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([
             ['Nom et prénom(s)', 'Nom', 'Prénom', 'Voix', 'Email',],
@@ -644,7 +644,7 @@ class ImportUsersTest extends TestCase
 
     public function test_missing_columns_are_named_when_the_file_has_a_full_name_column(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([['Nom et prénom(s)', 'Téléphone',], ['RAKOTO Fanja', '034',],])
             ->assertUnprocessable()
@@ -653,7 +653,7 @@ class ImportUsersTest extends TestCase
 
     public function test_unreadable_recensement_information_is_a_warning_and_does_not_block_the_row(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([
             self::FORM_HEADER,
@@ -677,7 +677,7 @@ class ImportUsersTest extends TestCase
 
     public function test_the_columns_that_are_not_imported_are_listed(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([self::FORM_HEADER, $this->formRow('RAKOTO Exemple', 'rakoto@example.com', '034 00 000 01', 'Ténor'),])
             ->assertOk()
@@ -686,7 +686,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_file_with_the_short_columns_has_no_ignored_column_and_no_warning(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([self::HEADER, $this->validRow(),])
             ->assertOk()
@@ -697,7 +697,7 @@ class ImportUsersTest extends TestCase
 
     public function test_recensement_values_too_long_for_their_column_are_rejected(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([
             self::FORM_HEADER,
@@ -719,7 +719,7 @@ class ImportUsersTest extends TestCase
 
     public function test_missing_required_columns_are_named(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([['Nom', 'Téléphone',], ['Rakoto', '034',],])
             ->assertUnprocessable()
@@ -729,7 +729,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_file_without_data_rows_is_refused(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([self::HEADER,])
             ->assertUnprocessable()
@@ -742,7 +742,7 @@ class ImportUsersTest extends TestCase
 
     public function test_an_empty_workbook_is_refused(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([])
             ->assertUnprocessable()
@@ -751,7 +751,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_file_over_the_row_limit_is_refused(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $rows = [self::HEADER,];
 
         for ($i = 1; $i <= AnalyzeUsersImportAction::MAX_ROWS + 1; $i++) {
@@ -765,7 +765,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_file_at_the_row_limit_is_accepted(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $rows = [self::HEADER,];
 
         for ($i = 1; $i <= AnalyzeUsersImportAction::MAX_ROWS; $i++) {
@@ -779,7 +779,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_corrupted_file_named_xlsx_is_refused_with_a_clear_message(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->postJson('/api/users/import/preview', [
             'file' => UploadedFile::fake()->createWithContent('membres.xlsx', 'ceci n\'est pas un classeur'),
@@ -790,7 +790,7 @@ class ImportUsersTest extends TestCase
 
     public function test_the_file_is_required(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->postJson('/api/users/import/preview')
             ->assertUnprocessable()
@@ -799,7 +799,7 @@ class ImportUsersTest extends TestCase
 
     public function test_only_xlsx_files_are_accepted(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         foreach (['membres.csv', 'membres.xls', 'membres.pdf',] as $name) {
             $this->postJson('/api/users/import/preview', [
@@ -812,7 +812,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_file_over_5_mb_is_refused(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->postJson('/api/users/import/preview', [
             'file' => UploadedFile::fake()->create('membres.xlsx', 6000),
@@ -825,7 +825,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_secretary_imports_the_valid_rows(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->importFile([
             self::HEADER,
@@ -853,7 +853,7 @@ class ImportUsersTest extends TestCase
 
     public function test_the_whole_registration_form_row_is_saved_in_the_existing_tables(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->importFile([
             self::FORM_HEADER,
@@ -923,7 +923,7 @@ class ImportUsersTest extends TestCase
 
     public function test_complete_dates_are_saved_with_the_day_precision(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->importFile([
             self::FORM_HEADER,
@@ -947,7 +947,7 @@ class ImportUsersTest extends TestCase
 
     public function test_partial_dates_are_saved_with_their_precision(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->importFile([
             self::FORM_HEADER,
@@ -989,7 +989,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_partial_birth_date_is_still_not_saved_and_is_reported(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->importFile([
             self::FORM_HEADER,
@@ -1010,7 +1010,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_row_with_unreadable_information_is_created_without_it_and_reported(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->importFile([
             self::FORM_HEADER,
@@ -1038,7 +1038,7 @@ class ImportUsersTest extends TestCase
 
     public function test_empty_or_dash_answers_create_no_extra_rows(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->importFile([
             self::FORM_HEADER,
@@ -1080,7 +1080,7 @@ class ImportUsersTest extends TestCase
 
     public function test_the_preview_downloads_no_photo(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([self::FORM_HEADER, $this->formRow('RAKOTO Exemple', 'rakoto@example.com', '034 00 000 01', 'Ténor'),])
             ->assertOk()
@@ -1092,7 +1092,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_private_drive_link_creates_the_member_without_the_photo_and_says_so(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $this->driveResponse = fn (): PromiseInterface => Http::response(
             '<html>Connexion Google</html>',
             200,
@@ -1116,7 +1116,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_drive_file_that_is_not_an_image_is_not_stored(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $this->driveResponse = fn (): PromiseInterface => Http::response('%PDF-1.4 ...', 200, ['Content-Type' => 'application/pdf',]);
 
         $this->importFile([self::FORM_HEADER, $this->photoRow('RAKOTO Exemple', 'rakoto@example.com'),])
@@ -1133,7 +1133,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_drive_file_that_cannot_be_found_is_reported(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $this->driveResponse = fn (): PromiseInterface => Http::response('', 404);
 
         $this->importFile([self::FORM_HEADER, $this->photoRow('RAKOTO Exemple', 'rakoto@example.com'),])
@@ -1149,7 +1149,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_download_that_fails_to_connect_does_not_stop_the_import(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $this->driveResponse = fn () => Http::failedConnection('Délai dépassé');
 
         $this->importFile([self::FORM_HEADER, $this->photoRow('RAKOTO Exemple', 'rakoto@example.com'),])
@@ -1165,7 +1165,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_link_that_is_not_google_drive_is_never_requested(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->importFile([
             self::FORM_HEADER,
@@ -1184,7 +1184,7 @@ class ImportUsersTest extends TestCase
 
     public function test_each_member_gets_their_own_photo(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->importFile([
             self::FORM_HEADER,
@@ -1216,7 +1216,7 @@ class ImportUsersTest extends TestCase
 
     public function test_imported_accounts_are_active_verified_members(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->importFile([self::HEADER, $this->validRow('fanja@example.com'),])->assertOk();
 
@@ -1228,20 +1228,20 @@ class ImportUsersTest extends TestCase
 
     public function test_an_imported_member_passes_the_active_account_check(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $this->importFile([self::HEADER, $this->validRow('fanja@example.com'),])->assertOk();
         $member = User::where('mail', 'fanja@example.com')->firstOrFail();
 
         // 403 de la Policy (rôle), sans le `code` du middleware `account.active` : le compte est bien actif
         Sanctum::actingAs($member);
-        $this->postJson("/api/members/{$member->id}/validate")
+        $this->postJson("/api/members/{$member->uuid}/validate")
             ->assertForbidden()
             ->assertJsonMissingPath('code');
     }
 
     public function test_imported_accounts_get_an_unknown_random_password(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->importFile([self::HEADER, $this->validRow('a@example.com'),])->assertOk();
 
@@ -1257,7 +1257,7 @@ class ImportUsersTest extends TestCase
 
     public function test_no_email_is_sent_to_the_imported_members(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->importFile([self::HEADER, $this->validRow(),])->assertOk();
 
@@ -1266,7 +1266,7 @@ class ImportUsersTest extends TestCase
 
     public function test_the_import_is_partial_invalid_rows_are_reported_and_the_others_created(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $usersBefore = User::count();
 
         $this->importFile([
@@ -1291,7 +1291,7 @@ class ImportUsersTest extends TestCase
 
     public function test_an_existing_account_is_left_untouched_and_reported_as_skipped(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $existing = User::factory()->create(['mail' => 'fanja@example.com', 'last_name' => 'Original',]);
 
         $this->importFile([
@@ -1312,7 +1312,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_duplicate_inside_the_file_creates_only_the_first_row(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->importFile([
             self::HEADER,
@@ -1328,7 +1328,7 @@ class ImportUsersTest extends TestCase
 
     public function test_importing_the_same_file_twice_creates_nothing_the_second_time(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $rows = [self::HEADER, $this->validRow('a@example.com', 'Alice'), $this->validRow('b@example.com', 'Bob'),];
 
         $this->importFile($rows)->assertOk()->assertJsonPath('data.created', 2);
@@ -1344,7 +1344,7 @@ class ImportUsersTest extends TestCase
 
     public function test_the_email_is_stored_in_lowercase_and_values_are_trimmed(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->importFile([self::HEADER, ["  Rakoto\u{00A0}", ' Fanja ', 's', ' 034 12 345 67 ', '  Fanja@Example.COM ',],])
             ->assertOk()
@@ -1358,7 +1358,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_phone_typed_as_a_number_is_stored_without_decimals(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->importFile([self::HEADER, ['Rakoto', 'Fanja', 'S', 341234567, 'fanja@example.com',],])
             ->assertOk()
@@ -1369,7 +1369,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_missing_phone_is_stored_as_null(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->importFile([self::HEADER, ['Rakoto', 'Fanja', 'S', '', 'fanja@example.com',],])->assertOk();
 
@@ -1378,7 +1378,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_file_without_any_valid_row_creates_nothing(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $usersBefore = User::count();
 
         $this->importFile([self::HEADER, ['Rakoto', 'Fanja', 'Mezzo', '', 'fanja@example.com',],])
@@ -1391,7 +1391,7 @@ class ImportUsersTest extends TestCase
 
     public function test_the_preview_gives_the_email_of_each_ready_row_in_lowercase(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([self::HEADER, $this->validRow('Fanja.Rak@Example.COM'),])
             ->assertOk()
@@ -1400,7 +1400,7 @@ class ImportUsersTest extends TestCase
 
     public function test_the_report_lists_the_created_members_but_not_the_skipped_nor_the_invalid_rows(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         User::factory()->create(['mail' => 'deja@example.com',]);
 
         $this->importFile([
@@ -1424,7 +1424,7 @@ class ImportUsersTest extends TestCase
 
     public function test_the_import_remembers_the_original_name_of_the_file(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $response = $this->postJson('/api/users/import', [
             'file' => $this->xlsx([self::HEADER, $this->validRow(),], 'membres-novembre.xlsx'),
@@ -1437,7 +1437,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_file_name_longer_than_255_characters_is_truncated(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $name = str_repeat('é', 300).'.xlsx';
 
         $response = $this->postJson('/api/users/import', [
@@ -1450,7 +1450,7 @@ class ImportUsersTest extends TestCase
 
     public function test_an_account_created_by_someone_else_during_the_import_is_reported_as_skipped(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->partialMock(UserRepository::class, function (MockInterface $mock): void {
             $mock->shouldReceive('createActive')
@@ -1469,7 +1469,7 @@ class ImportUsersTest extends TestCase
 
     public function test_the_import_refuses_an_invalid_file_before_writing_anything(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $usersBefore = User::count();
 
         $this->importFile([['Nom', 'Téléphone',], ['Rakoto', '034',],])->assertUnprocessable();
@@ -1481,7 +1481,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_secretary_can_download_the_template(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $response = $this->get('/api/users/import/template', ['Accept' => 'application/json',]);
 
@@ -1504,7 +1504,7 @@ class ImportUsersTest extends TestCase
 
     public function test_the_template_is_accepted_by_the_import_once_filled(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $headers = $this->readWorkbook($this->get('/api/users/import/template')->streamedContent())[0];
         $this->assertSame(self::FORM_HEADER, $headers);
@@ -1548,7 +1548,7 @@ class ImportUsersTest extends TestCase
     public function test_a_pending_secretary_cannot_use_the_import(): void
     {
         $secretary = User::factory()->pending()->create();
-        $secretary->assignRole(RoleName::Secretary->value);
+        $secretary->assignRole(RoleName::Bureau->value);
         Sanctum::actingAs($secretary);
         $usersBefore = User::count();
 
@@ -1564,7 +1564,7 @@ class ImportUsersTest extends TestCase
     public function test_the_import_is_queued_and_answers_202_with_its_progress(): void
     {
         Queue::fake();
-        $secretary = $this->userWithRole(RoleName::Secretary);
+        $secretary = $this->userWithRole(RoleName::Bureau);
         Sanctum::actingAs($secretary);
         $usersBefore = User::count();
 
@@ -1591,7 +1591,7 @@ class ImportUsersTest extends TestCase
 
     public function test_the_worker_imports_the_members_and_finishes_at_100_percent(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         // La file est synchrone en test : le traitement est déjà fini au retour du POST
         $this->postJson('/api/users/import', ['file' => $this->xlsx([self::HEADER, $this->validRow(),]),])
@@ -1607,7 +1607,7 @@ class ImportUsersTest extends TestCase
 
     public function test_the_uploaded_file_is_deleted_once_the_import_is_done(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $id = $this->postJson('/api/users/import', ['file' => $this->xlsx([self::HEADER, $this->validRow(),]),])
             ->assertStatus(202)
@@ -1620,7 +1620,7 @@ class ImportUsersTest extends TestCase
     public function test_a_file_that_cannot_be_read_is_refused_before_anything_is_queued(): void
     {
         Queue::fake();
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->postJson('/api/users/import', ['file' => $this->xlsx([['Nom', 'Téléphone',], ['Rakoto', '034',],]),])
             ->assertUnprocessable()
@@ -1633,7 +1633,7 @@ class ImportUsersTest extends TestCase
 
     public function test_the_progress_advances_while_the_photos_are_downloaded(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $seen = null;
 
         // Pendant le téléchargement du lot de photos, les deux comptes sont créés mais pas les photos : 2 étapes sur 4
@@ -1657,7 +1657,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_failed_photo_still_counts_as_a_finished_step(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $this->driveResponse = fn (): PromiseInterface => Http::response('', 404);
 
         $this->postJson('/api/users/import', ['file' => $this->xlsx([
@@ -1673,7 +1673,7 @@ class ImportUsersTest extends TestCase
 
     public function test_the_owner_can_read_the_progress_and_the_final_report(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $id = $this->postJson('/api/users/import', ['file' => $this->xlsx([self::HEADER, $this->validRow(),]),])
             ->json('data.id');
@@ -1690,12 +1690,12 @@ class ImportUsersTest extends TestCase
 
     public function test_only_the_owner_and_an_admin_can_read_an_import(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $id = $this->postJson('/api/users/import', ['file' => $this->xlsx([self::HEADER, $this->validRow(),]),])
             ->json('data.id');
 
         // Une autre secrétaire ne voit ni l'avancement ni les noms du rapport
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $this->getJson('/api/users/import/'.$id)->assertForbidden();
 
         Sanctum::actingAs($this->userWithRole(RoleName::Admin));
@@ -1706,7 +1706,7 @@ class ImportUsersTest extends TestCase
 
     public function test_a_member_and_a_guest_cannot_read_an_import(): void
     {
-        $import = $this->importOf($this->userWithRole(RoleName::Secretary));
+        $import = $this->importOf($this->userWithRole(RoleName::Bureau));
 
         $this->getJson('/api/users/import/'.$import->id)->assertUnauthorized();
 
@@ -1716,7 +1716,7 @@ class ImportUsersTest extends TestCase
 
     public function test_an_unknown_import_is_not_found(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->getJson('/api/users/import/999999')->assertNotFound();
         $this->getJson('/api/users/import/abc')->assertNotFound();
@@ -1729,7 +1729,7 @@ class ImportUsersTest extends TestCase
         int $processed,
         int $percent,
     ): void {
-        $owner = $this->userWithRole(RoleName::Secretary);
+        $owner = $this->userWithRole(RoleName::Bureau);
         Sanctum::actingAs($owner);
         $import = $this->importOf($owner, $status, $total, $processed);
 
@@ -1759,7 +1759,7 @@ class ImportUsersTest extends TestCase
     public function test_a_failed_job_marks_the_import_failed_and_deletes_the_file(): void
     {
         Queue::fake();
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $id = $this->postJson('/api/users/import', ['file' => $this->xlsx([self::HEADER, $this->validRow(),]),])
             ->assertStatus(202)
             ->json('data.id');
@@ -1783,7 +1783,7 @@ class ImportUsersTest extends TestCase
     public function test_a_finished_import_is_not_replayed_when_the_job_is_delivered_twice(): void
     {
         Queue::fake();
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $id = $this->postJson('/api/users/import', ['file' => $this->xlsx([self::HEADER, $this->validRow(),]),])
             ->json('data.id');
         $job = new ImportUsersJob($id);

@@ -68,8 +68,10 @@ Route::get('/scores/{score}/file', [SongScoreController::class, 'file'])
     ->middleware(['signed:relative', 'throttle:60,1',])
     ->name('scores.file');
 
-// Lien signé envoyé par email : ouvert sans token
+// Lien signé envoyé par email : ouvert sans token. `{user}` est l'UUID du compte depuis KAN-113 (traduit en identifiant
+// par `Route::bind`, puis le compte est chargé par la liaison implicite)
 Route::get('/email/verify/{user}/{hash}', [EmailVerificationController::class, 'verify'])
+    ->whereUuid('user')
     ->middleware(['signed', 'throttle:6,1',])
     ->name('verification.verify');
 
@@ -88,29 +90,33 @@ Route::middleware('auth:sanctum')->group(function () {
 // ── Routes réservées aux comptes validés ───────────────────────────────
 Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
 
-    // ── Fiches de recensement des membres (Secrétaire et Admin) ─────────
-    // whereNumber : `/members/export` (KAN-30) ne doit jamais être pris pour un identifiant
+    // ── Fiches de recensement des membres (Bureau et Admin) ─────────
+    // `{member}` est l'UUID du compte (KAN-113), traduit en identifiant avant le contrôleur (`Route::bind`,
+    // AppServiceProvider) ; une autre forme, le numéro compris, donne un 404. Chaque route contrôle le rôle avec la classe :
+    // 403 avant tout 404. La contrainte garde aussi `/members/export` (KAN-30) hors de la fiche
     Route::get('/members', [MemberController::class, 'index'])
         ->can('viewAny', UserProfile::class);
-    // Ajout d'un membre (KAN-89) : compte actif créé par la secrétaire ou l'admin, qui reçoit un mail d'invitation
+    // Ajout d'un membre (KAN-89) : compte actif créé par le bureau ou l'admin, qui reçoit un mail d'invitation
     Route::post('/members', [MemberController::class, 'store'])
         ->can('create', UserProfile::class);
     Route::get('/members/{member}', [MemberController::class, 'show'])
-        ->whereNumber('member')
+        ->whereUuid('member')
         ->can('view', UserProfile::class);
     Route::put('/members/{member}', [MemberController::class, 'update'])
-        ->whereNumber('member')
+        ->whereUuid('member')
         ->can('update', UserProfile::class);
     // Attribution de la voix seule (KAN-34, US-10) : la fiche complète n'est pas demandée
     Route::put('/members/{member}/voice', [MemberController::class, 'assignVoice'])
-        ->whereNumber('member')
+        ->whereUuid('member')
         ->can('update', UserProfile::class);
 
     // ── Validation des membres ──────────────────────────────────────────
+    // Policy appelée avec la classe (KAN-113) : le refus 403 passe avant tout 404, comme les autres routes des membres
     Route::post('/members/{member}/validate', [MemberController::class, 'validateAccount'])
-        ->can('validate', 'member');
+        ->whereUuid('member')
+        ->can('validate', User::class);
 
-    // ── Export de la liste des membres (Secrétaire et Admin) ────────────
+    // ── Export de la liste des membres (Bureau et Admin) ────────────
     Route::get('/members/export', [MemberController::class, 'export'])
         ->can('export', User::class);
 
@@ -194,8 +200,8 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
     });
 
     // ── Structure des messes ────────────────────────────────────────────
-    // Structure de la chorale (KAN-107) : ses éléments dans l'ordre, lus par les trois rôles, réglés par l'admin et la
-    // secrétaire (« Réglages des messes »), la liste complète d'un coup. Une nouvelle messe en recopie les éléments
+    // Structure de la chorale (KAN-107) : ses éléments dans l'ordre, lus par les trois rôles, réglés par l'admin et le
+    // bureau (« Réglages des messes »), la liste complète d'un coup. Une nouvelle messe en recopie les éléments
     Route::get('/mass-structure', [MassStructureController::class, 'index'])
         ->can('viewAny', MassPartType::class);
     Route::put('/mass-structure', [MassStructureController::class, 'update'])
@@ -203,7 +209,7 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
 
     // ── Réglages de la chorale ──────────────────────────────────────────
     // Heure habituelle des messes (KAN-106), proposée à la création d'une messe : lue par les trois rôles, réglée par l'admin
-    // et la secrétaire (« Réglages des messes »). Seules les clés envoyées changent
+    // et le bureau (« Réglages des messes »). Seules les clés envoyées changent
     Route::get('/choir-settings', [ChoirSettingsController::class, 'show'])
         ->can('viewAny', ChoirSetting::class);
     Route::patch('/choir-settings', [ChoirSettingsController::class, 'update'])
@@ -269,7 +275,7 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
             ->can('update', Mass::class);
         Route::put('/{mass}/parts/{part}/sections', [MassController::class, 'setSectionOrder'])
             ->can('update', Mass::class);
-        // Animateurs (KAN-26) : la secrétaire et l'admin choisissent les membres qui animent la messe (rôle de messe
+        // Animateurs (KAN-26) : le bureau et l'admin choisissent les membres qui animent la messe (rôle de messe
         // « Animation ») ; la réponse est la messe composée
         Route::put('/{mass}/animators', [MassController::class, 'setAnimators'])
             ->can('assignAnimators', Mass::class);
@@ -286,12 +292,12 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
 
     // ── Membres & rôles ─────────────────────────────────────────────────
     Route::prefix('users')->group(function () {
-        // Import Excel (KAN-31) : déclaré avant `/{user}` ; réservé à l'admin et à la secrétaire
+        // Import Excel (KAN-31) : déclaré avant `/{user}` ; réservé à l'admin et au bureau
         Route::prefix('import')->middleware('can:import,'.User::class)->group(function () {
             Route::get('/template', [UserImportController::class, 'template']);
             Route::post('/preview', [UserImportController::class, 'preview']);
             Route::post('/', [UserImportController::class, 'import']);
-            // Historique : l'admin voit tous les imports, la secrétaire les siens
+            // Historique : l'admin voit tous les imports, le bureau les siens
             Route::get('/', [UserImportController::class, 'index']);
             // Détail et suivi d'un import en tâche de fond : réservé à celui qui l'a lancé et à l'admin (UserImportPolicy)
             Route::get('/{userImport}', [UserImportController::class, 'show'])
@@ -299,25 +305,25 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
                 ->middleware('can:view,userImport');
         });
 
-        // Réservées à l'admin (KAN-35) : « Gestion des rôles » et comptes. Identifiants bruts et Policy appelée avec la
-        // classe : le refus 403 passe avant tout 404
+        // Réservées à l'admin (KAN-35) : « Gestion des rôles » et comptes. `{user}` est l'UUID du compte (KAN-113), traduit
+        // en identifiant avant le contrôleur ; Policy appelée avec la classe : le refus 403 passe avant tout 404
         Route::get('/', [UserController::class, 'index'])
             ->can('viewAny', User::class);
         Route::post('/', [UserController::class, 'store'])
             ->can('create', User::class);
         Route::get('/{user}', [UserController::class, 'show'])
-            ->whereNumber('user')
+            ->whereUuid('user')
             ->can('viewAny', User::class);
         // Un seul rôle par compte : remplace l'ancien POST /{user}/roles, qui ajoutait un rôle sans retirer les autres
         Route::put('/{user}/role', [UserController::class, 'assignRole'])
-            ->whereNumber('user')
+            ->whereUuid('user')
             ->can('assignRole', User::class);
     });
 
     // ── Événements ──────────────────────────────────────────────────────
     Route::prefix('events')->group(function () {
         Route::get('/', [EventController::class, 'index']);
-        // Création (KAN-12, « Nouvel événement ») : Secrétaire et Admin, Policy appelée avec la classe (403 avant tout)
+        // Création (KAN-12, « Nouvel événement ») : Bureau et Admin, Policy appelée avec la classe (403 avant tout)
         Route::post('/', [EventController::class, 'store'])->can('create', Event::class);
         // Choix de l'événement des présences (KAN-12) : à déclarer avant `/{event}`, qui n'a pas de contrainte numérique
         // et prendrait « attendance-overview » pour un identifiant
@@ -326,7 +332,7 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
         Route::get('/{event}', [EventController::class, 'show']);
         Route::post('/{event}/subscribe', [EventController::class, 'subscribe']);
         Route::post('/{event}/check-in', [EventController::class, 'checkIn']);
-        // Saisie des présences (KAN-12, US-11) : Secrétaire et Admin. Policy appelée avec la classe, sans événement : le
+        // Saisie des présences (KAN-12, US-11) : Bureau et Admin. Policy appelée avec la classe, sans événement : le
         // refus 403 passe avant tout 404 ; `{event}` limité à 18 chiffres (sous PHP_INT_MAX), comme `{song}`
         Route::get('/{event}/attendances', [EventController::class, 'attendances'])
             ->where('event', '[0-9]{1,18}')

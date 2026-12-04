@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Collection;
 
 class MemberRepository
 {
-    // Tous les membres recensés pour la liste de la secrétaire (US-08), comptes en attente compris.
+    // Tous les membres recensés pour la liste du bureau (US-08), comptes en attente compris.
     public function allRegistered(): Collection
     {
         return $this->registered()

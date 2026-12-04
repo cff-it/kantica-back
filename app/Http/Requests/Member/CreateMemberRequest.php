@@ -7,7 +7,7 @@ use App\Repositories\UserRepository;
 use Closure;
 
 /**
- * Ajout d'un membre par la secrétaire ou l'admin (KAN-89) : l'email du compte et la fiche de recensement complète, avec
+ * Ajout d'un membre par le bureau ou l'admin (KAN-89) : l'email du compte et la fiche de recensement complète, avec
  * les mêmes champs et les mêmes validations que la modification de fiche (voir MemberRecordRequest).
  *
  * L'email est l'identifiant de connexion : il est obligatoire ici et ne pourra plus être modifié ensuite. La photo n'est

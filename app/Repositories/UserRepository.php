@@ -15,7 +15,7 @@ class UserRepository
 {
     // Membres actifs triés par nom, éventuellement d'une seule voix. Ne font pas partie des membres : les comptes en
     // attente et le compte administrateur originel (compte technique, identifié par SUPER_ADMIN_MAIL).
-    // Requête commune à l'export et à la liste de la secrétaire (US-08).
+    // Requête commune à l'export et à la liste du bureau (US-08).
     public function members(?VoicePart $voice = null): Collection
     {
         $superAdminMail = config('kantica.super_admin.mail');
@@ -30,6 +30,19 @@ class UserRepository
             ->orderBy('last_name')
             ->orderBy('id')
             ->get();
+    }
+
+    // Identifiant du compte désigné par l'UUID d'une adresse (KAN-113), null s'il n'existe pas. Une valeur qui n'est pas un
+    // UUID n'est pas cherchée : sous PostgreSQL, la comparaison avec la colonne `uuid` finirait en erreur 500
+    public function idForUuid(string $uuid): ?int
+    {
+        if (!Str::isUuid($uuid)) {
+            return null;
+        }
+
+        $id = User::query()->where('uuid', Str::lower($uuid))->value('id');
+
+        return $id === null ? null : (int) $id;
     }
 
     // Compte seul, sans relation : pour vérifier qu'il existe (404 sinon) avant une écriture ciblée

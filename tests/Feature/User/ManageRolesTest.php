@@ -37,7 +37,7 @@ class ManageRolesTest extends TestCase
     public function test_an_admin_lists_the_accounts_with_their_role_and_the_counts_per_role(): void
     {
         $admin = $this->member('Andriamanana', 'Feno', 'T', role: RoleName::Admin);
-        $this->member('Rakotoarisoa', 'Lalaina', 'A', role: RoleName::Secretary);
+        $this->member('Rakotoarisoa', 'Lalaina', 'A', role: RoleName::Bureau);
         $this->member('Rabe', 'Mialy', 'S');
         $this->member('Rasoanaivo', 'Hanta', 'A', UserStatus::Pending);
         Sanctum::actingAs($admin);
@@ -45,7 +45,7 @@ class ManageRolesTest extends TestCase
         $this->getJson('/api/users')
             ->assertOk()
             ->assertJsonPath('meta.total', 4)
-            ->assertJsonPath('meta.role_counts', ['admin' => 1, 'secretaire' => 1, 'membre' => 2,])
+            ->assertJsonPath('meta.role_counts', ['admin' => 1, 'bureau' => 1, 'membre' => 2,])
             ->assertJsonPath('data.0.last_name', 'Andriamanana')
             ->assertJsonPath('data.0.first_name', 'Feno')
             ->assertJsonPath('data.0.role', 'admin')
@@ -53,7 +53,7 @@ class ManageRolesTest extends TestCase
             ->assertJsonPath('data.1.last_name', 'Rabe')
             ->assertJsonPath('data.1.role', 'membre')
             ->assertJsonPath('data.2.last_name', 'Rakotoarisoa')
-            ->assertJsonPath('data.2.role', 'secretaire')
+            ->assertJsonPath('data.2.role', 'bureau')
             ->assertJsonPath('data.3.status', 'pending')
             ->assertJsonStructure(['data' => [['id', 'mail', 'last_name', 'first_name', 'status', 'role',],],]);
     }
@@ -134,7 +134,7 @@ class ManageRolesTest extends TestCase
             ->assertJsonPath('meta.role_counts.admin', 1);
 
         // Protégé de la même façon au changement de rôle
-        $this->putJson("/api/users/{$original->id}/role", ['role' => 'membre',])->assertUnprocessable();
+        $this->putJson("/api/users/{$original->uuid}/role", ['role' => 'membre',])->assertUnprocessable();
     }
 
     public function test_the_number_of_queries_does_not_grow_with_the_number_of_accounts(): void
@@ -157,7 +157,7 @@ class ManageRolesTest extends TestCase
         $withTwo = $count();
 
         foreach (range(1, 15) as $index) {
-            $this->member('Membre'.$index, 'Test', 'S', role: $index % 2 ? RoleName::Member : RoleName::Secretary);
+            $this->member('Membre'.$index, 'Test', 'S', role: $index % 2 ? RoleName::Member : RoleName::Bureau);
         }
 
         $this->assertSame($withTwo, $count());
@@ -170,7 +170,7 @@ class ManageRolesTest extends TestCase
         Sanctum::actingAs($this->userWithRole(RoleName::Member));
         $this->getJson('/api/users')->assertForbidden();
 
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $this->getJson('/api/users')->assertForbidden();
     }
 
@@ -182,15 +182,15 @@ class ManageRolesTest extends TestCase
         $member = $this->member('Rabe', 'Mialy', 'S');
         Sanctum::actingAs($admin);
 
-        $this->putJson("/api/users/{$member->id}/role", ['role' => 'secretaire',])
+        $this->putJson("/api/users/{$member->uuid}/role", ['role' => 'bureau',])
             ->assertOk()
             ->assertJsonPath('data.id', $member->id)
             ->assertJsonPath('data.first_name', 'Mialy')
-            ->assertJsonPath('data.role', 'secretaire');
+            ->assertJsonPath('data.role', 'bureau');
 
-        $this->assertSame(['secretaire',], $member->refresh()->getRoleNames()->all());
+        $this->assertSame(['bureau',], $member->refresh()->getRoleNames()->all());
 
-        $this->putJson("/api/users/{$member->id}/role", ['role' => 'admin',])->assertJsonPath('data.role', 'admin');
+        $this->putJson("/api/users/{$member->uuid}/role", ['role' => 'admin',])->assertJsonPath('data.role', 'admin');
         $this->assertSame(['admin',], $member->refresh()->getRoleNames()->all());
     }
 
@@ -198,10 +198,10 @@ class ManageRolesTest extends TestCase
     {
         $admin = $this->member('Andriamanana', 'Feno', 'T', role: RoleName::Admin);
         $member = $this->member('Rabe', 'Mialy', 'S');
-        $member->assignRole(RoleName::Secretary->value);
+        $member->assignRole(RoleName::Bureau->value);
         Sanctum::actingAs($admin);
 
-        $this->putJson("/api/users/{$member->id}/role", ['role' => 'membre',])->assertJsonPath('data.role', 'membre');
+        $this->putJson("/api/users/{$member->uuid}/role", ['role' => 'membre',])->assertJsonPath('data.role', 'membre');
 
         $this->assertSame(['membre',], $member->refresh()->getRoleNames()->all());
     }
@@ -211,7 +211,7 @@ class ManageRolesTest extends TestCase
         $admin = $this->member('Andriamanana', 'Feno', 'T', role: RoleName::Admin);
         Sanctum::actingAs($admin);
 
-        $this->putJson("/api/users/{$admin->id}/role", ['role' => 'membre',])
+        $this->putJson("/api/users/{$admin->uuid}/role", ['role' => 'membre',])
             ->assertUnprocessable()
             ->assertJsonPath('errors.role.0', 'Impossible de retirer le rôle Admin : c\'est le dernier administrateur.');
 
@@ -224,13 +224,13 @@ class ManageRolesTest extends TestCase
         $other = $this->member('Rakoto', 'Jean', 'B', role: RoleName::Admin);
         Sanctum::actingAs($admin);
 
-        $this->putJson("/api/users/{$admin->id}/role", ['role' => 'secretaire',])
+        $this->putJson("/api/users/{$admin->uuid}/role", ['role' => 'bureau',])
             ->assertOk()
-            ->assertJsonPath('data.role', 'secretaire');
+            ->assertJsonPath('data.role', 'bureau');
 
         // L'autre est maintenant le dernier admin
         Sanctum::actingAs($other);
-        $this->putJson("/api/users/{$other->id}/role", ['role' => 'membre',])->assertUnprocessable();
+        $this->putJson("/api/users/{$other->uuid}/role", ['role' => 'membre',])->assertUnprocessable();
     }
 
     public function test_keeping_the_admin_role_on_the_last_admin_is_accepted(): void
@@ -238,7 +238,7 @@ class ManageRolesTest extends TestCase
         $admin = $this->member('Andriamanana', 'Feno', 'T', role: RoleName::Admin);
         Sanctum::actingAs($admin);
 
-        $this->putJson("/api/users/{$admin->id}/role", ['role' => 'admin',])
+        $this->putJson("/api/users/{$admin->uuid}/role", ['role' => 'admin',])
             ->assertOk()
             ->assertJsonPath('data.role', 'admin');
     }
@@ -251,14 +251,14 @@ class ManageRolesTest extends TestCase
         $admin = $this->member('Andriamanana', 'Feno', 'T', role: RoleName::Admin);
         Sanctum::actingAs($admin);
 
-        $this->putJson("/api/users/{$original->id}/role", ['role' => 'membre',])
+        $this->putJson("/api/users/{$original->uuid}/role", ['role' => 'membre',])
             ->assertUnprocessable()
             ->assertJsonPath('errors.role.0', 'Le compte administrateur originel de la chorale garde son rôle Admin.');
 
         $this->assertTrue($original->refresh()->hasRole(RoleName::Admin->value));
 
         // Il compte parmi les admins : l'autre admin peut donc quitter le rôle
-        $this->putJson("/api/users/{$admin->id}/role", ['role' => 'membre',])->assertOk();
+        $this->putJson("/api/users/{$admin->uuid}/role", ['role' => 'membre',])->assertOk();
     }
 
     public function test_the_original_admin_account_counts_as_an_admin_but_not_in_the_displayed_counts(): void
@@ -273,7 +273,7 @@ class ManageRolesTest extends TestCase
         $this->getJson('/api/users')->assertJsonPath('meta.role_counts.admin', 1);
 
         // Mais le compte technique est un vrai admin : celui de la liste n'est pas le dernier
-        $this->putJson("/api/users/{$admin->id}/role", ['role' => 'membre',])->assertOk();
+        $this->putJson("/api/users/{$admin->uuid}/role", ['role' => 'membre',])->assertOk();
         $this->assertTrue($original->refresh()->hasRole(RoleName::Admin->value));
     }
 
@@ -305,7 +305,7 @@ class ManageRolesTest extends TestCase
         Sanctum::actingAs($admin);
         DB::enableQueryLog();
 
-        $this->putJson("/api/users/{$member->id}/role", ['role' => 'secretaire',])->assertOk();
+        $this->putJson("/api/users/{$member->uuid}/role", ['role' => 'bureau',])->assertOk();
 
         $this->assertSame(['lock', 'read', 'read',], $calls->getArrayCopy());
 
@@ -323,14 +323,14 @@ class ManageRolesTest extends TestCase
         $member = $this->member('Rabe', 'Mialy', 'S');
         Sanctum::actingAs($admin);
 
-        $this->putJson("/api/users/{$member->id}/role", [])
+        $this->putJson("/api/users/{$member->uuid}/role", [])
             ->assertUnprocessable()
             ->assertJsonPath('errors.role.0', 'Le rôle est obligatoire.');
 
-        foreach (['externe', 'Admin', 'responsable', ['admin',], 1,] as $role) {
-            $this->putJson("/api/users/{$member->id}/role", ['role' => $role,])
+        foreach (['externe', 'Admin', 'responsable', 'secretaire', ['admin',], 1,] as $role) {
+            $this->putJson("/api/users/{$member->uuid}/role", ['role' => $role,])
                 ->assertUnprocessable()
-                ->assertJsonPath('errors.role.0', 'Le rôle doit être admin, secretaire ou membre.');
+                ->assertJsonPath('errors.role.0', 'Le rôle doit être admin, bureau ou membre.');
         }
 
         $this->assertSame(['membre',], $member->refresh()->getRoleNames()->all());
@@ -339,18 +339,18 @@ class ManageRolesTest extends TestCase
     public function test_only_an_admin_can_change_a_role(): void
     {
         $member = $this->member('Rabe', 'Mialy', 'S');
-        $secretary = $this->userWithRole(RoleName::Secretary);
+        $secretary = $this->userWithRole(RoleName::Bureau);
 
-        $this->putJson("/api/users/{$member->id}/role", ['role' => 'admin',])->assertUnauthorized();
+        $this->putJson("/api/users/{$member->uuid}/role", ['role' => 'admin',])->assertUnauthorized();
 
         // Un membre ne peut pas se donner le rôle Admin (faille de l'ancien POST /api/users/{user}/roles)
         Sanctum::actingAs($member);
-        $this->putJson("/api/users/{$member->id}/role", ['role' => 'admin',])->assertForbidden();
-        $this->putJson('/api/users/999999/role', ['role' => 'admin',])->assertForbidden();
+        $this->putJson("/api/users/{$member->uuid}/role", ['role' => 'admin',])->assertForbidden();
+        $this->putJson('/api/users/00000000-0000-4000-8000-000000000000/role', ['role' => 'admin',])->assertForbidden();
 
         Sanctum::actingAs($secretary);
-        $this->putJson("/api/users/{$member->id}/role", ['role' => 'secretaire',])->assertForbidden();
-        $this->putJson("/api/users/{$secretary->id}/role", ['role' => 'admin',])->assertForbidden();
+        $this->putJson("/api/users/{$member->uuid}/role", ['role' => 'bureau',])->assertForbidden();
+        $this->putJson("/api/users/{$secretary->uuid}/role", ['role' => 'admin',])->assertForbidden();
 
         $this->assertSame(['membre',], $member->refresh()->getRoleNames()->all());
         $this->assertFalse($secretary->refresh()->hasRole(RoleName::Admin->value));
@@ -361,7 +361,7 @@ class ManageRolesTest extends TestCase
         $member = $this->member('Rabe', 'Mialy', 'S');
         Sanctum::actingAs($member);
 
-        $this->postJson("/api/users/{$member->id}/roles", ['role' => 'admin',])->assertNotFound();
+        $this->postJson("/api/users/{$member->uuid}/roles", ['role' => 'admin',])->assertNotFound();
 
         $this->assertFalse($member->refresh()->hasRole(RoleName::Admin->value));
     }
@@ -370,7 +370,7 @@ class ManageRolesTest extends TestCase
     {
         Sanctum::actingAs($this->userWithRole(RoleName::Admin));
 
-        $this->putJson('/api/users/999999/role', ['role' => 'membre',])->assertNotFound();
+        $this->putJson('/api/users/00000000-0000-4000-8000-000000000000/role', ['role' => 'membre',])->assertNotFound();
         $this->putJson('/api/users/abc/role', ['role' => 'membre',])->assertNotFound();
     }
 
@@ -384,20 +384,20 @@ class ManageRolesTest extends TestCase
         $this->getJson('/api/users')
             ->assertForbidden()
             ->assertJsonPath('code', EnsureAccountIsActive::ERROR_CODE);
-        $this->putJson("/api/users/{$member->id}/role", ['role' => 'admin',])->assertForbidden();
+        $this->putJson("/api/users/{$member->uuid}/role", ['role' => 'admin',])->assertForbidden();
     }
 
     // ── Fiche membre ────────────────────────────────────────────────────
 
     public function test_the_member_record_shows_the_role_to_the_secretary_and_the_admin(): void
     {
-        $member = $this->member('Rabe', 'Mialy', 'S', role: RoleName::Secretary);
+        $member = $this->member('Rabe', 'Mialy', 'S', role: RoleName::Bureau);
 
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
-        $this->getJson("/api/members/{$member->id}")->assertOk()->assertJsonPath('data.roles', ['secretaire',]);
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
+        $this->getJson("/api/members/{$member->uuid}")->assertOk()->assertJsonPath('data.roles', ['bureau',]);
 
         Sanctum::actingAs($this->userWithRole(RoleName::Admin));
-        $this->getJson("/api/members/{$member->id}")->assertOk()->assertJsonPath('data.roles', ['secretaire',]);
+        $this->getJson("/api/members/{$member->uuid}")->assertOk()->assertJsonPath('data.roles', ['bureau',]);
     }
 
     // ── Autres routes /api/users ────────────────────────────────────────
@@ -412,12 +412,12 @@ class ManageRolesTest extends TestCase
             'password_confirmation' => 'Secret123!',
         ];
 
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
-        $this->getJson("/api/users/{$member->id}")->assertForbidden();
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
+        $this->getJson("/api/users/{$member->uuid}")->assertForbidden();
         $this->postJson('/api/users', $payload)->assertForbidden();
 
         Sanctum::actingAs($this->userWithRole(RoleName::Admin));
-        $this->getJson("/api/users/{$member->id}")->assertOk()->assertJsonPath('data.id', $member->id);
-        $this->getJson('/api/users/999999')->assertNotFound();
+        $this->getJson("/api/users/{$member->uuid}")->assertOk()->assertJsonPath('data.id', $member->id);
+        $this->getJson('/api/users/00000000-0000-4000-8000-000000000000')->assertNotFound();
     }
 }

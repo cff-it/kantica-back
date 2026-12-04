@@ -6,6 +6,7 @@ use App\Models\UserProfile;
 use App\Policies\MemberProfilePolicy;
 use App\Policies\RankingPolicy;
 use App\Repositories\MassRepository;
+use App\Repositories\UserRepository;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route;
@@ -41,6 +42,11 @@ class AppServiceProvider extends ServiceProvider
         // jamais d'erreur : une messe inconnue donne 0, que les actions refusent ensuite (404). Le rôle, contrôlé par la
         // route après cette traduction, garde donc son 403 avant tout 404
         Route::bind('mass', fn (string $value) => app(MassRepository::class)->idForUuid($value) ?? 0);
+
+        // KAN-113 : même traduction pour les comptes (`/api/members/{member}`, `/api/users/{user}`, lien de vérification de
+        // l'adresse). Un contrôleur qui attend un `User` le reçoit ensuite par la liaison implicite, sur cet identifiant
+        Route::bind('member', fn (string $value) => app(UserRepository::class)->idForUuid($value) ?? 0);
+        Route::bind('user', fn (string $value) => app(UserRepository::class)->idForUuid($value) ?? 0);
 
         // Hors production, tous les mails (Mailable et Notification) sont redirigés vers une seule boîte de test.
         // Sans effet si MAIL_ALWAYS_TO est vide.

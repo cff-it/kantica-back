@@ -62,6 +62,7 @@ class AnimationMassRoleMigrationTest extends TestCase
         $migration->down();
         $roleId = MassRole::query()->where('name', MassRoleName::Animation->value)->value('id');
         $userId = DB::table('users')->insertGetId([
+            'uuid'       => (string) Str::uuid(),
             'mail'       => 'animateur@example.com',
             'password'   => 'secret',
             'status'     => 'active',

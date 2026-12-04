@@ -31,7 +31,7 @@ class CreateEventTest extends TestCase
 
     public function test_a_secretary_creates_an_event(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->postJson('/api/events', $this->payload())
             ->assertCreated()
@@ -58,7 +58,7 @@ class CreateEventTest extends TestCase
 
     public function test_every_type_of_the_form_is_accepted(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         foreach (['repetition', 'messe', 'concert', 'autre',] as $type) {
             $this->postJson('/api/events', $this->payload(['type' => $type,]))
@@ -71,7 +71,7 @@ class CreateEventTest extends TestCase
 
     public function test_the_location_is_optional(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->postJson('/api/events', $this->payload(['location' => null,]))
             ->assertCreated()
@@ -118,7 +118,7 @@ class CreateEventTest extends TestCase
     #[DataProvider('invalidPayloads')]
     public function test_an_invalid_payload_is_refused(array $payload, string $errorKey): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->postJson('/api/events', $this->payload($payload))
             ->assertUnprocessable()
@@ -150,7 +150,7 @@ class CreateEventTest extends TestCase
 
     public function test_the_messages_are_in_french(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->postJson('/api/events', $this->payload(['type' => 'chorale', 'name' => null,]))
             ->assertUnprocessable()
@@ -164,7 +164,7 @@ class CreateEventTest extends TestCase
     // base garde l'heure UTC comme partout ailleurs. « Les présences se saisissent à partir du jour de l'événement » en dépend
     public function test_a_date_without_offset_is_read_in_the_choir_timezone(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->postJson('/api/events', $this->payload(['date_start' => '2026-12-05 17:00:00', 'date_end' => '2026-12-05 19:00:00',]))
             ->assertCreated()
@@ -176,7 +176,7 @@ class CreateEventTest extends TestCase
 
     public function test_a_date_with_an_offset_keeps_it(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->postJson('/api/events', $this->payload(['date_start' => '2026-12-05T17:00:00+03:00',]))->assertCreated();
         $this->postJson('/api/events', $this->payload(['date_start' => '2026-12-05T17:00:00Z',]))->assertCreated();
@@ -190,7 +190,7 @@ class CreateEventTest extends TestCase
     public function test_the_timezone_of_the_choir_is_configurable(): void
     {
         config()->set('kantica.timezone', 'UTC');
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->postJson('/api/events', $this->payload(['date_start' => '2026-12-05 17:00:00',]))->assertCreated();
 
@@ -199,7 +199,7 @@ class CreateEventTest extends TestCase
 
     public function test_the_attendances_recorded_at_cannot_be_set_at_creation(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->postJson('/api/events', $this->payload(['attendances_recorded_at' => '2026-12-05 10:00:00',]))->assertCreated();
 

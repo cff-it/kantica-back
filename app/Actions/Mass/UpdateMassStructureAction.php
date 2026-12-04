@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-// Structure des messes (KAN-107, « Réglages des messes », admin et secrétaire) : la liste complète, enregistrée d'un coup. Les
+// Structure des messes (KAN-107, « Réglages des messes », admin et bureau) : la liste complète, enregistrée d'un coup. Les
 // éléments sont verrouillés avant d'être relus : deux enregistrements simultanés passent l'un après l'autre. Un élément retiré
 // entre la validation et ce verrou donne un 422 plutôt qu'une recréation silencieuse. Les messes existantes ne changent pas :
 // chacune garde sa copie des éléments ; seules les nouvelles messes suivent la structure

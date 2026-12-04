@@ -13,7 +13,7 @@ class LibrettoPolicy
     // Formulaire d'un chant, choix d'un livret au-dessus du répertoire : les trois rôles, comme le répertoire
     public function viewAny(User $user): bool
     {
-        return $user->hasRole([RoleName::Admin->value, RoleName::Secretary->value, RoleName::Member->value,]);
+        return $user->hasRole([RoleName::Admin->value, RoleName::Bureau->value, RoleName::Member->value,]);
     }
 
     // Ajout, modification et suppression réservés à l'admin, comme pour les chants et les catégories

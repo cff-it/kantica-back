@@ -102,7 +102,7 @@ class ScenarioDatasetsTest extends TestCase
         $this->signIn('secretaire');
 
         // V1 : fiche d'un membre actif
-        $this->getJson('/api/members/'.$this->id('rasoanaivo.hanta'))
+        $this->getJson('/api/members/'.$this->uuid('rasoanaivo.hanta'))
             ->assertOk()
             ->assertJsonPath('data.status', 'active')
             ->assertJsonPath('data.profile.last_name', 'Rasoanaivo')
@@ -120,7 +120,7 @@ class ScenarioDatasetsTest extends TestCase
             ->assertJsonPath('data.profile.emergency_contact.relationships', ['Parents',]);
 
         // V3 : compte en attente sans fiche
-        $this->getJson('/api/members/'.$this->id('attente.sans.fiche'))
+        $this->getJson('/api/members/'.$this->uuid('attente.sans.fiche'))
             ->assertOk()
             ->assertJsonPath('data.status', 'pending')
             ->assertJsonPath('data.profile.completed', false)
@@ -128,14 +128,14 @@ class ScenarioDatasetsTest extends TestCase
             ->assertJsonPath('data.profile.phone', null);
 
         // M1 : modification d'un membre actif
-        $this->putJson('/api/members/'.$this->id('rasoanaivo.hanta'), $this->recordPayload())
+        $this->putJson('/api/members/'.$this->uuid('rasoanaivo.hanta'), $this->recordPayload())
             ->assertOk()
             ->assertJsonPath('data.profile.voice_group', 'B')
             ->assertJsonPath('data.profile.voice', 'B1')
             ->assertJsonPath('data.firstnames.0.first_name', 'Hantaniaina');
 
         // M4 : fiche créée pour le compte en attente sans fiche, qui reste en attente (M5)
-        $this->putJson('/api/members/'.$this->id('attente.sans.fiche'), $this->recordPayload())
+        $this->putJson('/api/members/'.$this->uuid('attente.sans.fiche'), $this->recordPayload())
             ->assertOk()
             ->assertJsonPath('data.status', 'pending')
             ->assertJsonPath('data.profile.completed', true);
@@ -144,14 +144,14 @@ class ScenarioDatasetsTest extends TestCase
     public function test_the_reference_accounts_cover_the_access_scenarios(): void
     {
         $this->seed(MemberReferenceSeeder::class);
-        $memberId = $this->id('rasoanaivo.hanta');
+        $memberUuid = $this->uuid('rasoanaivo.hanta');
 
         // A1 : un membre est refusé, y compris pour son propre identifiant
         $this->signIn('membre');
         $this->getJson('/api/members')->assertForbidden();
-        $this->getJson('/api/members/'.$memberId)->assertForbidden();
-        $this->getJson('/api/members/'.$this->id('membre'))->assertForbidden();
-        $this->putJson('/api/members/'.$memberId, $this->recordPayload())->assertForbidden();
+        $this->getJson('/api/members/'.$memberUuid)->assertForbidden();
+        $this->getJson('/api/members/'.$this->uuid('membre'))->assertForbidden();
+        $this->putJson('/api/members/'.$memberUuid, $this->recordPayload())->assertForbidden();
 
         // A5 : une secrétaire en attente de validation est refusée
         $this->signIn('secretaire.attente');
@@ -161,8 +161,8 @@ class ScenarioDatasetsTest extends TestCase
 
         // V2, M2 : l'admin a les mêmes droits que la secrétaire
         $this->signIn('admin');
-        $this->getJson('/api/members/'.$memberId)->assertOk();
-        $this->putJson('/api/members/'.$memberId, $this->recordPayload())->assertOk();
+        $this->getJson('/api/members/'.$memberUuid)->assertOk();
+        $this->putJson('/api/members/'.$memberUuid, $this->recordPayload())->assertOk();
     }
 
     public function test_the_counts_dataset_gives_the_figures_of_c1_and_c2(): void
@@ -240,8 +240,9 @@ class ScenarioDatasetsTest extends TestCase
         Sanctum::actingAs(User::where('mail', $account.'@'.MemberScenarioSeeder::MAIL_DOMAIN)->firstOrFail());
     }
 
-    private function id(string $account): int
+    // UUID du compte, celui des adresses des membres (KAN-113)
+    private function uuid(string $account): string
     {
-        return User::where('mail', $account.'@'.MemberScenarioSeeder::MAIL_DOMAIN)->firstOrFail()->id;
+        return User::where('mail', $account.'@'.MemberScenarioSeeder::MAIL_DOMAIN)->firstOrFail()->uuid;
     }
 }

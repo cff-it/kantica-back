@@ -10,7 +10,7 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 
 /**
- * Invitation d'un membre ajouté par la secrétaire ou l'admin (KAN-89) : ses identifiants de connexion.
+ * Invitation d'un membre ajouté par le bureau ou l'admin (KAN-89) : ses identifiants de connexion.
  *
  * Le mot de passe est celui généré à la création du compte. Le mail passe par la file d'attente : `ShouldBeEncrypted`
  * chiffre le job, pour que le mot de passe ne soit jamais écrit en clair dans la table `jobs`.

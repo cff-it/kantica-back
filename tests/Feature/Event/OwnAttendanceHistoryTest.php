@@ -222,7 +222,7 @@ class OwnAttendanceHistoryTest extends TestCase
 
     public function test_every_role_reads_its_own_history(): void
     {
-        foreach ([RoleName::Secretary, RoleName::Admin,] as $role) {
+        foreach ([RoleName::Bureau, RoleName::Admin,] as $role) {
             Sanctum::actingAs($this->member("Nom {$role->value}", 'Prénom', role: $role));
 
             $this->getJson('/api/me/attendances')->assertOk();

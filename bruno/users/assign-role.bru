@@ -5,7 +5,7 @@ meta {
 }
 
 put {
-  url: {{baseUrl}}/users/{{memberId}}/role
+  url: {{baseUrl}}/users/{{memberUuid}}/role
   body: json
   auth: bearer
 }
@@ -20,12 +20,12 @@ headers {
 
 body:json {
   {
-    "role": "secretaire"
+    "role": "bureau"
   }
 }
 
 docs {
-  Rôle d'un compte (KAN-35, US-25) : `admin`, `secretaire` ou `membre`. Un seul rôle par compte : le rôle choisi
+  Rôle d'un compte (KAN-35, US-25) : `admin`, `bureau` ou `membre`. Un seul rôle par compte : le rôle choisi
   remplace les autres. Réservé à l'admin (403 sinon) ; lancer d'abord `auth/login` avec un compte admin.
 
   - 422 sur `role` : rôle inconnu, retrait du rôle Admin au dernier administrateur, ou compte administrateur
@@ -37,6 +37,6 @@ docs {
 tests {
   test("rôle appliqué", function () {
     expect(res.status).to.equal(200);
-    expect(res.body.data.role).to.equal("secretaire");
+    expect(res.body.data.role).to.equal("bureau");
   });
 }

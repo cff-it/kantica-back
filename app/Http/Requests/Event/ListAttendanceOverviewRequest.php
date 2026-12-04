@@ -17,7 +17,7 @@ class ListAttendanceOverviewRequest extends FormRequest
 {
     use ValidatesPage;
 
-    // Défense en profondeur : la route contrôle déjà le rôle (Secrétaire et Admin) avec la Policy
+    // Défense en profondeur : la route contrôle déjà le rôle (Bureau et Admin) avec la Policy
     public function authorize(): bool
     {
         return $this->user()?->can('manageAttendances', Event::class) ?? false;

@@ -28,7 +28,7 @@ class ListMembersTest extends TestCase
         $this->seed(RoleSeeder::class);
         $this->seed(VoiceSeeder::class);
 
-        $this->secretary = $this->member('Ratsimba', 'Sarah', 'A', role: RoleName::Secretary);
+        $this->secretary = $this->member('Ratsimba', 'Sarah', 'A', role: RoleName::Bureau);
     }
 
     public function test_a_secretary_lists_the_members_sorted_by_name(): void
@@ -55,6 +55,7 @@ class ListMembersTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0', [
                 'id'           => $member->id,
+                'uuid'         => $member->uuid,
                 'last_name'    => 'Andriamihaja',
                 'first_name'   => 'Feno',
                 'voice_group'  => 'S',
@@ -276,7 +277,7 @@ class ListMembersTest extends TestCase
     public function test_a_pending_secretary_cannot_list_the_members(): void
     {
         $pending = User::factory()->pending()->create();
-        $pending->assignRole(RoleName::Secretary->value);
+        $pending->assignRole(RoleName::Bureau->value);
         Sanctum::actingAs($pending);
 
         $this->getJson('/api/members')

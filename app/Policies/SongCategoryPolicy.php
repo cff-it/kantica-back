@@ -13,7 +13,7 @@ class SongCategoryPolicy
     // Formulaire d'un chant, filtres et pastilles du répertoire : les trois rôles, comme le répertoire
     public function viewAny(User $user): bool
     {
-        return $user->hasRole([RoleName::Admin->value, RoleName::Secretary->value, RoleName::Member->value,]);
+        return $user->hasRole([RoleName::Admin->value, RoleName::Bureau->value, RoleName::Member->value,]);
     }
 
     // Ajout, modification et suppression réservés à l'admin, comme pour les chants

@@ -807,7 +807,7 @@ class SongSectionsTest extends TestCase
 
     public function test_a_secretary_cannot_create_or_update_a_song(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $song = $this->song();
 
         $this->postJson('/api/songs', $this->payload([]))->assertForbidden();

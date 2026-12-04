@@ -257,7 +257,7 @@ class AttendanceRankingTest extends TestCase
 
     public function test_the_three_roles_read_the_ranking(): void
     {
-        foreach ([RoleName::Member, RoleName::Secretary, RoleName::Admin,] as $role) {
+        foreach ([RoleName::Member, RoleName::Bureau, RoleName::Admin,] as $role) {
             Sanctum::actingAs($this->userWithRole($role));
 
             $this->getJson('/api/rankings/attendance')->assertOk();

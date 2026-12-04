@@ -14,7 +14,7 @@ class SongPolicy
     // Répertoire (US-04) : tous les rôles, de Membre à Admin. Le compte doit aussi être validé (middleware de la route)
     public function viewAny(User $user): bool
     {
-        return $user->hasRole([RoleName::Admin->value, RoleName::Secretary->value, RoleName::Member->value,]);
+        return $user->hasRole([RoleName::Admin->value, RoleName::Bureau->value, RoleName::Member->value,]);
     }
 
     // Un cantique se lit avec le même droit que la liste (la route `GET /songs/{song}` applique `viewAny`)

@@ -7,7 +7,7 @@ use App\Models\Mass;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * Animateurs d'une messe (KAN-26), choisis par la secrétaire ou l'admin depuis la composition : la liste complète des
+ * Animateurs d'une messe (KAN-26), choisis par le bureau ou l'admin depuis la composition : la liste complète des
  * identifiants de membres. Une liste vide est valide (plus d'animateur) ; l'existence des membres est contrôlée par l'Action.
  */
 class SetMassAnimatorsRequest extends FormRequest
@@ -15,7 +15,7 @@ class SetMassAnimatorsRequest extends FormRequest
     // Identifiants bornés comme ceux des routes (18 chiffres), comme la composition (KAN-7) : au-delà, `(int)` saturerait
     private const int MAX_ID = 999_999_999_999_999_999;
 
-    // Défense en profondeur : la route contrôle déjà le rôle (Secrétaire et Admin) avec la Policy
+    // Défense en profondeur : la route contrôle déjà le rôle (Bureau et Admin) avec la Policy
     public function authorize(): bool
     {
         return $this->user()?->can('assignAnimators', Mass::class) ?? false;

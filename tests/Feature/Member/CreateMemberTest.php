@@ -45,7 +45,7 @@ class CreateMemberTest extends TestCase
     }
 
     /**
-     * Payload valide de POST /api/members : l'email du compte et la même fiche complète que PUT /api/members/{id}.
+     * Payload valide de POST /api/members : l'email du compte et la même fiche complète que PUT /api/members/{uuid}.
      *
      * @param  array<string, mixed>  $overrides  remplace des clés de premier niveau (un bloc se remplace en entier)
      * @return array<string, mixed>
@@ -67,7 +67,7 @@ class CreateMemberTest extends TestCase
 
     public function test_a_secretary_creates_a_member_with_the_whole_record(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->postJson('/api/members', $this->payload())
             ->assertCreated()
@@ -99,7 +99,7 @@ class CreateMemberTest extends TestCase
 
     public function test_the_whole_record_is_written_in_the_existing_tables_with_the_date_precisions(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->postJson('/api/members', $this->payload())->assertCreated();
 
@@ -143,7 +143,7 @@ class CreateMemberTest extends TestCase
 
     public function test_the_marriage_is_stored_when_given_and_left_out_otherwise(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $marriage = ['spouse' => 'Rabe Jean, membre de la CFF', 'date' => '2022', 'place' => 'Ecar Faravohitra',];
 
         $this->postJson('/api/members', $this->payload(['marriage' => $marriage,]))
@@ -162,7 +162,7 @@ class CreateMemberTest extends TestCase
 
     public function test_the_optional_fields_can_be_left_out(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $minimal = Arr::except($this->payload(), [
             'voice',
@@ -190,7 +190,7 @@ class CreateMemberTest extends TestCase
 
     public function test_the_account_fields_and_the_picture_cannot_be_set_through_this_endpoint(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->postJson('/api/members', $this->payload([
             'status'      => UserStatus::Pending->value,
@@ -209,7 +209,7 @@ class CreateMemberTest extends TestCase
 
     public function test_the_created_account_is_active_and_verified_with_the_member_role(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->postJson('/api/members', $this->payload())->assertCreated();
 
@@ -222,7 +222,7 @@ class CreateMemberTest extends TestCase
 
     public function test_a_password_is_generated_and_stored_hashed(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->postJson('/api/members', $this->payload())
             ->assertCreated()
@@ -238,7 +238,7 @@ class CreateMemberTest extends TestCase
 
     public function test_each_member_gets_a_different_password(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->postJson('/api/members', $this->payload())->assertCreated();
         $this->postJson('/api/members', $this->payload(['mail' => 'autre@example.com',]))->assertCreated();
@@ -250,7 +250,7 @@ class CreateMemberTest extends TestCase
 
     public function test_the_invitation_mail_is_sent_to_the_member_with_their_credentials(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->postJson('/api/members', $this->payload())->assertCreated();
 
@@ -279,7 +279,7 @@ class CreateMemberTest extends TestCase
 
     public function test_the_member_can_log_in_with_the_password_from_the_mail(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->postJson('/api/members', $this->payload())->assertCreated();
 
@@ -291,7 +291,7 @@ class CreateMemberTest extends TestCase
 
     public function test_each_word_of_the_first_name_is_stored_as_a_first_name(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->postJson('/api/members', $this->payload(['first_name' => 'Hanta  Rasoa',]))
             ->assertCreated()
@@ -305,7 +305,7 @@ class CreateMemberTest extends TestCase
 
     public function test_the_mail_is_trimmed_and_stored_in_lowercase(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->postJson('/api/members', $this->payload(['mail' => '  Hanta.Razafy@Example.COM ',]))
             ->assertCreated()
@@ -320,16 +320,19 @@ class CreateMemberTest extends TestCase
 
     public function test_the_created_member_is_read_back_with_the_same_record_and_can_be_updated(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $id = $this->postJson('/api/members', $this->payload())->assertCreated()->json('data.id');
+        $created = $this->postJson('/api/members', $this->payload())->assertCreated();
+        $id = $created->json('data.id');
+        $uuid = $created->json('data.uuid');
 
-        $this->getJson("/api/members/{$id}")
+        $this->getJson("/api/members/{$uuid}")
             ->assertOk()
             ->assertJsonPath('data.id', $id)
+            ->assertJsonPath('data.uuid', $uuid)
             ->assertJsonPath('data.profile', $this->expectedRecord(self::MAIL));
 
-        $this->putJson("/api/members/{$id}", $this->recordPayload(['phone' => '034 00 111 22',]))
+        $this->putJson("/api/members/{$uuid}", $this->recordPayload(['phone' => '034 00 111 22',]))
             ->assertOk()
             ->assertJsonPath('data.profile.phone', '034 00 111 22');
     }
@@ -337,7 +340,7 @@ class CreateMemberTest extends TestCase
     public function test_a_mail_already_used_is_refused(): void
     {
         $existing = $this->member('Rakoto', 'Jean', 'S');
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $count = User::count();
 
         $this->postJson('/api/members', $this->payload(['mail' => $existing->mail,]))
@@ -351,7 +354,7 @@ class CreateMemberTest extends TestCase
     public function test_a_mail_already_used_is_refused_whatever_its_case(): void
     {
         User::factory()->create(['mail' => 'Hanta.Razafy@Example.com',]);
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->postJson('/api/members', $this->payload())
             ->assertUnprocessable()
@@ -367,7 +370,7 @@ class CreateMemberTest extends TestCase
     #[DataProvider('invalidPayloads')]
     public function test_the_validations_are_the_same_as_the_record_form_and_nothing_is_created(array $overrides, string $field): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $count = User::count();
 
         $this->postJson('/api/members', $this->payload($overrides))
@@ -443,7 +446,7 @@ class CreateMemberTest extends TestCase
     public function test_a_pending_secretary_cannot_create_a_member(): void
     {
         $pending = User::factory()->pending()->create();
-        $pending->assignRole(RoleName::Secretary->value);
+        $pending->assignRole(RoleName::Bureau->value);
         Sanctum::actingAs($pending);
 
         $this->postJson('/api/members', $this->payload())

@@ -11,12 +11,12 @@ class ChoirSettingPolicy
     // Les trois rôles les lisent : la création d'une messe propose l'heure habituelle
     public function viewAny(User $user): bool
     {
-        return $user->hasRole([RoleName::Admin->value, RoleName::Secretary->value, RoleName::Member->value,]);
+        return $user->hasRole([RoleName::Admin->value, RoleName::Bureau->value, RoleName::Member->value,]);
     }
 
-    // Réglés par l'admin et la secrétaire (« admin et bureau », ticket KAN-106), dans « Réglages des messes »
+    // Réglés par l'admin et le bureau (« admin et bureau », ticket KAN-106), dans « Réglages des messes »
     public function update(User $user): bool
     {
-        return $user->hasRole([RoleName::Admin->value, RoleName::Secretary->value,]);
+        return $user->hasRole([RoleName::Admin->value, RoleName::Bureau->value,]);
     }
 }
