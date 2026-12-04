@@ -144,7 +144,7 @@ class MassController extends Controller
         return MassResource::make($action($request->toDTO()));
     }
 
-    // Animateurs (KAN-26) : la liste complète, choisie par la secrétaire ou l'admin ; la réponse est la messe composée
+    // Animateurs (KAN-26) : la liste complète, choisie par le bureau ou l'admin ; la réponse est la messe composée
     public function setAnimators(SetMassAnimatorsRequest $request, int $mass, SetMassAnimatorsAction $action): MassResource
     {
         return MassResource::make($action($request->toDTO()));

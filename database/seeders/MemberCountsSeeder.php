@@ -11,7 +11,7 @@ class MemberCountsSeeder extends MemberScenarioSeeder
 {
     protected function members(): void
     {
-        $this->member('secretaire', 'Ratsimba', 'Sarah', 'A', role: RoleName::Secretary);
+        $this->member('secretaire', 'Ratsimba', 'Sarah', 'A', role: RoleName::Bureau);
         $this->member('zafy.lova', 'Zafy', 'Lova', 'T');
         $this->member('rabe.soa', 'Rabe', 'Soa', 'S');
         $this->member('rado.tiana', 'Rado', 'Tiana', 'S');

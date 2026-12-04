@@ -21,6 +21,8 @@ class MemberListItemResource extends JsonResource
 
         return [
             'id'     => $this->id,
+            // Adresse de la fiche (`/members/{uuid}`, KAN-113)
+            'uuid'   => $this->uuid,
             ...Arr::only($profile, ['last_name', 'first_name', 'voice_group', 'voice', 'phone', 'contact_mail',]),
             'status' => $this->status?->value,
         ];

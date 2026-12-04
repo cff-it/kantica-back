@@ -35,7 +35,7 @@ class AttendanceOverviewTest extends TestCase
         $this->travelTo(Carbon::parse('2026-11-28 10:00:00', 'UTC'));
         $this->seed(RoleSeeder::class);
         $this->seed(VoiceSeeder::class);
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
     }
 
     // ── Les trois groupes ───────────────────────────────────────────────────

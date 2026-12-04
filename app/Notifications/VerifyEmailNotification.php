@@ -19,7 +19,8 @@ class VerifyEmailNotification extends VerifyEmail implements ShouldQueue
             'verification.verify',
             now()->addMinutes(Config::get('auth.verification.expire', 60)),
             [
-                'user' => $notifiable->getKey(),
+                // UUID du compte depuis KAN-113 : l'adresse ne porte plus son numéro
+                'user' => $notifiable->uuid,
                 'hash' => sha1($notifiable->getEmailForVerification()),
             ],
         );

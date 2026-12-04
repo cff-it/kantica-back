@@ -33,7 +33,7 @@ class CheckInMemberTest extends TestCase
     {
         $event = Event::create(['name' => 'Répétition', 'date_start' => '2026-10-24 17:00:00',]);
         $member = $this->member('Rasoanaivo', 'Hanta');
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->postJson("/api/events/{$event->id}/check-in", ['user_id' => $member->id,])->assertCreated();
         $this->postJson("/api/events/{$event->id}/check-in", ['user_id' => $member->id,])
@@ -53,7 +53,7 @@ class CheckInMemberTest extends TestCase
             'date_in'  => now()->subHour(),
             'date_out' => now(),
         ]);
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->postJson("/api/events/{$event->id}/check-in", ['user_id' => $member->id,])
             ->assertUnprocessable()
@@ -81,7 +81,7 @@ class CheckInMemberTest extends TestCase
                 return parent::findForUpdate($id);
             }
         });
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $baseLevel = DB::transactionLevel();
         DB::enableQueryLog();
 
@@ -110,7 +110,7 @@ class CheckInMemberTest extends TestCase
     {
         $event = Event::create(['name' => 'Répétition', 'date_start' => '2026-10-24 17:00:00',]);
         $member = $this->member('Rasoanaivo', 'Hanta');
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         // Une autre présence s'insère après le contrôle de doublon, juste avant l'écriture
         EventCheck::creating(function () use ($event, $member) {

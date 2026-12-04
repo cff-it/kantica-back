@@ -5,7 +5,7 @@ meta {
 }
 
 post {
-  url: {{baseUrl}}/members/2/validate
+  url: {{baseUrl}}/members/{{memberUuid}}/validate
   body: none
   auth: inherit
 }
@@ -23,6 +23,6 @@ tests {
 
 docs {
   Lancer d'abord `login-secretary` (token `secretaryToken`) et `auth/register` (`memberId`).
-  Le token doit appartenir à un compte actif et vérifié ayant le rôle `secretaire` ou `admin`.
+  Le token doit appartenir à un compte actif et vérifié ayant le rôle `bureau` ou `admin`.
   Valider un compte déjà actif est sans effet (idempotent).
 }

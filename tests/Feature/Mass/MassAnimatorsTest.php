@@ -39,7 +39,7 @@ class MassAnimatorsTest extends TestCase
         $this->seed(RoleSeeder::class);
         $this->seed(VoiceSeeder::class);
         $this->mass = $this->createMass($this->userWithRole(RoleName::Member));
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
     }
 
     // ── Saisie ──────────────────────────────────────────────────────────────
@@ -279,7 +279,7 @@ class MassAnimatorsTest extends TestCase
     public function test_a_pending_secretary_or_a_guest_cannot_set_the_animators(): void
     {
         $pending = User::factory()->pending()->create();
-        $pending->assignRole(RoleName::Secretary->value);
+        $pending->assignRole(RoleName::Bureau->value);
         Sanctum::actingAs($pending);
 
         $this->putJson($this->url(), ['member_ids' => [],])

@@ -44,7 +44,7 @@ class ChoirSettingsTest extends TestCase
     {
         return [
             'membre'     => [RoleName::Member,],
-            'secrétaire' => [RoleName::Secretary,],
+            'secrétaire' => [RoleName::Bureau,],
             'admin'      => [RoleName::Admin,],
         ];
     }
@@ -69,7 +69,7 @@ class ChoirSettingsTest extends TestCase
     public static function managers(): array
     {
         return [
-            'secrétaire' => [RoleName::Secretary,],
+            'secrétaire' => [RoleName::Bureau,],
             'admin'      => [RoleName::Admin,],
         ];
     }

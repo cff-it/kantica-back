@@ -22,7 +22,7 @@ class UpdateMassStructureRequest extends FormRequest
     // Comme les identifiants des routes (18 chiffres) : au-delà, `exists` finirait en erreur 500 sous PostgreSQL
     private const int MAX_ID = 999_999_999_999_999_999;
 
-    // Contrôlée par la route, puis ici, avec la classe : admin et secrétaire
+    // Contrôlée par la route, puis ici, avec la classe : admin et bureau
     public function authorize(): bool
     {
         return $this->user()->can('update', MassPartType::class);

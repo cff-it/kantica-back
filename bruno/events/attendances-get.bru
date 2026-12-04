@@ -30,7 +30,7 @@ tests {
 
 docs {
   Liste de saisie des présences d'un événement (KAN-12, US-11). Lancer d'abord `login-secretary` (token `secretaryToken`).
-  Le token doit appartenir à un compte actif et vérifié ayant le rôle `secretaire` ou `admin` (403 sinon, avant tout 404).
+  Le token doit appartenir à un compte actif et vérifié ayant le rôle `bureau` ou `admin` (403 sinon, avant tout 404).
 
   `eventId` vaut 1 par défaut (variable de la requête) : mettre l'identifiant d'un événement existant (`events/create`
   renvoie `createdEventId`, ou `php artisan db:seed --class=EventReferenceSeeder` crée des événements de démonstration).

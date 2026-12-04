@@ -36,9 +36,9 @@ class ShowMemberTest extends TestCase
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
         $member->update(['mail' => 'hanta@exemple.com',]);
         $member->profile->update(['voice_id' => Voice::where('name', 'A2')->value('id'),]);
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->getJson("/api/members/{$member->id}")
+        $this->getJson("/api/members/{$member->uuid}")
             ->assertOk()
             ->assertJsonPath('data.id', $member->id)
             ->assertJsonPath('data.mail', 'hanta@exemple.com')
@@ -124,9 +124,9 @@ class ShowMemberTest extends TestCase
             'contact_phone' => '034 00 000 02',
             'relationship'  => 'Parents,  Famille ,',
         ]);
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->getJson("/api/members/{$member->id}")
+        $this->getJson("/api/members/{$member->uuid}")
             ->assertOk()
             ->assertJsonPath('data.profile.birth_date', '1998-03-12')
             ->assertJsonPath('data.profile.birth_place', 'Antananarivo')
@@ -165,7 +165,7 @@ class ShowMemberTest extends TestCase
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
         Sanctum::actingAs($this->userWithRole(RoleName::Admin));
 
-        $this->getJson("/api/members/{$member->id}")
+        $this->getJson("/api/members/{$member->uuid}")
             ->assertOk()
             ->assertJsonPath('data.profile.last_name', 'Rasoanaivo');
     }
@@ -173,9 +173,9 @@ class ShowMemberTest extends TestCase
     public function test_a_pending_member_without_profile_is_readable_with_its_status(): void
     {
         $member = $this->member('Rakoto', 'Jean', null, UserStatus::Pending);
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->getJson("/api/members/{$member->id}")
+        $this->getJson("/api/members/{$member->uuid}")
             ->assertOk()
             ->assertJsonPath('data.status', 'pending')
             ->assertJsonPath('data.profile.completed', false)
@@ -189,22 +189,22 @@ class ShowMemberTest extends TestCase
         $me = $this->member('Rabe', 'Soa', 'S');
         Sanctum::actingAs($me);
 
-        $this->getJson("/api/members/{$other->id}")->assertForbidden();
-        $this->getJson("/api/members/{$me->id}")->assertForbidden();
+        $this->getJson("/api/members/{$other->uuid}")->assertForbidden();
+        $this->getJson("/api/members/{$me->uuid}")->assertForbidden();
     }
 
     public function test_a_member_gets_a_403_even_for_an_unknown_identifier(): void
     {
         Sanctum::actingAs($this->member('Rabe', 'Soa', 'S'));
 
-        $this->getJson('/api/members/999999')->assertForbidden();
+        $this->getJson('/api/members/00000000-0000-4000-8000-000000000000')->assertForbidden();
     }
 
     public function test_an_unknown_member_returns_404_for_a_secretary(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->getJson('/api/members/999999')->assertNotFound();
+        $this->getJson('/api/members/00000000-0000-4000-8000-000000000000')->assertNotFound();
         $this->getJson('/api/members/abc')->assertNotFound();
     }
 
@@ -212,17 +212,17 @@ class ShowMemberTest extends TestCase
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
 
-        $this->getJson("/api/members/{$member->id}")->assertUnauthorized();
+        $this->getJson("/api/members/{$member->uuid}")->assertUnauthorized();
     }
 
     public function test_a_pending_secretary_cannot_read_a_profile(): void
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
         $pending = User::factory()->pending()->create();
-        $pending->assignRole(RoleName::Secretary->value);
+        $pending->assignRole(RoleName::Bureau->value);
         Sanctum::actingAs($pending);
 
-        $this->getJson("/api/members/{$member->id}")
+        $this->getJson("/api/members/{$member->uuid}")
             ->assertForbidden()
             ->assertJsonPath('code', EnsureAccountIsActive::ERROR_CODE);
     }

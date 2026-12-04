@@ -8,7 +8,7 @@ use App\Http\Requests\Mass\UpdateMassStructureRequest;
 use App\Http\Resources\MassStructureElementResource;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
-// Structure des messes de la chorale (KAN-107) : lue par les trois rôles, réglée par l'admin et la secrétaire
+// Structure des messes de la chorale (KAN-107) : lue par les trois rôles, réglée par l'admin et le bureau
 class MassStructureController extends Controller
 {
     public function index(ListMassStructureAction $action): AnonymousResourceCollection

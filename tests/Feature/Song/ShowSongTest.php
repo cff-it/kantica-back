@@ -50,7 +50,7 @@ class ShowSongTest extends TestCase
     {
         return [
             'admin'      => [RoleName::Admin,],
-            'secrétaire' => [RoleName::Secretary,],
+            'secrétaire' => [RoleName::Bureau,],
             'membre'     => [RoleName::Member,],
         ];
     }
@@ -190,7 +190,7 @@ class ShowSongTest extends TestCase
     {
         return [
             'admin'      => [RoleName::Admin, true,],
-            'secrétaire' => [RoleName::Secretary, false,],
+            'secrétaire' => [RoleName::Bureau, false,],
             'membre'     => [RoleName::Member, false,],
         ];
     }

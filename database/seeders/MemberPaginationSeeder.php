@@ -14,7 +14,7 @@ class MemberPaginationSeeder extends MemberScenarioSeeder
 
     protected function members(): void
     {
-        $this->member('secretaire', 'Ratsimba', 'Sarah', 'A', role: RoleName::Secretary);
+        $this->member('secretaire', 'Ratsimba', 'Sarah', 'A', role: RoleName::Bureau);
 
         foreach (range(1, self::NAMED_MEMBERS) as $number) {
             $this->member("nom{$number}", "Nom{$number}", 'Prénom', 'S');

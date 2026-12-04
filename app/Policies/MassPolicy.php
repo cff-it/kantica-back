@@ -15,7 +15,7 @@ class MassPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->hasRole([RoleName::Admin->value, RoleName::Secretary->value, RoleName::Member->value,]);
+        return $user->hasRole([RoleName::Admin->value, RoleName::Bureau->value, RoleName::Member->value,]);
     }
 
     public function view(User $user, ?Mass $mass = null): bool
@@ -33,11 +33,11 @@ class MassPolicy
         return $this->viewAny($user);
     }
 
-    // Animateurs d'une messe (KAN-26, décision du cadrage du 1er décembre 2026) : la secrétaire et l'admin, qui choisissent
+    // Animateurs d'une messe (KAN-26, décision du cadrage du 1er décembre 2026) : le bureau et l'admin, qui choisissent
     // dans la liste des membres. Appelée avec la classe : le refus 403 passe avant tout 404
     public function assignAnimators(User $user): bool
     {
-        return $user->hasRole([RoleName::Admin->value, RoleName::Secretary->value,]);
+        return $user->hasRole([RoleName::Admin->value, RoleName::Bureau->value,]);
     }
 
     // Suppression : le créateur de la messe ou l'admin (décision du cadrage, 30 novembre 2026). Une messe sans créateur

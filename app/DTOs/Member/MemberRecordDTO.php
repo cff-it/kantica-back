@@ -4,7 +4,7 @@ namespace App\DTOs\Member;
 
 use App\Support\PartialDate;
 
-// Fiche de recensement complète d'un membre, telle que la secrétaire la modifie (écran « Modifier la fiche »)
+// Fiche de recensement complète d'un membre, telle que le bureau la modifie (écran « Modifier la fiche »)
 class MemberRecordDTO
 {
     public function __construct(

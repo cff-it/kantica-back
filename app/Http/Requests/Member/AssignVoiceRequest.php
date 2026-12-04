@@ -8,12 +8,12 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * Attribution de la voix d'un membre par la secrétaire ou l'admin (US-10, feuille « Attribuer la voix ») : seul le
+ * Attribution de la voix d'un membre par le bureau ou l'admin (US-10, feuille « Attribuer la voix ») : seul le
  * groupe de voix (S, A, T, B) est envoyé, le reste de la fiche n'est pas demandé.
  */
 class AssignVoiceRequest extends FormRequest
 {
-    // L'accès (Secrétaire et Admin) est contrôlé par la Policy sur la route
+    // L'accès (Bureau et Admin) est contrôlé par la Policy sur la route
     public function authorize(): bool
     {
         return true;

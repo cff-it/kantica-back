@@ -11,6 +11,8 @@ class UserResource extends JsonResource
     {
         return [
             'id'             => $this->id,
+            // Désigne le compte dans les adresses (`/members/{uuid}`, `/users/{uuid}`, KAN-113)
+            'uuid'           => $this->uuid,
             'mail'           => $this->mail,
             'last_name'      => $this->last_name,
             'nick_name'      => $this->nick_name,

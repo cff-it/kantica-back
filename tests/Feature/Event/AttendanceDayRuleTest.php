@@ -30,7 +30,7 @@ class AttendanceDayRuleTest extends TestCase
 
         $this->seed(RoleSeeder::class);
         $this->seed(VoiceSeeder::class);
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
     }
 
     // ── Règle du jour J ─────────────────────────────────────────────────────

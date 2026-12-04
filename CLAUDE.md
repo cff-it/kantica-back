@@ -188,7 +188,7 @@ public function toDTO(): CheckInDTO
 | **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=` ; KAN-96 : `?libretto=`, tri par page, un nombre seul trouve la page ; KAN-98 : noms usuels cherchés, `matched_alias` ; KAN-99 : `?mass_setting=` ; KAN-101 : recherche en SQL dans tout le chant, `match` ; KAN-102 : `categories[]`, `with_score`, `with_video` ; KAN-108 : `suggest_category`, `suggest_season`, `suggested`), `RefreshSongSearchAction` (`app:refresh-song-search`, KAN-101), `ListMassSettingsAction`, `ShowMassSettingAction`, `CreateMassSettingAction`, `UpdateMassSettingAction`, `DeleteMassSettingAction` (`/api/mass-settings`, KAN-99 : messes chantées), `StoreSongScoreAction`, `UpdateSongScoreAction`, `DeleteSongScoreAction`, `OpenSongScoreAction` (partitions, KAN-100), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ListLibrettiAction`, `CreateLibrettoAction`, `UpdateLibrettoAction`, `DeleteLibrettoAction` (`/api/libretti`, KAN-96 : livrets et page d'un chant dans chacun), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
 | **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `ListMassStructureAction` et `UpdateMassStructureAction` (`GET` et `PUT /api/mass-structure`, KAN-107 : structure des messes de la chorale, recopiée par chaque nouvelle messe), `ShowChoirSettingsAction` et `UpdateChoirSettingsAction` (`GET` et `PATCH /api/choir-settings`, KAN-106 : heure habituelle des messes ; création et duplication reçoivent aussi l'heure et « Messe dominicale »), `FetchMassReadingsAction` (`POST /api/masses/{mass}/readings`, KAN-109 : lectures du jour de l'AELF, aussi récupérées à la création et à la duplication) et `ShowLiturgicalDayAction` (`GET /api/liturgical-days/{date}`, KAN-109 : nom du jour proposé), éléments d'une messe : `AddMassPartAction`, `UpdateMassPartAction`, `RemoveMassPartAction`, `SetMassPartOrderAction` (`POST /api/masses/{mass}/parts`, `PUT` et `DELETE …/parts/{part}`, `PUT …/parts/order`, KAN-107), `SetMassStatusAction` (`PUT /api/masses/{mass}/status`, KAN-110 : statut du programme, qui remplace le partage de KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{uuid}` et `/parts/{part}`, sans connexion, KAN-11, par UUID depuis KAN-105), `ResolveLegacyMassLinkAction` (`GET /api/public/masses/{token}` : ancien lien de partage vers l'UUID, KAN-105) ; toutes les routes `/api/masses/{mass}` désignent la messe par son UUID (KAN-105), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) (tous les éléments depuis KAN-112 : refrain du psaume, annonces et prières cochées « Projeter ») |
 | **Préférences** | `ShowPreferencesAction`, `UpdatePreferencesAction` (`GET` et `PATCH /api/me/preferences`, KAN-103 : informations de la liste du répertoire, thème, taille du texte des paroles) |
-| **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change) |
+| **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change), `ValidateMemberAction` (`POST /api/members/{member}/validate`) ; `{member}` et `{user}` sont l'UUID du compte, rôle « Bureau » au lieu de « Secrétaire » (KAN-113) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté) |
 | **Classements** | `GetAttendanceRankingAction` (`GET /api/rankings/attendance`, KAN-3 : Top 7 de la présence depuis janvier 2023), `GetAnimationRankingAction` (`GET /api/rankings/animation`, KAN-26 : Top 3 de l'animation), `BuildRankingAction` (rangs et départage, commun aux classements), `SetMassAnimatorsAction` (`PUT /api/masses/{mass}/animators`, KAN-26 : animateurs d'une messe) |
 | **Paiements** | `CreateEventPayment`, `RecordUserPayment` |
@@ -213,10 +213,10 @@ public function toDTO(): CheckInDTO
   page renvoyée était arbitraire ; avec `PHP_INT_MAX`, le décalage valait 0 et la réponse donnait les premiers
   imports. **Vérifié** : `ListUsersImportsTest` (ce comportement constaté avant la borne sous SQLite et PostgreSQL,
   puis 422), et contre le back de dev.
-- La fiche membre (`GET /api/members/{id}`, `UserRepository::findRecordById`) renvoie aussi `roles` : la
-  secrétaire voit le rôle, seul l'admin peut le changer (front : ligne « Rôle » de la fiche).
-- Trois rôles Spatie (`RoleName` : `admin`, `secretaire`, `membre`), créés par `SyncRolesAction` (`RoleSeeder`,
-  `app:deploy`). **Un seul rôle par compte** (`syncRoles`) ; `RoleName::highestOf()` donne le plus élevé pour les
+- La fiche membre (`GET /api/members/{uuid}`, `UserRepository::findRecordById`) renvoie aussi `roles` : le
+  bureau voit le rôle, seul l'admin peut le changer (front : ligne « Rôle » de la fiche).
+- Trois rôles Spatie (`RoleName` : `admin`, `bureau`, ancien `secretaire` renommé par KAN-113, et `membre`), créés par
+  `SyncRolesAction` (`RoleSeeder`, `app:deploy`). **Un seul rôle par compte** (`syncRoles`) ; `RoleName::highestOf()` donne le plus élevé pour les
   anciens comptes qui en ont plusieurs. Pas de permissions Spatie : le front se base sur les rôles de `GET /api/me`.
 - Toutes les routes `/api/users` (hors import) sont **réservées à l'admin** (`UserPolicy`, appelée avec la classe
   pour que le 403 passe avant le 404). L'ancien `POST /api/users/{user}/roles`, sans contrôle de rôle, est supprimé.
@@ -227,6 +227,54 @@ public function toDTO(): CheckInDTO
 - `meta.role_counts` ne compte que les comptes affichés (sans le compte originel), alors que la garde « dernier admin »
   compte le compte originel : avec lui et un seul autre admin, l'écran affiche « 1 admin » et cet admin peut quitter
   le rôle. Voulu : le compte originel est un vrai admin, masqué de la liste.
+
+### Bureau et adresses des comptes (KAN-113, lot 7)
+
+- Décisions du cadrage du lot 7 (4 décembre 2026) : le rôle « Secrétaire » devient **« Bureau »** (présidente, secrétaire,
+  trésorier…), avec les mêmes droits ; le rôle est renommé, pas recréé, sans champ « fonction ». Un compte est désigné par
+  un **UUID** dans les adresses, comme une messe (KAN-105) : son numéro se devine en comptant.
+- **Rôle** : `RoleName::Bureau` (`bureau`) remplace `RoleName::Secretary` (`secretaire`). Migration `2026_12_04_000001` :
+  la ligne du rôle `secretaire` est renommée (même identifiant, mêmes comptes) ; si `bureau` existe déjà à côté, ses comptes
+  passent à `bureau` sans doublon et `secretaire` est supprimé avec ses permissions (aucune n'existait). Sans rôle
+  `secretaire`, elle ne fait rien ; son `down()` fait l'inverse ; le cache de Spatie est vidé. `PUT /api/users/{uuid}/role`
+  refuse désormais `secretaire` (422 « Le rôle doit être admin, bureau ou membre. ») ; `meta.role_counts` a la clé `bureau`.
+  Les comptes de démonstration gardent leur adresse (`secretaire@scenarios.kantica.test`, rôle Bureau).
+- **Modèle** : `users.uuid` (migration `2026_12_04_000002` : chaque compte existant en reçoit un, puis la colonne devient
+  obligatoire et unique). `User` utilise `HasUuids` avec `uniqueIds()` = `['uuid']` (sans elle, l'UUID irait dans `id`) :
+  un compte reçoit le sien à la création, d'où qu'il vienne (inscription, ajout par le bureau, import,
+  `SyncSuperAdminAction`, fabriques). `id` reste la clé interne et celle des clés étrangères. **Une insertion hors du
+  modèle** (`DB::table('users')->insert`, tests compris) doit fournir `uuid`.
+- **Routes** : `/api/members/{member}` (fiche, modification, voix, validation) et `/api/users/{user}` (compte, rôle) prennent
+  l'UUID (`whereUuid` : toute autre forme, le numéro compris, donne un 404 ; majuscules acceptées, comparées en minuscules).
+  `Route::bind('member')` et `Route::bind('user')` (`AppServiceProvider`) le traduisent en identifiant par
+  `UserRepository::idForUuid`, sans lever d'erreur : compte inconnu, 0, que les actions refusent ensuite (404) ; valeur qui
+  n'est pas un UUID, 0 sans requête. Contrôleurs, requêtes et actions travaillent toujours sur l'identifiant. Comme pour les
+  messes, **le `Route::bind` vaut pour toute route qui nomme `{member}` ou `{user}`** : une nouvelle route doit avoir la
+  contrainte `whereUuid` et son action lire le compte (`findOrFail`). La validation d'un compte
+  (`POST /api/members/{member}/validate`) appelle maintenant la Policy avec la classe (`UserPolicy::validate`) et
+  `ValidateMemberAction` lit le compte : 403 avant tout 404, comme les autres routes des membres (la liaison du modèle
+  répondait 404 avant le contrôle du rôle).
+- **Lien de vérification de l'adresse** (`/api/email/verify/{user}/{hash}`, `VerifyEmailNotification`) : l'UUID du compte
+  remplace son numéro ; la liaison implicite charge ensuite le `User`. Un lien envoyé avant le déploiement (numéro, valable
+  60 minutes) répond 404 : la personne en redemande un depuis l'écran d'attente.
+- Restent des numéros (décision du cadrage) : les identifiants de comptes dans les corps de requête (animateurs d'une messe,
+  présences) et le rapport d'import.
+- **Réponses** : `uuid` dans `UserResource` (compte connecté, fiche, création, inscription), `MemberListItemResource` (liste
+  des membres) et `UserRoleResource` (gestion des rôles).
+- Requêtes Bruno : `auth/register` range `memberUuid`, que `members/show`, `update`, `voice`, `validate` et
+  `users/assign-role` utilisent ; rôle `bureau` partout.
+- Les sections plus anciennes de ce fichier disent « secrétaire » : c'est le rôle Bureau depuis KAN-113.
+- **Vérifié** : `MemberAddressTest` (9 tests : UUID à l'inscription et à l'ajout, dans `/api/me`, la liste des membres et la
+  gestion des rôles ; routes par UUID et en majuscules, numéro refusé, export non pris pour une fiche ; UUID inconnu en 404
+  pour le bureau et l'admin, en 403 pour un membre ; 404 de toutes les routes qui nomment `{member}` ou `{user}`, lues dans
+  le routeur, pour un UUID inconnu avec un corps valide ; lien de vérification par UUID, lien signé avec le numéro ou un UUID
+  inconnu en 404 ; valeur qui n'est pas un UUID jamais cherchée ; unicité ; migration des comptes existants),
+  `BureauRoleMigrationTest` (4 : rôle renommé avec ses comptes et leurs droits, fusion sans doublon, rien sans rôle
+  `secretaire`, retour arrière), tests des membres et des rôles passés aux UUID et au rôle `bureau` ; suite complète sous
+  SQLite (1713 réussis, 14 ignorés) et sous PostgreSQL (1727 réussis), `pint --test` ; migrations jouées sur la base de dev
+  (58 comptes, tous avec un UUID ; rôles admin, bureau, membre), appels réels : fiche par UUID et en majuscules 200, par
+  numéro 404, UUID inconnu 404, membre 403, liste des membres avec `uuid`, `role_counts` avec `bureau`, rôle `secretaire`
+  refusé, export 200. **Non vérifié** : la préprod Railway (après la fusion).
 
 ### Vocabulaire du répertoire (KAN-94, lot 5)
 

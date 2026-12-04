@@ -9,7 +9,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 // Réglages de la chorale (KAN-106) : seules les clés envoyées changent, les autres restent ; une clé inconnue est refusée.
-// Admin et secrétaire (ChoirSettingPolicy::update), contrôlé par la route puis ici
+// Admin et bureau (ChoirSettingPolicy::update), contrôlé par la route puis ici
 class UpdateChoirSettingsRequest extends FormRequest
 {
     public function authorize(): bool

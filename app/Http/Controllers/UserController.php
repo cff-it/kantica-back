@@ -16,7 +16,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class UserController extends Controller
 {
-    // « Gestion des rôles » (US-25) : comptes, rôle de chacun et décompte par rôle (« 1 admin · 1 secrétaire · 5 membres »)
+    // « Gestion des rôles » (US-25) : comptes, rôle de chacun et décompte par rôle (« 1 admin · 1 bureau · 5 membres »)
     public function index(ListUsersRequest $request, ListUsersWithRolesAction $action): AnonymousResourceCollection
     {
         $list = $action($request->toDTO());

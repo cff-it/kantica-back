@@ -85,7 +85,7 @@ class DeleteMassTest extends TestCase
 
     public function test_a_secretary_cannot_delete_a_mass_she_did_not_create(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->deleteJson("/api/masses/{$this->mass->uuid}")->assertForbidden();
 
@@ -94,7 +94,7 @@ class DeleteMassTest extends TestCase
 
     public function test_a_secretary_deletes_a_mass_she_created(): void
     {
-        $secretary = $this->userWithRole(RoleName::Secretary);
+        $secretary = $this->userWithRole(RoleName::Bureau);
         $mass = app(CreateMassAction::class)(
             new MassDTO(CarbonImmutable::parse('2026-12-06'), '2e dimanche de l\'Avent', LiturgicalCycle::B),
             $secretary,

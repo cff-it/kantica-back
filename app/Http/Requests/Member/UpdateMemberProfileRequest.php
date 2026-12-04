@@ -5,7 +5,7 @@ namespace App\Http\Requests\Member;
 use App\DTOs\Member\MemberRecordDTO;
 
 /**
- * Modification de la fiche de recensement complète d'un membre par la secrétaire ou l'admin (US-08, écran
+ * Modification de la fiche de recensement complète d'un membre par le bureau ou l'admin (US-08, écran
  * « Modifier la fiche »). Champs et validations : voir MemberRecordRequest.
  *
  * Le PUT est complet : les champs obligatoires de la maquette le sont ici, et un champ facultatif absent ou vide est

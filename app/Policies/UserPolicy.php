@@ -36,21 +36,23 @@ class UserPolicy
         return $user->hasRole(RoleName::Admin->value);
     }
 
-    public function validate(User $user, User $member): bool
+    // Validation d'un compte en attente : appelée avec la classe, sans compte ciblé (KAN-113), pour que le refus 403 passe
+    // avant tout 404
+    public function validate(User $user): bool
     {
-        return $user->hasRole([RoleName::Admin->value, RoleName::Secretary->value,]);
+        return $user->hasRole([RoleName::Admin->value, RoleName::Bureau->value,]);
     }
 
     // Export de la liste des membres (PDF / CSV / Excel)
     public function export(User $user): bool
     {
-        return $user->hasRole([RoleName::Admin->value, RoleName::Secretary->value,]);
+        return $user->hasRole([RoleName::Admin->value, RoleName::Bureau->value,]);
     }
 
     // Import de membres depuis un fichier Excel (KAN-31)
     public function import(User $user): bool
     {
-        return $user->hasRole([RoleName::Admin->value, RoleName::Secretary->value,]);
+        return $user->hasRole([RoleName::Admin->value, RoleName::Bureau->value,]);
     }
 
     // Voix de sa propre fiche : libre tant que le compte est en attente, ensuite réservée aux admins.

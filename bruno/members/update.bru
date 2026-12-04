@@ -5,7 +5,7 @@ meta {
 }
 
 put {
-  url: {{baseUrl}}/members/{{memberId}}
+  url: {{baseUrl}}/members/{{memberUuid}}
   body: json
   auth: bearer
 }
@@ -64,7 +64,7 @@ tests {
 
 docs {
   Modifie la fiche d'un membre (créée si elle n'existe pas encore). Lancer d'abord `login-secretary` (token `secretaryToken`)
-  et `auth/register` (`memberId`). Le token doit appartenir à un compte actif et vérifié ayant le rôle `secretaire` ou `admin`
+  et `auth/register` (`memberId`). Le token doit appartenir à un compte actif et vérifié ayant le rôle `bureau` ou `admin`
   (403 sinon).
 
   Fiche complète (maquette « Modifier la fiche ») : le PUT remplace toute la fiche.

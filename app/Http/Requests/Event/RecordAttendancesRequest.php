@@ -7,12 +7,12 @@ use App\Models\Event;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * Saisie des présences d'un événement par la secrétaire ou l'admin (US-11) : la liste complète des identifiants
+ * Saisie des présences d'un événement par le bureau ou l'admin (US-11) : la liste complète des identifiants
  * présents. Une liste vide est valide (personne n'est présent) ; l'existence des membres est contrôlée par l'Action.
  */
 class RecordAttendancesRequest extends FormRequest
 {
-    // Défense en profondeur : la route contrôle déjà le rôle (Secrétaire et Admin) avec la Policy
+    // Défense en profondeur : la route contrôle déjà le rôle (Bureau et Admin) avec la Policy
     public function authorize(): bool
     {
         return $this->user()?->can('manageAttendances', Event::class) ?? false;

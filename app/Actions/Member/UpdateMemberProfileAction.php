@@ -17,7 +17,7 @@ readonly class UpdateMemberProfileAction
     ) {}
 
     // Met à jour la fiche de recensement complète d'un autre membre (créée si elle n'existe pas encore). Aucune règle de
-    // voix : la secrétaire et l'admin peuvent la changer. L'email, le statut et la photo ne sont jamais modifiés ici.
+    // voix : le bureau et l'admin peuvent la changer. L'email, le statut et la photo ne sont jamais modifiés ici.
     public function __invoke(int $memberId, MemberRecordDTO $dto): User
     {
         $member = $this->users->findRecordById($memberId);

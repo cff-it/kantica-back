@@ -16,7 +16,7 @@ use Illuminate\Validation\Rule;
  */
 class CreateEventRequest extends FormRequest
 {
-    // Défense en profondeur : la route contrôle déjà le rôle (Secrétaire et Admin) avec la Policy
+    // Défense en profondeur : la route contrôle déjà le rôle (Bureau et Admin) avec la Policy
     public function authorize(): bool
     {
         return $this->user()?->can('create', Event::class) ?? false;

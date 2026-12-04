@@ -95,7 +95,7 @@ class SongCategoriesTest extends TestCase
     {
         return [
             'admin'      => [RoleName::Admin,],
-            'secrétaire' => [RoleName::Secretary,],
+            'secrétaire' => [RoleName::Bureau,],
             'membre'     => [RoleName::Member,],
         ];
     }
@@ -317,7 +317,7 @@ class SongCategoriesTest extends TestCase
     public static function notAdmins(): array
     {
         return [
-            'secrétaire' => [RoleName::Secretary,],
+            'secrétaire' => [RoleName::Bureau,],
             'membre'     => [RoleName::Member,],
             'sans rôle'  => [null,],
         ];

@@ -264,7 +264,7 @@ class MassPartsTest extends TestCase
     {
         return [
             'membre'     => [RoleName::Member,],
-            'secrétaire' => [RoleName::Secretary,],
+            'secrétaire' => [RoleName::Bureau,],
             'admin'      => [RoleName::Admin,],
         ];
     }

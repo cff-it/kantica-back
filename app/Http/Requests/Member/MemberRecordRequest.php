@@ -14,7 +14,7 @@ use Illuminate\Validation\Rule;
 use LogicException;
 
 /**
- * Fiche de recensement complète d'un membre écrite par la secrétaire ou l'admin : champs et validations communs à la
+ * Fiche de recensement complète d'un membre écrite par le bureau ou l'admin : champs et validations communs à la
  * modification (UpdateMemberProfileRequest) et à l'ajout d'un membre (CreateMemberRequest).
  *
  * Les champs obligatoires de la maquette « Modifier la fiche » le sont ici. Les dates des sacrements, de l'adhésion, de

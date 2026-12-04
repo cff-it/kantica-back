@@ -38,7 +38,7 @@ class UserImportController extends Controller
             ->setStatusCode(Response::HTTP_ACCEPTED);
     }
 
-    // Historique : l'admin voit tous les imports, la secrétaire les siens
+    // Historique : l'admin voit tous les imports, le bureau les siens
     public function index(ListUsersImportsRequest $request, ListUsersImportsAction $action): AnonymousResourceCollection
     {
         return UserImportListItemResource::collection($action($request->toDTO()));

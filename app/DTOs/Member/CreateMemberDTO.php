@@ -2,7 +2,7 @@
 
 namespace App\DTOs\Member;
 
-// Nouveau membre ajouté par la secrétaire ou l'admin : l'email du compte et sa fiche de recensement complète
+// Nouveau membre ajouté par le bureau ou l'admin : l'email du compte et sa fiche de recensement complète
 class CreateMemberDTO
 {
     public function __construct(

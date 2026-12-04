@@ -19,6 +19,8 @@ class UserRoleResource extends JsonResource
     {
         return [
             'id'         => $this->id,
+            // Adresse du changement de rôle (`PUT /api/users/{uuid}/role`, KAN-113)
+            'uuid'       => $this->uuid,
             'mail'       => $this->mail,
             'last_name'  => $this->last_name,
             'first_name' => $this->firstnames->isEmpty() ? null : $this->firstnames->pluck('first_name')->implode(' '),

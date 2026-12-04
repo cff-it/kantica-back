@@ -15,7 +15,6 @@ use App\Http\Requests\Member\ListMembersRequest;
 use App\Http\Requests\Member\UpdateMemberProfileRequest;
 use App\Http\Resources\MemberListItemResource;
 use App\Http\Resources\UserResource;
-use App\Models\User;
 use App\Repositories\UserRepository;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -63,7 +62,7 @@ class MemberController extends Controller
         return UserResource::make($action($request->toDTO()));
     }
 
-    public function validateAccount(User $member, ValidateMemberAction $action): UserResource
+    public function validateAccount(int $member, ValidateMemberAction $action): UserResource
     {
         return UserResource::make($action($member));
     }

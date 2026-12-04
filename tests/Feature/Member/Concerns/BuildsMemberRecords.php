@@ -5,7 +5,7 @@ namespace Tests\Feature\Member\Concerns;
 trait BuildsMemberRecords
 {
     /**
-     * Payload valide de PUT /api/members/{id} : la fiche complète de l'écran « Modifier la fiche », avec des dates
+     * Payload valide de PUT /api/members/{uuid} : la fiche complète de l'écran « Modifier la fiche », avec des dates
      * partielles (adhésion au mois, baptême au mois, première communion à l'année) et sans mariage.
      *
      * @param  array<string, mixed>  $overrides  remplace des clés de premier niveau (un bloc se remplace en entier)

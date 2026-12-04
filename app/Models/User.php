@@ -8,6 +8,7 @@ use Carbon\Carbon;
 use Database\Factories\UserFactory;
 use Illuminate\Auth\MustVerifyEmail as MustVerifyEmailTrait;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -18,6 +19,7 @@ use Spatie\Permission\Traits\HasRoles;
 
 /**
  * @property int $id
+ * @property string $uuid
  * @property string $mail
  * @property int|null $facebook_id
  * @property string|null $last_name
@@ -32,7 +34,7 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, HasRoles, MustVerifyEmailTrait, Notifiable;
+    use HasApiTokens, HasFactory, HasRoles, HasUuids, MustVerifyEmailTrait, Notifiable;
 
     protected $fillable = [
         'mail',
@@ -43,6 +45,13 @@ class User extends Authenticatable implements MustVerifyEmail
         'password',
         'status',
     ];
+
+    // KAN-113 : l'UUID des adresses (`/members/{uuid}`, `/users/{uuid}`), reçu à la création ; `id` reste la clé interne.
+    // Sans cette méthode, HasUuids écrirait l'UUID dans `id` (même correctif que Mass)
+    public function uniqueIds(): array
+    {
+        return ['uuid'];
+    }
 
     protected $hidden = [
         'password',

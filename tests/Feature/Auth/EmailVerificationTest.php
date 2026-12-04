@@ -46,7 +46,7 @@ class EmailVerificationTest extends TestCase
         $user = User::factory()->unverified()->create();
         $hash = sha1($user->mail);
 
-        $this->getJson("/api/email/verify/{$user->id}/{$hash}")->assertForbidden();
+        $this->getJson("/api/email/verify/{$user->uuid}/{$hash}")->assertForbidden();
 
         $this->assertNull($user->refresh()->email_verified_at);
     }
@@ -58,7 +58,7 @@ class EmailVerificationTest extends TestCase
             'verification.verify',
             now()->addHour(),
             [
-                'user' => $user->id,
+                'user' => $user->uuid,
                 'hash' => sha1('autre@example.com'),
             ],
         );
@@ -120,7 +120,7 @@ class EmailVerificationTest extends TestCase
             'verification.verify',
             now()->addHour(),
             [
-                'user' => $user->id,
+                'user' => $user->uuid,
                 'hash' => sha1($user->mail),
             ],
         );

@@ -79,7 +79,7 @@ class SaveSongAuthorizationTest extends TestCase
     public static function otherAccounts(): array
     {
         return [
-            'secrétaire' => [RoleName::Secretary,],
+            'secrétaire' => [RoleName::Bureau,],
             'membre'     => [RoleName::Member,],
             'sans rôle'  => [null,],
         ];

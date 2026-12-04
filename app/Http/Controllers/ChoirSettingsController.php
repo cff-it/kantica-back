@@ -7,7 +7,7 @@ use App\Actions\Choir\UpdateChoirSettingsAction;
 use App\Http\Requests\Choir\UpdateChoirSettingsRequest;
 use App\Http\Resources\ChoirSettingsResource;
 
-// Réglages de la chorale (KAN-106) : lus par les trois rôles, réglés par l'admin et la secrétaire
+// Réglages de la chorale (KAN-106) : lus par les trois rôles, réglés par l'admin et le bureau
 class ChoirSettingsController extends Controller
 {
     public function show(ShowChoirSettingsAction $action): ChoirSettingsResource

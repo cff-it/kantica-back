@@ -41,7 +41,7 @@ class EventReferenceSeederTest extends TestCase
             Event::pluck('type')->map(fn (EventType $type) => $type->value)->unique()->values()->all(),
         );
 
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $response = $this->getJson('/api/events/attendance-overview')->assertOk();
 
         // Deux événements saisis, trois passés ou du jour à saisir, trois à venir
@@ -56,7 +56,7 @@ class EventReferenceSeederTest extends TestCase
         $this->member('Rasoanaivo', 'Hanta');
         $this->member('Andria', 'Tiana');
         $this->member('Randria', 'Mina');
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->seed(EventReferenceSeeder::class);
 

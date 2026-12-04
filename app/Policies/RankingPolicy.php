@@ -12,6 +12,6 @@ class RankingPolicy
     // (middleware `account.active` de la route) ; un compte sans rôle reçoit un 403
     public function view(User $user): bool
     {
-        return $user->hasRole([RoleName::Admin->value, RoleName::Secretary->value, RoleName::Member->value,]);
+        return $user->hasRole([RoleName::Admin->value, RoleName::Bureau->value, RoleName::Member->value,]);
     }
 }

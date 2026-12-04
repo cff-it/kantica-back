@@ -39,9 +39,9 @@ class UpdateMemberProfileTest extends TestCase
     public function test_a_secretary_updates_the_profile_of_a_member(): void
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->putJson("/api/members/{$member->id}", $this->recordPayload())
+        $this->putJson("/api/members/{$member->uuid}", $this->recordPayload())
             ->assertOk()
             ->assertJsonPath('data.id', $member->id)
             ->assertJsonPath('data.profile', $this->expectedRecord($member->mail))
@@ -68,7 +68,7 @@ class UpdateMemberProfileTest extends TestCase
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
         Sanctum::actingAs($this->userWithRole(RoleName::Admin));
 
-        $this->putJson("/api/members/{$member->id}", $this->recordPayload())->assertOk();
+        $this->putJson("/api/members/{$member->uuid}", $this->recordPayload())->assertOk();
 
         $this->assertSame('Razafy', $member->refresh()->last_name);
     }
@@ -76,9 +76,9 @@ class UpdateMemberProfileTest extends TestCase
     public function test_each_word_of_the_first_name_is_stored_as_a_first_name_like_on_the_own_profile(): void
     {
         $member = $this->member('Rakotoarisoa', 'Hanta Rasoa', 'A');
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->putJson("/api/members/{$member->id}", [...$this->recordPayload(), 'first_name' => 'Fanja  Marie Soa',])
+        $this->putJson("/api/members/{$member->uuid}", [...$this->recordPayload(), 'first_name' => 'Fanja  Marie Soa',])
             ->assertOk();
 
         // Les anciens prénoms sont remplacés, un mot = une ligne, le premier est le prénom par défaut, sans ligne vide
@@ -91,9 +91,9 @@ class UpdateMemberProfileTest extends TestCase
     public function test_a_secretary_can_change_the_voice_of_a_validated_member(): void
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->putJson("/api/members/{$member->id}", [...$this->recordPayload(), 'voice' => null,])
+        $this->putJson("/api/members/{$member->uuid}", [...$this->recordPayload(), 'voice' => null,])
             ->assertOk()
             ->assertJsonPath('data.profile.voice_group', 'B')
             ->assertJsonPath('data.profile.voice', null);
@@ -108,9 +108,9 @@ class UpdateMemberProfileTest extends TestCase
     public function test_the_profile_is_created_when_the_member_has_none_yet(): void
     {
         $member = $this->member('Rakoto', 'Jean', null, UserStatus::Pending);
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->putJson("/api/members/{$member->id}", $this->recordPayload())
+        $this->putJson("/api/members/{$member->uuid}", $this->recordPayload())
             ->assertOk()
             ->assertJsonPath('data.profile.completed', true);
 
@@ -121,9 +121,9 @@ class UpdateMemberProfileTest extends TestCase
     {
         $member = $this->member('Rakoto', 'Jean', 'S', UserStatus::Pending);
         $mail = $member->mail;
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->putJson("/api/members/{$member->id}", [
+        $this->putJson("/api/members/{$member->uuid}", [
             ...$this->recordPayload(),
             'mail'         => 'autre@exemple.com',
             'contact_mail' => 'autre@exemple.com',
@@ -143,9 +143,9 @@ class UpdateMemberProfileTest extends TestCase
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
         $other = $this->member('Andriamihaja', 'Feno', 'S');
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->putJson("/api/members/{$member->id}", $this->recordPayload())->assertOk();
+        $this->putJson("/api/members/{$member->uuid}", $this->recordPayload())->assertOk();
 
         $this->assertSame('Andriamihaja', $other->refresh()->last_name);
         $this->assertDatabaseHas('firstnames', ['user_id' => $other->id, 'first_name' => 'Feno',]);
@@ -158,8 +158,8 @@ class UpdateMemberProfileTest extends TestCase
     public function test_the_member_reads_the_modified_data_on_their_own_profile(): void
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
-        $this->putJson("/api/members/{$member->id}", $this->recordPayload())->assertOk();
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
+        $this->putJson("/api/members/{$member->uuid}", $this->recordPayload())->assertOk();
 
         Sanctum::actingAs($member->refresh());
 
@@ -173,22 +173,22 @@ class UpdateMemberProfileTest extends TestCase
     public function test_the_identity_and_voice_validations_are_the_same_as_the_personal_profile(): void
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->putJson("/api/members/{$member->id}", [])
+        $this->putJson("/api/members/{$member->uuid}", [])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['last_name', 'first_name', 'voice_group', 'phone',])
             ->assertJsonMissingValidationErrors(['voice', 'contact_mail',]);
 
-        $this->putJson("/api/members/{$member->id}", [...$this->recordPayload(), 'voice_group' => 'X', 'voice' => null,])
+        $this->putJson("/api/members/{$member->uuid}", [...$this->recordPayload(), 'voice_group' => 'X', 'voice' => null,])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['voice_group' => 'Le groupe de voix doit être S, A, T ou B.',]);
 
-        $this->putJson("/api/members/{$member->id}", [...$this->recordPayload(), 'voice' => 'S1',])
+        $this->putJson("/api/members/{$member->uuid}", [...$this->recordPayload(), 'voice' => 'S1',])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['voice' => 'Cette voix n\'existe pas dans le groupe de voix choisi.',]);
 
-        $this->putJson("/api/members/{$member->id}", [...$this->recordPayload(), 'phone' => str_repeat('0', 31),])
+        $this->putJson("/api/members/{$member->uuid}", [...$this->recordPayload(), 'phone' => str_repeat('0', 31),])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['phone',]);
 
@@ -205,8 +205,8 @@ class UpdateMemberProfileTest extends TestCase
         $me = $this->member('Rabe', 'Soa', 'S');
         Sanctum::actingAs($me);
 
-        $this->putJson("/api/members/{$other->id}", $this->recordPayload())->assertForbidden();
-        $this->putJson("/api/members/{$me->id}", $this->recordPayload())->assertForbidden();
+        $this->putJson("/api/members/{$other->uuid}", $this->recordPayload())->assertForbidden();
+        $this->putJson("/api/members/{$me->uuid}", $this->recordPayload())->assertForbidden();
 
         $this->assertSame('Rasoanaivo', $other->refresh()->last_name);
         $this->assertSame('Rabe', $me->refresh()->last_name);
@@ -216,14 +216,14 @@ class UpdateMemberProfileTest extends TestCase
     {
         Sanctum::actingAs($this->member('Rabe', 'Soa', 'S'));
 
-        $this->putJson('/api/members/999999', $this->recordPayload())->assertForbidden();
+        $this->putJson('/api/members/00000000-0000-4000-8000-000000000000', $this->recordPayload())->assertForbidden();
     }
 
     public function test_an_unknown_member_returns_404_for_a_secretary(): void
     {
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->putJson('/api/members/999999', $this->recordPayload())->assertNotFound();
+        $this->putJson('/api/members/00000000-0000-4000-8000-000000000000', $this->recordPayload())->assertNotFound();
         $this->putJson('/api/members/abc', $this->recordPayload())->assertNotFound();
     }
 
@@ -231,7 +231,7 @@ class UpdateMemberProfileTest extends TestCase
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
 
-        $this->putJson("/api/members/{$member->id}", $this->recordPayload())->assertUnauthorized();
+        $this->putJson("/api/members/{$member->uuid}", $this->recordPayload())->assertUnauthorized();
 
         $this->assertSame('Rasoanaivo', $member->refresh()->last_name);
     }
@@ -240,10 +240,10 @@ class UpdateMemberProfileTest extends TestCase
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
         $pending = User::factory()->pending()->create();
-        $pending->assignRole(RoleName::Secretary->value);
+        $pending->assignRole(RoleName::Bureau->value);
         Sanctum::actingAs($pending);
 
-        $this->putJson("/api/members/{$member->id}", $this->recordPayload())
+        $this->putJson("/api/members/{$member->uuid}", $this->recordPayload())
             ->assertForbidden()
             ->assertJsonPath('code', EnsureAccountIsActive::ERROR_CODE);
 
@@ -253,9 +253,9 @@ class UpdateMemberProfileTest extends TestCase
     public function test_the_whole_record_is_written_in_the_existing_tables_with_the_date_precisions(): void
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->putJson("/api/members/{$member->id}", $this->recordPayload())->assertOk();
+        $this->putJson("/api/members/{$member->uuid}", $this->recordPayload())->assertOk();
 
         $profile = UserProfile::where('user_id', $member->id)->firstOrFail();
         $this->assertSame('1998-03-12', $profile->birth_date->toDateString());
@@ -292,9 +292,9 @@ class UpdateMemberProfileTest extends TestCase
     public function test_dates_are_accepted_in_every_documented_form(): void
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->putJson("/api/members/{$member->id}", $this->recordPayload([
+        $this->putJson("/api/members/{$member->uuid}", $this->recordPayload([
             'birth_date'      => '1998-03-12',
             'adhesion_date'   => '2019-09',
             'engagement_date' => '8 décembre 2020',
@@ -315,10 +315,10 @@ class UpdateMemberProfileTest extends TestCase
     public function test_saving_twice_updates_the_same_rows(): void
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
-        $this->putJson("/api/members/{$member->id}", $this->recordPayload())->assertOk();
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
+        $this->putJson("/api/members/{$member->uuid}", $this->recordPayload())->assertOk();
 
-        $this->putJson("/api/members/{$member->id}", $this->recordPayload([
+        $this->putJson("/api/members/{$member->uuid}", $this->recordPayload([
             'adhesion_date'     => '2018',
             'baptism'           => ['date' => '1998', 'place' => 'Ambohimanarina',],
             'emergency_contact' => ['relationships' => ['Famille', 'Ami(e) proche',], 'name' => 'Rabe Jean', 'phone' => '034 11 111 11',],
@@ -337,24 +337,24 @@ class UpdateMemberProfileTest extends TestCase
     public function test_the_marriage_is_stored_then_removed_when_its_block_is_empty_or_missing(): void
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $marriage = ['spouse' => 'Rabe Jean, membre de la CFF', 'date' => '2022', 'place' => 'Ecar Faravohitra',];
         $marriages = fn () => UserSacrament::where('user_id', $member->id)->where('type', SacramentType::Marriage);
 
-        $this->putJson("/api/members/{$member->id}", $this->recordPayload(['marriage' => $marriage,]))
+        $this->putJson("/api/members/{$member->uuid}", $this->recordPayload(['marriage' => $marriage,]))
             ->assertOk()
             ->assertJsonPath('data.profile.marriage', $marriage);
         $this->assertSame(DatePrecision::Year, $marriages()->firstOrFail()->date_precision);
 
         // Bloc vide : plus de mariage
-        $this->putJson("/api/members/{$member->id}", $this->recordPayload())
+        $this->putJson("/api/members/{$member->uuid}", $this->recordPayload())
             ->assertOk()
             ->assertJsonPath('data.profile.marriage', ['spouse' => null, 'date' => null, 'place' => null,]);
         $this->assertSame(0, $marriages()->count());
 
         // Bloc absent : idem, et les trois autres sacrements restent
-        $this->putJson("/api/members/{$member->id}", $this->recordPayload(['marriage' => $marriage,]))->assertOk();
-        $this->putJson("/api/members/{$member->id}", Arr::except($this->recordPayload(), 'marriage'))->assertOk();
+        $this->putJson("/api/members/{$member->uuid}", $this->recordPayload(['marriage' => $marriage,]))->assertOk();
+        $this->putJson("/api/members/{$member->uuid}", Arr::except($this->recordPayload(), 'marriage'))->assertOk();
         $this->assertSame(0, $marriages()->count());
         $this->assertSame(3, UserSacrament::where('user_id', $member->id)->count());
     }
@@ -368,9 +368,9 @@ class UpdateMemberProfileTest extends TestCase
             'spouse_name'      => 'Rabe Jean',
             'spouse_is_member' => true,
         ]);
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->putJson("/api/members/{$member->id}", $this->recordPayload([
+        $this->putJson("/api/members/{$member->uuid}", $this->recordPayload([
             'marriage' => ['spouse' => 'Rabe Jean', 'date' => '12/06/2022', 'place' => 'Ecar Faravohitra',],
         ]))->assertOk();
 
@@ -389,9 +389,9 @@ class UpdateMemberProfileTest extends TestCase
             'relationship'  => 'Famille',
         ]);
         UserEmergencyContact::create(['user_id' => $member->id, 'contact_name' => 'Autre', 'contact_phone' => '111',]);
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->putJson("/api/members/{$member->id}", $this->recordPayload([
+        $this->putJson("/api/members/{$member->uuid}", $this->recordPayload([
             'emergency_contact' => ['relationships' => ['Parents', 'Famille', 'Parents',], 'name' => 'Nouveau', 'phone' => '034 00 000 02',],
         ]))
             ->assertOk()
@@ -411,8 +411,8 @@ class UpdateMemberProfileTest extends TestCase
     public function test_optional_fields_can_be_left_out_and_are_then_cleared(): void
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
-        $this->putJson("/api/members/{$member->id}", $this->recordPayload())->assertOk();
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
+        $this->putJson("/api/members/{$member->uuid}", $this->recordPayload())->assertOk();
 
         $minimal = Arr::except($this->recordPayload(), [
             'voice',
@@ -423,7 +423,7 @@ class UpdateMemberProfileTest extends TestCase
             'marriage',
         ]);
 
-        $this->putJson("/api/members/{$member->id}", $minimal)
+        $this->putJson("/api/members/{$member->uuid}", $minimal)
             ->assertOk()
             ->assertJsonPath('data.profile.social_pseudo', null)
             ->assertJsonPath('data.profile.region_registration_number', null)
@@ -436,23 +436,23 @@ class UpdateMemberProfileTest extends TestCase
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
         $member->profile->update(['voice_id' => Voice::where('name', 'A2')->value('id'),]);
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         // Même groupe, sans clé `voice` : A2 reste
-        $this->putJson("/api/members/{$member->id}", Arr::except($this->recordPayload(['voice_group' => 'A',]), 'voice'))
+        $this->putJson("/api/members/{$member->uuid}", Arr::except($this->recordPayload(['voice_group' => 'A',]), 'voice'))
             ->assertOk()
             ->assertJsonPath('data.profile.voice_group', 'A')
             ->assertJsonPath('data.profile.voice', 'A2');
 
         // Autre groupe, sans clé `voice` : A2 ne ferait plus partie du groupe, elle est effacée
-        $this->putJson("/api/members/{$member->id}", Arr::except($this->recordPayload(), 'voice'))
+        $this->putJson("/api/members/{$member->uuid}", Arr::except($this->recordPayload(), 'voice'))
             ->assertOk()
             ->assertJsonPath('data.profile.voice_group', 'B')
             ->assertJsonPath('data.profile.voice', null);
 
         // Clé `voice` nulle : effacée même dans le même groupe
         $member->profile->update(['voice_id' => Voice::where('name', 'B1')->value('id'),]);
-        $this->putJson("/api/members/{$member->id}", $this->recordPayload(['voice' => null,]))
+        $this->putJson("/api/members/{$member->uuid}", $this->recordPayload(['voice' => null,]))
             ->assertOk()
             ->assertJsonPath('data.profile.voice', null);
     }
@@ -460,9 +460,9 @@ class UpdateMemberProfileTest extends TestCase
     public function test_the_required_fields_of_the_record_are_validated(): void
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->putJson("/api/members/{$member->id}", [])
+        $this->putJson("/api/members/{$member->uuid}", [])
             ->assertUnprocessable()
             ->assertJsonValidationErrors([
                 'birth_date'        => 'La date de naissance est obligatoire.',
@@ -483,7 +483,7 @@ class UpdateMemberProfileTest extends TestCase
                 'marriage',
             ]);
 
-        $this->putJson("/api/members/{$member->id}", $this->recordPayload([
+        $this->putJson("/api/members/{$member->uuid}", $this->recordPayload([
             'baptism'           => ['date' => null, 'place' => null,],
             'emergency_contact' => ['relationships' => [], 'name' => null, 'phone' => null,],
         ]))
@@ -503,7 +503,7 @@ class UpdateMemberProfileTest extends TestCase
     public function test_the_dates_are_validated(): void
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $nextYear = (string) (now()->year + 1);
 
         // La date de naissance est complète ; les autres dates peuvent être au mois ou à l'année, jamais dans le futur
@@ -519,12 +519,12 @@ class UpdateMemberProfileTest extends TestCase
         ];
 
         foreach ($invalid as [$field, $value, $message]) {
-            $this->putJson("/api/members/{$member->id}", $this->recordPayload([$field => $value,]))
+            $this->putJson("/api/members/{$member->uuid}", $this->recordPayload([$field => $value,]))
                 ->assertUnprocessable()
                 ->assertJsonValidationErrors([$field => $message,]);
         }
 
-        $this->putJson("/api/members/{$member->id}", $this->recordPayload([
+        $this->putJson("/api/members/{$member->uuid}", $this->recordPayload([
             'baptism'         => ['date' => 'jamais', 'place' => 'Ecar Faravohitra',],
             'first_communion' => ['date' => $nextYear, 'place' => 'Ecar Faravohitra',],
             'marriage'        => ['spouse' => null, 'date' => '2/2/2/2', 'place' => null,],
@@ -538,7 +538,7 @@ class UpdateMemberProfileTest extends TestCase
     public function test_the_emergency_contact_relationships_are_validated(): void
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         // [clé en erreur, liens envoyés]
         $invalid = [
@@ -550,7 +550,7 @@ class UpdateMemberProfileTest extends TestCase
         ];
 
         foreach ($invalid as [$errorKey, $relationships]) {
-            $this->putJson("/api/members/{$member->id}", $this->recordPayload([
+            $this->putJson("/api/members/{$member->uuid}", $this->recordPayload([
                 'emergency_contact' => ['relationships' => $relationships, 'name' => 'Rabe', 'phone' => '034 00 000 02',],
             ]))
                 ->assertUnprocessable()
@@ -562,9 +562,9 @@ class UpdateMemberProfileTest extends TestCase
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
         $member->profile->update(['picture_url' => 'https://exemple.com/photo.jpg',]);
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->putJson("/api/members/{$member->id}", $this->recordPayload(['picture_url' => 'https://exemple.com/autre.jpg',]))
+        $this->putJson("/api/members/{$member->uuid}", $this->recordPayload(['picture_url' => 'https://exemple.com/autre.jpg',]))
             ->assertOk()
             ->assertJsonPath('data.profile.picture_url', 'https://exemple.com/photo.jpg');
     }
@@ -572,10 +572,10 @@ class UpdateMemberProfileTest extends TestCase
     public function test_the_show_returns_what_the_update_wrote(): void
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
-        Sanctum::actingAs($this->userWithRole(RoleName::Secretary));
-        $this->putJson("/api/members/{$member->id}", $this->recordPayload())->assertOk();
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
+        $this->putJson("/api/members/{$member->uuid}", $this->recordPayload())->assertOk();
 
-        $this->getJson("/api/members/{$member->id}")
+        $this->getJson("/api/members/{$member->uuid}")
             ->assertOk()
             ->assertJsonPath('data.profile', $this->expectedRecord($member->mail));
     }
