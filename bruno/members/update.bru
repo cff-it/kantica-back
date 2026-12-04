@@ -64,7 +64,7 @@ tests {
 
 docs {
   Modifie la fiche d'un membre (créée si elle n'existe pas encore). Lancer d'abord `login-secretary` (token `secretaryToken`)
-  et `auth/register` (`memberId`). Le token doit appartenir à un compte actif et vérifié ayant le rôle `bureau` ou `admin`
+  et `auth/register` (`memberUuid` pour l'adresse, `memberId` pour le test). Le token doit appartenir à un compte actif et vérifié ayant le rôle `bureau` ou `admin`
   (403 sinon).
 
   Fiche complète (maquette « Modifier la fiche ») : le PUT remplace toute la fiche.
@@ -78,7 +78,7 @@ docs {
   dans le futur ; la date de naissance est complète. La réponse les écrit `1998-03-12`, `1998-05` ou `2008` selon ce qui est connu.
 
   `voice` (S1, A2..., facultative, doit appartenir au groupe) : sans cette clé, la voix précise reste tant que le groupe ne change
-  pas ; `null` l'efface. La secrétaire et l'admin peuvent changer la voix d'un membre.
+  pas ; `null` l'efface. Le bureau et l'admin peuvent changer la voix d'un membre.
   `emergency_contact.relationships` : au moins un lien (Parents, Famille, Tuteur/Tutrice, Ami(e) proche), sans virgule ; une seule
   ligne de contact par membre.
 

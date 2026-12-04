@@ -41,7 +41,7 @@ tests {
 
 docs {
   Crée un événement (KAN-12, formulaire « Nouvel événement »). Lancer d'abord `login-secretary` (token `secretaryToken`).
-  Réservé à la Secrétaire et à l'Admin : 403 pour un compte `membre` ou sans rôle, 401 sans token.
+  Réservé au Bureau et à l'Admin : 403 pour un compte `membre` ou sans rôle, 401 sans token.
 
   Champs : `type` (`repetition`, `messe`, `concert` ou `autre`), `name` (intitulé, prérempli par le front) et `date_start`
   sont obligatoires ; `location` (255 caractères au plus), `date_end` (après `date_start`), `need_payment` et

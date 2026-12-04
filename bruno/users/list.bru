@@ -29,7 +29,7 @@ docs {
 
   - `search` : nom, prénoms ou email, sans tenir compte de la casse ni des accents
   - `data[]` : `id`, `mail`, `last_name`, `first_name`, `status`, `role` (`admin`, `bureau`, `membre` ou null)
-  - `meta.role_counts` : nombre de comptes par rôle, hors recherche (« 1 admin · 1 secrétaire · 5 membres »)
+  - `meta.role_counts` : nombre de comptes par rôle, hors recherche (clés `admin`, `bureau`, `membre` : « 1 admin · 1 au bureau · 5 membres »)
   - 20 comptes par page, triés par nom ; le compte administrateur originel (`SUPER_ADMIN_MAIL`) n'y figure pas
 }
 
