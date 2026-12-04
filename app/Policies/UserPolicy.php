@@ -59,8 +59,8 @@ class UserPolicy
         return $this->rights->has($user, PermissionName::ManageMembers);
     }
 
-    // Voix de sa propre fiche : libre tant que le compte est en attente, ensuite réservée aux admins (règle de rôle, gardée
-    // telle quelle par KAN-114 : aucun des huit droits ne la couvre).
+    // Pupitre de sa propre fiche : libre tant que le compte est en attente, ensuite réservé aux admins (règle de rôle, gardée
+    // telle quelle par KAN-114 : aucun des huit droits ne la couvre). Le type de voix ne se saisit jamais ici (KAN-116).
     // Un compte validé sans fiche peut la saisir une première fois (sinon sa fiche ne pourrait jamais être enregistrée).
     public function updateOwnVoice(User $user): bool
     {

@@ -6,32 +6,37 @@ use App\Enums\VoicePart;
 use App\Repositories\VoiceRepository;
 use Illuminate\Support\Facades\DB;
 
+// Étape « Pupitres et types de voix » de `app:deploy` (et de VoiceSeeder)
 readonly class SyncVoicesAction
 {
-    // Nombre de pupitres par groupe de voix : S1, S2, A1, A2, ...
-    private const int VOICES_PER_GROUP = 2;
-
     public function __construct(
         private VoiceRepository $voices,
     ) {}
 
-    // Idempotent : crée les groupes et voix manquants, renomme les groupes si besoin ; retourne le nombre d'éléments créés ou mis à jour
+    // Idempotent : crée les pupitres manquants, renomme un pupitre si besoin ; retourne le nombre d'éléments créés ou mis à
+    // jour. Un pupitre ne reçoit ses types de voix de départ qu'à sa création (KAN-116) : un type retiré ou renommé par l'admin
+    // n'est jamais recréé au déploiement suivant. Les pupitres d'avant KAN-116 ont reçu les leurs de la migration
+    // `2026_12_04_000004`.
     public function __invoke(): int
     {
         return DB::transaction(function (): int {
-            $created = 0;
+            $changed = 0;
 
             foreach (VoicePart::cases() as $part) {
                 $group = $this->voices->updateOrCreateGroup($part->value, $part->name);
-                $created += (int) ($group->wasRecentlyCreated || $group->wasChanged());
+                $changed += (int) ($group->wasRecentlyCreated || $group->wasChanged());
 
-                for ($i = 1; $i <= self::VOICES_PER_GROUP; $i++) {
-                    $voice = $this->voices->firstOrCreateVoice($group, $part->value.$i);
-                    $created += (int) $voice->wasRecentlyCreated;
+                if (!$group->wasRecentlyCreated) {
+                    continue;
+                }
+
+                foreach ($part->startingTypes() as $name) {
+                    $this->voices->createType($group, $name);
+                    $changed++;
                 }
             }
 
-            return $created;
+            return $changed;
         });
     }
 }

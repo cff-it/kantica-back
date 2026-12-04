@@ -65,9 +65,9 @@ class MemberProfileRepository
         return UserProfile::where('user_id', $user->id)->exists();
     }
 
-    // Change le groupe de voix d'une fiche et efface sa voix précise (A2...), qui n'appartient qu'à l'ancien groupe.
-    // Une seule requête UPDATE conditionnelle, sans lecture préalable : rien n'est écrit si le groupe est déjà le bon,
-    // et deux appels concurrents (ou un PUT complet en parallèle) ne peuvent pas réécrire une voix précise périmée.
+    // Change le pupitre d'une fiche et efface son type de voix (KAN-116 ; ancienne voix précise A2...), qui n'appartient qu'à
+    // l'ancien pupitre. Une seule requête UPDATE conditionnelle, sans lecture préalable : rien n'est écrit si le pupitre est
+    // déjà le bon, et deux appels concurrents (ou un PUT complet en parallèle) ne peuvent pas réécrire un type périmé.
     // Renvoie le nombre de fiches modifiées (0 ou 1). Les autres champs de la fiche ne sont pas touchés.
     public function changeVoiceGroup(User $user, int $voiceGroupId): int
     {
@@ -77,6 +77,16 @@ class MemberProfileRepository
                 'voice_group_id' => $voiceGroupId,
                 'voice_id'       => null,
             ]);
+    }
+
+    // Pose le pupitre et le type de voix d'une fiche (KAN-116 : type choisi avec le pupitre, ou retiré par null). Les autres
+    // champs de la fiche ne sont pas touchés
+    public function setVoice(User $user, int $voiceGroupId, ?int $voiceId): void
+    {
+        UserProfile::where('user_id', $user->id)->update([
+            'voice_group_id' => $voiceGroupId,
+            'voice_id'       => $voiceId,
+        ]);
     }
 
     /**

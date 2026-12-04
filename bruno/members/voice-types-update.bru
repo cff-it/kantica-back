@@ -1,0 +1,37 @@
+meta {
+  name: voice-types-update
+  type: http
+  seq: 9
+}
+
+put {
+  url: {{baseUrl}}/voice-types/{{voiceTypeId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "name": "Contre-ténor"
+  }
+}
+
+tests {
+  test("type de voix renommé", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.name).to.equal("Contre-ténor");
+  });
+}
+
+docs {
+  Renommage d'un type de voix (KAN-116), admin seulement : les fiches qui le portent le gardent, sous son nouveau nom. Le type
+  reste dans son pupitre. Mêmes règles de nom que `voice-types-create` ; 404 pour un type inconnu, même avec un nom invalide.
+}

@@ -6,7 +6,6 @@ use App\Enums\RoleName;
 use App\Models\Firstname;
 use App\Models\User;
 use App\Models\UserProfile;
-use App\Models\Voice;
 use App\Models\VoiceGroup;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\VoiceSeeder;
@@ -14,25 +13,31 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Feature\Member\Concerns\FindsVoiceTypes;
 use Tests\TestCase;
 
 class UpdateOwnProfileTest extends TestCase
 {
+    use FindsVoiceTypes;
     use RefreshDatabase;
 
     private const string MAIL = 'hanta.rasoa@exemple.com';
 
+    // Le type de voix n'est plus saisi par le membre (KAN-116) : nom, prénom, pupitre et téléphone
     private const array PAYLOAD = [
         'last_name'   => 'Rasoanaivo',
         'first_name'  => 'Hanta',
         'voice_group' => 'A',
-        'voice'       => 'A2',
         'phone'       => '034 12 345 67',
     ];
 
-    // L'email de contact renvoyé est l'email du compte
+    // L'email de contact renvoyé est l'email du compte ; le type de voix est celui que le bureau a noté, aucun au départ
     private const array EXPECTED = [
-        ...self::PAYLOAD,
+        'last_name'    => 'Rasoanaivo',
+        'first_name'   => 'Hanta',
+        'voice_group'  => 'A',
+        'voice'        => null,
+        'phone'        => '034 12 345 67',
         'contact_mail' => self::MAIL,
         'completed'    => true,
     ];
@@ -62,38 +67,37 @@ class UpdateOwnProfileTest extends TestCase
         $this->assertDatabaseHas('user_profiles', [
             'user_id'        => $user->id,
             'voice_group_id' => VoiceGroup::where('abbreviation', 'A')->value('id'),
-            'voice_id'       => Voice::where('name', 'A2')->value('id'),
+            'voice_id'       => null,
             'phone'          => '034 12 345 67',
         ]);
     }
 
-    public function test_the_precise_voice_is_optional(): void
+    /**
+     * @return array<string, array{mixed}>
+     */
+    public static function voiceTypesSentByTheMember(): array
     {
-        $user = User::factory()->pending()->create();
-        Sanctum::actingAs($user);
-
-        $this->putJson('/api/me/profile', [...self::PAYLOAD, 'voice' => null,])
-            ->assertOk()
-            ->assertJsonPath('data.voice_group', 'A')
-            ->assertJsonPath('data.voice', null);
-
-        $this->assertDatabaseHas('user_profiles', [
-            'user_id'        => $user->id,
-            'voice_group_id' => VoiceGroup::where('abbreviation', 'A')->value('id'),
-            'voice_id'       => null,
-        ]);
+        return [
+            'type of the pupitre'  => ['Contralto',],
+            'type of another one'  => ['Baryton',],
+            'former precise voice' => ['A2',],
+            'unknown type'         => ['Mezzo',],
+            'not a text'           => [['Contralto',],],
+        ];
     }
 
-    public function test_a_voice_from_another_group_is_refused(): void
+    // Écran d'avant KAN-116 encore en cache : la clé `voice` est ignorée, sans erreur, quelle que soit sa valeur
+    #[DataProvider('voiceTypesSentByTheMember')]
+    public function test_a_voice_type_sent_by_the_member_is_ignored(mixed $voice): void
     {
-        $user = User::factory()->pending()->create();
+        $user = User::factory()->pending()->create(['mail' => self::MAIL, 'last_name' => null,]);
         Sanctum::actingAs($user);
 
-        $this->putJson('/api/me/profile', [...self::PAYLOAD, 'voice' => 'S1',])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['voice' => 'Cette voix n\'existe pas dans le groupe de voix choisi.',]);
+        $this->putJson('/api/me/profile', [...self::PAYLOAD, 'voice' => $voice,])
+            ->assertOk()
+            ->assertExactJson(['data' => self::EXPECTED,]);
 
-        $this->assertDatabaseMissing('user_profiles', ['user_id' => $user->id,]);
+        $this->assertDatabaseHas('user_profiles', ['user_id' => $user->id, 'voice_id' => null,]);
     }
 
     public function test_a_contact_mail_sent_by_the_client_is_ignored(): void
@@ -118,12 +122,11 @@ class UpdateOwnProfileTest extends TestCase
             ...self::PAYLOAD,
             'first_name'  => 'Hantaniaina',
             'voice_group' => 'S',
-            'voice'       => 'S1',
         ])
             ->assertOk()
             ->assertJsonPath('data.first_name', 'Hantaniaina')
             ->assertJsonPath('data.voice_group', 'S')
-            ->assertJsonPath('data.voice', 'S1');
+            ->assertJsonPath('data.voice', null);
 
         $this->assertSame(1, UserProfile::where('user_id', $user->id)->count());
         $this->assertSame(1, Firstname::where('user_id', $user->id)->count());
@@ -246,9 +249,9 @@ class UpdateOwnProfileTest extends TestCase
         $user = User::factory()->pending()->create();
         Sanctum::actingAs($user);
 
-        $this->putJson('/api/me/profile', [...self::PAYLOAD, 'voice_group' => 'X', 'voice' => null,])
+        $this->putJson('/api/me/profile', [...self::PAYLOAD, 'voice_group' => 'X',])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['voice_group' => 'Le groupe de voix doit être S, A, T ou B.',]);
+            ->assertJsonValidationErrors(['voice_group' => 'Le pupitre doit être S, A, T ou B.',]);
 
         $this->assertDatabaseMissing('user_profiles', ['user_id' => $user->id,]);
     }
@@ -283,7 +286,7 @@ class UpdateOwnProfileTest extends TestCase
         $this->putJson('/api/me/profile', self::PAYLOAD)->assertOk();
     }
 
-    public function test_a_validated_member_can_update_their_profile_except_the_voice(): void
+    public function test_a_validated_member_can_update_their_profile_except_the_pupitre(): void
     {
         $user = $this->actingAsValidatedMemberWithProfile();
 
@@ -297,6 +300,7 @@ class UpdateOwnProfileTest extends TestCase
             ->assertExactJson([
                 'data' => [
                     ...self::EXPECTED,
+                    'voice'      => 'Contralto',
                     'last_name'  => 'Razafy',
                     'first_name' => 'Hantaniaina',
                     'phone'      => '032 98 765 43',
@@ -309,27 +313,43 @@ class UpdateOwnProfileTest extends TestCase
             'first_name' => 'Hantaniaina',
             'default'    => true,
         ]);
+        // Le type de voix noté par le bureau reste : le pupitre n'a pas changé
         $this->assertDatabaseHas('user_profiles', [
             'user_id'        => $user->id,
             'voice_group_id' => VoiceGroup::where('abbreviation', 'A')->value('id'),
-            'voice_id'       => Voice::where('name', 'A2')->value('id'),
+            'voice_id'       => $this->voiceTypeId('A', 'Contralto'),
             'phone'          => '032 98 765 43',
         ]);
         $this->assertSame(1, UserProfile::where('user_id', $user->id)->count());
         $this->assertSame(1, Firstname::where('user_id', $user->id)->count());
     }
 
-    public function test_a_validated_member_can_resend_their_current_voice(): void
+    public function test_a_validated_member_can_resend_their_current_pupitre(): void
     {
         $this->actingAsValidatedMemberWithProfile();
 
         $this->putJson('/api/me/profile', self::PAYLOAD)
             ->assertOk()
             ->assertJsonPath('data.voice_group', 'A')
-            ->assertJsonPath('data.voice', 'A2');
+            ->assertJsonPath('data.voice', 'Contralto');
     }
 
-    public function test_the_voice_is_optional_for_a_validated_member_with_a_profile(): void
+    public function test_a_voice_type_sent_by_a_validated_member_does_not_change_theirs(): void
+    {
+        $user = $this->actingAsValidatedMemberWithProfile();
+
+        $this->putJson('/api/me/profile', [...self::PAYLOAD, 'voice' => 'Alto',])
+            ->assertOk()
+            ->assertJsonPath('data.voice', 'Contralto');
+
+        $this->putJson('/api/me/profile', [...self::PAYLOAD, 'voice' => null,])
+            ->assertOk()
+            ->assertJsonPath('data.voice', 'Contralto');
+
+        $this->assertSame($this->voiceTypeId('A', 'Contralto'), $user->profile()->value('voice_id'));
+    }
+
+    public function test_the_pupitre_is_optional_for_a_validated_member_with_a_profile(): void
     {
         $user = $this->actingAsValidatedMemberWithProfile();
 
@@ -342,6 +362,7 @@ class UpdateOwnProfileTest extends TestCase
             ->assertExactJson([
                 'data' => [
                     ...self::EXPECTED,
+                    'voice'     => 'Contralto',
                     'last_name' => 'Razafy',
                     'phone'     => '032 98 765 43',
                 ],
@@ -350,30 +371,29 @@ class UpdateOwnProfileTest extends TestCase
         $this->assertSame('Razafy', $user->refresh()->last_name);
     }
 
-    public function test_the_voice_group_stays_required_for_a_validated_member_without_profile(): void
+    public function test_the_pupitre_stays_required_for_a_validated_member_without_profile(): void
     {
         Sanctum::actingAs(User::factory()->create(['last_name' => null,]));
 
-        $this->putJson('/api/me/profile', Arr::except(self::PAYLOAD, ['voice_group', 'voice',]))
+        $this->putJson('/api/me/profile', Arr::except(self::PAYLOAD, ['voice_group',]))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['voice_group' => 'Le groupe de voix est obligatoire.',]);
+            ->assertJsonValidationErrors(['voice_group' => 'Le pupitre est obligatoire.',]);
     }
 
     /**
      * @return array<string, array{string, string|null}>
      */
-    public static function voiceChanges(): array
+    public static function pupitreChanges(): array
     {
         return [
-            'another group'          => ['S', 'S1',],
-            'another precise voice'  => ['A', 'A1',],
-            'precise voice removed'  => ['A', null,],
-            'group only, no voice'   => ['T', null,],
+            'soprano'                  => ['S', null,],
+            'tenor'                    => ['T', null,],
+            'bass with one of its types' => ['B', 'Baryton',],
         ];
     }
 
-    #[DataProvider('voiceChanges')]
-    public function test_a_validated_member_cannot_change_their_voice(string $voiceGroup, ?string $voice): void
+    #[DataProvider('pupitreChanges')]
+    public function test_a_validated_member_cannot_change_their_pupitre(string $voiceGroup, ?string $voice): void
     {
         $user = $this->actingAsValidatedMemberWithProfile();
 
@@ -385,15 +405,15 @@ class UpdateOwnProfileTest extends TestCase
         ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors([
-                'voice_group' => 'Votre voix ne peut être modifiée que par un administrateur.',
+                'voice_group' => 'Votre pupitre ne peut être modifié que par le bureau ou un administrateur.',
             ]);
 
-        // Rien n'est enregistré : ni la voix, ni les autres champs de la même requête
+        // Rien n'est enregistré : ni le pupitre, ni les autres champs de la même requête, et le type de voix reste
         $this->assertSame('Rasoanaivo', $user->refresh()->last_name);
-        $this->getJson('/api/me/profile')->assertExactJson(['data' => self::EXPECTED,]);
+        $this->getJson('/api/me/profile')->assertExactJson(['data' => [...self::EXPECTED, 'voice' => 'Contralto',],]);
     }
 
-    public function test_a_validated_member_without_profile_can_set_their_voice_once(): void
+    public function test_a_validated_member_without_profile_can_set_their_pupitre_once(): void
     {
         $user = User::factory()->create(['mail' => self::MAIL, 'last_name' => null,]);
         Sanctum::actingAs($user);
@@ -402,48 +422,58 @@ class UpdateOwnProfileTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.voice_group', 'A');
 
-        $this->putJson('/api/me/profile', [...self::PAYLOAD, 'voice_group' => 'S', 'voice' => 'S1',])
+        $this->putJson('/api/me/profile', [...self::PAYLOAD, 'voice_group' => 'S',])
             ->assertUnprocessable();
     }
 
-    public function test_a_validated_secretary_cannot_change_their_own_voice(): void
+    public function test_a_validated_bureau_member_cannot_change_their_own_pupitre(): void
     {
         $user = $this->actingAsValidatedMemberWithProfile();
         $user->assignRole(RoleName::Bureau->value);
 
-        $this->putJson('/api/me/profile', [...self::PAYLOAD, 'voice_group' => 'S', 'voice' => 'S1',])
+        $this->putJson('/api/me/profile', [...self::PAYLOAD, 'voice_group' => 'S',])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['voice_group',]);
     }
 
-    public function test_an_admin_can_change_their_own_voice(): void
+    // Le type de voix n'appartient qu'à l'ancien pupitre : il part avec lui, et celui qui est envoyé est ignoré
+    public function test_an_admin_can_change_their_own_pupitre_which_removes_the_voice_type(): void
     {
         $user = $this->actingAsValidatedMemberWithProfile();
         $user->assignRole(RoleName::Admin->value);
 
-        $this->putJson('/api/me/profile', [...self::PAYLOAD, 'voice_group' => 'S', 'voice' => 'S1',])
+        $this->putJson('/api/me/profile', [...self::PAYLOAD, 'voice_group' => 'S', 'voice' => 'Lyrique',])
             ->assertOk()
             ->assertJsonPath('data.voice_group', 'S')
-            ->assertJsonPath('data.voice', 'S1');
+            ->assertJsonPath('data.voice', null);
 
         $this->assertDatabaseHas('user_profiles', [
             'user_id'        => $user->id,
             'voice_group_id' => VoiceGroup::where('abbreviation', 'S')->value('id'),
-            'voice_id'       => Voice::where('name', 'S1')->value('id'),
+            'voice_id'       => null,
         ]);
     }
 
-    public function test_a_pending_member_can_still_change_their_voice(): void
+    public function test_a_pending_member_can_still_change_their_pupitre_which_removes_the_voice_type(): void
     {
         $user = User::factory()->pending()->create();
         $user->assignRole(RoleName::Member->value);
         Sanctum::actingAs($user);
 
         $this->putJson('/api/me/profile', self::PAYLOAD)->assertOk();
-        $this->putJson('/api/me/profile', [...self::PAYLOAD, 'voice_group' => 'B', 'voice' => 'B1',])
+        $user->profile()->update(['voice_id' => $this->voiceTypeId('A', 'Contralto'),]);
+
+        // Même pupitre : le type noté par le bureau reste
+        $this->putJson('/api/me/profile', self::PAYLOAD)
+            ->assertOk()
+            ->assertJsonPath('data.voice', 'Contralto');
+
+        $this->putJson('/api/me/profile', [...self::PAYLOAD, 'voice_group' => 'B',])
             ->assertOk()
             ->assertJsonPath('data.voice_group', 'B')
-            ->assertJsonPath('data.voice', 'B1');
+            ->assertJsonPath('data.voice', null);
+
+        $this->assertNull($user->profile()->value('voice_id'));
     }
 
     public function test_a_guest_cannot_access_the_profile(): void
@@ -452,7 +482,7 @@ class UpdateOwnProfileTest extends TestCase
         $this->putJson('/api/me/profile', self::PAYLOAD)->assertUnauthorized();
     }
 
-    // Membre validé dont la fiche (voix A / A2) a déjà été saisie
+    // Membre validé dont la fiche (pupitre A) a déjà été saisie, et dont le bureau a noté le type de voix (Contralto)
     private function actingAsValidatedMemberWithProfile(): User
     {
         $user = User::factory()->create(['mail' => self::MAIL,]);
@@ -460,6 +490,7 @@ class UpdateOwnProfileTest extends TestCase
         Sanctum::actingAs($user);
 
         $this->putJson('/api/me/profile', self::PAYLOAD)->assertOk();
+        $user->profile()->update(['voice_id' => $this->voiceTypeId('A', 'Contralto'),]);
 
         return $user;
     }

@@ -24,7 +24,8 @@ class ExportMembersTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const array HEADER = ['Nom', 'Prénoms', 'Voix', 'Voix précise', 'Téléphone', 'Email',];
+    // « Pupitre » et « Type de voix » depuis KAN-116
+    private const array HEADER = ['Nom', 'Prénoms', 'Pupitre', 'Type de voix', 'Téléphone', 'Email',];
 
     private const string CSV_URL = '/api/members/export?format=csv';
 
@@ -71,14 +72,14 @@ class ExportMembersTest extends TestCase
 
     public function test_the_csv_lists_the_members_with_the_expected_columns(): void
     {
-        $this->member('Ravélo', 'Hélène Marie', 'S', 'S1', '034 12 345 67', ['mail' => 'helene@example.com',]);
+        $this->member('Ravélo', 'Hélène Marie', 'S', 'Lyrique', '034 12 345 67', ['mail' => 'helene@example.com',]);
         $this->actingAsRole(RoleName::Bureau);
 
         $rows = $this->csvRows(self::CSV_URL);
 
         $this->assertSame(self::HEADER, $rows[0]);
         $this->assertSame(
-            ['Ravélo', 'Hélène Marie', 'S', 'S1', '034 12 345 67', 'helene@example.com',],
+            ['Ravélo', 'Hélène Marie', 'S', 'Lyrique', '034 12 345 67', 'helene@example.com',],
             $rows[1],
         );
     }
@@ -92,7 +93,8 @@ class ExportMembersTest extends TestCase
 
         // BOM UTF-8, séparateur « ; » et accents conservés
         $this->assertStringStartsWith("\xEF\xBB\xBF", $content);
-        $this->assertStringContainsString('Nom;Prénoms;Voix;', $content);
+        // Un en-tête qui contient une espace est entre guillemets, ce qu'Excel lit sans les afficher
+        $this->assertStringContainsString('Nom;Prénoms;Pupitre;"Type de voix";', $content);
         $this->assertStringContainsString('Ravélo;Hélène;S;;', $content);
         $this->assertTrue(mb_check_encoding($content, 'UTF-8'));
     }
@@ -167,13 +169,13 @@ class ExportMembersTest extends TestCase
         $this->assertSame('+261 34 00 000 00', $rows['phone@example.com'][4]);
     }
 
-    // ── Filtre de voix ──────────────────────────────────────────────────
+    // ── Filtre de pupitre ───────────────────────────────────────────────
 
     public function test_the_voice_filter_limits_the_export_to_that_voice(): void
     {
         $this->member('Andry', 'Jean', 'S');
-        $this->member('Mamy', 'Lova', 'A', 'A1');
-        $this->member('Rakoto', 'Tojo', 'A', 'A2');
+        $this->member('Mamy', 'Lova', 'A', 'Mezzo-soprano');
+        $this->member('Rakoto', 'Tojo', 'A', 'Contralto');
         $this->member('Soa', 'Hery', 'T');
         $this->actingAsRole(RoleName::Bureau);
 
@@ -242,14 +244,14 @@ class ExportMembersTest extends TestCase
 
     public function test_the_xlsx_lists_the_members_with_the_expected_columns(): void
     {
-        $this->member('Ravélo', 'Hélène Marie', 'S', 'S1', '034 12 345 67', ['mail' => 'helene@example.com',]);
+        $this->member('Ravélo', 'Hélène Marie', 'S', 'Lyrique', '034 12 345 67', ['mail' => 'helene@example.com',]);
         $this->actingAsRole(RoleName::Bureau);
 
         $rows = $this->xlsxRows(self::XLSX_URL);
 
         $this->assertSame(self::HEADER, $rows[0]);
         $this->assertSame(
-            ['Ravélo', 'Hélène Marie', 'S', 'S1', '034 12 345 67', 'helene@example.com',],
+            ['Ravélo', 'Hélène Marie', 'S', 'Lyrique', '034 12 345 67', 'helene@example.com',],
             $rows[1],
         );
     }
@@ -267,9 +269,9 @@ class ExportMembersTest extends TestCase
 
     public function test_the_xlsx_applies_the_same_rules_as_the_csv(): void
     {
-        $this->member('Rakoto', 'Tojo', 'A', 'A2');
+        $this->member('Rakoto', 'Tojo', 'A', 'Contralto');
         $this->member('Andry', 'Jean', 'S');
-        $this->member('Mamy', 'Lova', 'A', 'A1');
+        $this->member('Mamy', 'Lova', 'A', 'Mezzo-soprano');
         $this->member('Attente', 'Sarobidy', 'A', attributes: ['status' => UserStatus::Pending,]);
         $this->actingAsRole(RoleName::Bureau);
 
@@ -278,7 +280,7 @@ class ExportMembersTest extends TestCase
             ['Andry', 'Mamy', 'Rakoto', 'Zafy',],
             $this->lastNames($this->xlsxRows(self::XLSX_URL)),
         );
-        // Filtre de voix
+        // Filtre de pupitre
         $this->assertSame(
             ['Mamy', 'Rakoto',],
             $this->lastNames($this->xlsxRows(self::XLSX_URL.'&voice=A')),
@@ -341,21 +343,21 @@ class ExportMembersTest extends TestCase
         $this->getJson('/api/members/export?format=pdf')->assertOk();
         $this->getJson('/api/members/export?format=pdf&voice=A')->assertOk();
 
-        $this->assertSame(['3 choristes · toutes les voix', '1 choriste · voix A',], $scopes);
+        $this->assertSame(['3 choristes · tous les pupitres', '1 choriste · pupitre Alto',], $scopes);
     }
 
     public function test_the_pdf_view_lists_the_members_and_escapes_their_values(): void
     {
         $this->view('exports.members', [
             'columns'    => self::HEADER,
-            'rows'       => [['Ravélo', '<script>alert(1)</script>', 'S', 'S1', '034 12 345 67', 'helene@example.com',],],
-            'scope'      => '1 choriste · toutes les voix',
+            'rows'       => [['Ravélo', '<script>alert(1)</script>', 'S', 'Lyrique', '034 12 345 67', 'helene@example.com',],],
+            'scope'      => '1 choriste · tous les pupitres',
             'exportedAt' => now(),
         ])
             ->assertSeeInOrder([
                 'Chorale Francophone de Faravohitra',
                 'Liste des membres',
-                '1 choriste · toutes les voix',
+                '1 choriste · tous les pupitres',
                 'exportée le 27/10/2026',
                 'Ravélo',
             ])
@@ -368,7 +370,7 @@ class ExportMembersTest extends TestCase
         $this->view('exports.members', [
             'columns'    => self::HEADER,
             'rows'       => [],
-            'scope'      => '0 choriste · voix B',
+            'scope'      => '0 choriste · pupitre Basse',
             'exportedAt' => now(),
         ])->assertSee('Aucun membre à exporter.');
     }
@@ -428,7 +430,7 @@ class ExportMembersTest extends TestCase
 
         $this->getJson(self::CSV_URL.'&voice=X')
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['voice' => 'La voix doit être S, A, T ou B.',]);
+            ->assertJsonValidationErrors(['voice' => 'Le pupitre doit être S, A, T ou B.',]);
     }
 
     // ── Aides ───────────────────────────────────────────────────────────

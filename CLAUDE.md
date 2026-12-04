@@ -188,7 +188,7 @@ public function toDTO(): CheckInDTO
 | **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=` ; KAN-96 : `?libretto=`, tri par page, un nombre seul trouve la page ; KAN-98 : noms usuels cherchés, `matched_alias` ; KAN-99 : `?mass_setting=` ; KAN-101 : recherche en SQL dans tout le chant, `match` ; KAN-102 : `categories[]`, `with_score`, `with_video` ; KAN-108 : `suggest_category`, `suggest_season`, `suggested`), `RefreshSongSearchAction` (`app:refresh-song-search`, KAN-101), `ListMassSettingsAction`, `ShowMassSettingAction`, `CreateMassSettingAction`, `UpdateMassSettingAction`, `DeleteMassSettingAction` (`/api/mass-settings`, KAN-99 : messes chantées), `StoreSongScoreAction`, `UpdateSongScoreAction`, `DeleteSongScoreAction`, `OpenSongScoreAction` (partitions, KAN-100), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ListLibrettiAction`, `CreateLibrettoAction`, `UpdateLibrettoAction`, `DeleteLibrettoAction` (`/api/libretti`, KAN-96 : livrets et page d'un chant dans chacun), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
 | **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `ListMassStructureAction` et `UpdateMassStructureAction` (`GET` et `PUT /api/mass-structure`, KAN-107 : structure des messes de la chorale, recopiée par chaque nouvelle messe), `ShowChoirSettingsAction` et `UpdateChoirSettingsAction` (`GET` et `PATCH /api/choir-settings`, KAN-106 : heure habituelle des messes ; création et duplication reçoivent aussi l'heure et « Messe dominicale »), `FetchMassReadingsAction` (`POST /api/masses/{mass}/readings`, KAN-109 : lectures du jour de l'AELF, aussi récupérées à la création et à la duplication) et `ShowLiturgicalDayAction` (`GET /api/liturgical-days/{date}`, KAN-109 : nom du jour proposé), éléments d'une messe : `AddMassPartAction`, `UpdateMassPartAction`, `RemoveMassPartAction`, `SetMassPartOrderAction` (`POST /api/masses/{mass}/parts`, `PUT` et `DELETE …/parts/{part}`, `PUT …/parts/order`, KAN-107), `SetMassStatusAction` (`PUT /api/masses/{mass}/status`, KAN-110 : statut du programme, qui remplace le partage de KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{uuid}` et `/parts/{part}`, sans connexion, KAN-11, par UUID depuis KAN-105), `ResolveLegacyMassLinkAction` (`GET /api/public/masses/{token}` : ancien lien de partage vers l'UUID, KAN-105) ; toutes les routes `/api/masses/{mass}` désignent la messe par son UUID (KAN-105), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) (tous les éléments depuis KAN-112 : refrain du psaume, annonces et prières cochées « Projeter ») |
 | **Préférences** | `ShowPreferencesAction`, `UpdatePreferencesAction` (`GET` et `PATCH /api/me/preferences`, KAN-103 : informations de la liste du répertoire, thème, taille du texte des paroles) |
-| **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change), `ValidateMemberAction` (`POST /api/members/{member}/validate`) ; `{member}` et `{user}` sont l'UUID du compte, rôle « Bureau » au lieu de « Secrétaire » (KAN-113) ; commissions et droits (KAN-114) : `ListCommissionsAction`, `CreateCommissionAction`, `UpdateCommissionAction`, `DeleteCommissionAction`, `SetCommissionMembersAction`, `SetCommissionRightsAction` (`/api/commissions`), `ListRoleRightsAction`, `SetRoleRightsAction` (`/api/roles`), `ShowCurrentUserAction` (`GET /api/me` avec `rights`) |
+| **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : pupitre seul, 422 sans fiche, type de voix effacé si le pupitre change ; KAN-116 : `type`), `ValidateMemberAction` (`POST /api/members/{member}/validate`) ; `{member}` et `{user}` sont l'UUID du compte, rôle « Bureau » au lieu de « Secrétaire » (KAN-113) ; commissions et droits (KAN-114) : `ListCommissionsAction`, `CreateCommissionAction`, `UpdateCommissionAction`, `DeleteCommissionAction`, `SetCommissionMembersAction`, `SetCommissionRightsAction` (`/api/commissions`), `ListRoleRightsAction`, `SetRoleRightsAction` (`/api/roles`), `ShowCurrentUserAction` (`GET /api/me` avec `rights`) ; types de voix de chaque pupitre (KAN-116) : `ListVoiceTypesAction`, `CreateVoiceTypeAction`, `UpdateVoiceTypeAction`, `DeleteVoiceTypeAction` (`/api/voice-types`) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté) |
 | **Classements** | `GetAttendanceRankingAction` (`GET /api/rankings/attendance`, KAN-3 : Top 7 de la présence depuis janvier 2023), `GetAnimationRankingAction` (`GET /api/rankings/animation`, KAN-26 : Top 3 de l'animation), `BuildRankingAction` (rangs et départage, commun aux classements), `SetMassAnimatorsAction` (`PUT /api/masses/{mass}/animators`, KAN-26 : animateurs d'une messe) |
 | **Paiements** | `CreateEventPayment`, `RecordUserPayment` |
@@ -368,6 +368,79 @@ public function toDTO(): CheckInDTO
     et non plus 403 ; commissions de sa fiche ; droit inconnu refusé ; `PUT /api/roles/admin/rights` 404 ; inscription,
     pointage et cotisations refusés au membre (403) ; suppression (204) : il revient à `edit_masses` et `POST /api/libretti`
     lui est refusé.
+- **Non vérifié** : la préprod Railway (après la fusion).
+
+### Pupitres et types de voix (KAN-116, lot 7)
+
+- Décisions du cadrage du lot 7 (4 décembre 2026) : à l'écran et dans les messages, **« pupitre »** remplace « voix » et
+  « groupe de voix » pour S, A, T, B ; une fiche peut porter, dans son pupitre, un **type de voix**, choisi dans une liste
+  propre à chaque pupitre que l'admin complète et corrige. Listes de départ (`VoicePart::startingTypes`) : Soprano et Ténor,
+  Léger, Lyrique, Dramatique ; Alto, Mezzo-soprano, Alto, Contralto ; Basse, Baryton, Basse chantante, Basse profonde. Le type
+  est saisi par qui gère les membres, jamais par le membre lui-même. Le code et l'API gardent leurs noms (`voice_groups`,
+  `voices`, `voice_group`, `voice`) : seuls les textes changent, comme pour le vocabulaire du répertoire (KAN-94).
+- **Modèle** : les anciennes voix précises (`voices` : S1, S2, A1…, jamais proposées à l'écran) deviennent les types de voix,
+  avec leurs identifiants. Migration `2026_12_04_000004` : chaque pupitre reçoit ses types de départ s'il ne les a pas déjà
+  (sans casse ni accents : un « alto » existant n'est pas doublé) ; S1, S2… qu'aucune fiche ne porte sont retirées, les autres
+  restent des types, que l'admin renomme ou retire ; index unique `voices_group_name_unique` (`vocal_group_id`, `name`). Elle
+  s'arrête avant tout changement, en les listant, s'il existe deux voix de même nom dans un pupitre. Son `down()` retire
+  l'index et les types de départ qu'aucune fiche ne porte, puis recrée S1, S2… de chaque pupitre. Sur une base neuve, l'étape
+  « Pupitres et types de voix » de `app:deploy` (`SyncVoicesAction`, ancienne « Groupes de voix et voix ») donne à un pupitre
+  ses types de départ **à sa création seulement** : un type retiré ou renommé par l'admin n'est jamais recréé, et S1, S2… ne
+  sont plus créées.
+- **Routes** (`VoiceTypeController`, `VoicePolicy` appelée avec la classe : 403 avant tout 404 ; `{voiceType}` limité à 18
+  chiffres) :
+  - `GET /api/voice-types` (droit « gérer les membres », qui choisit le type sur la fiche) : les quatre pupitres dans l'ordre
+    S, A, T, B, chacun `{voice_group, types: [{id, name, members_count}]}`, les types dans l'ordre de création (listes de
+    départ, puis ajouts de l'admin) ; deux requêtes ;
+  - `POST /api/voice-types` (`{voice_group, name}`, 201, dernière place du pupitre), `PUT /api/voice-types/{voiceType}`
+    (`{name}` : les fiches gardent le type sous son nouveau nom) et `DELETE /api/voice-types/{voiceType}` (204 : les fiches
+    qui le portaient le perdent, leur pupitre reste) : **admin seul** (`VoicePolicy::manage`, règle de rôle : même un compte
+    qui a les huit droits reçoit un 403). Nom de 50 caractères au plus, unique dans son pupitre sans casse ni accents
+    (« leger » refusé si « Léger » existe ; « Léger » permis en Soprano comme en Ténor ; `VoiceRepository::isTypeNameTaken`),
+    index unique en filet, course convertie en 422 « Ce type de voix existe déjà dans ce pupitre. ». Renommage et suppression
+    verrouillent le type (`findTypeForUpdate`) ; un type inconnu donne un 404 avant la validation (lu par la requête).
+- **Fiche d'un membre** :
+  - `PUT /api/members/{member}/voice` (`AssignVoiceAction`, « Attribuer le pupitre ») reçoit `type`, le nom du type dans le
+    pupitre envoyé, ou `null` pour le retirer (422 « Ce type de voix n'existe pas dans le pupitre choisi. ») ; sans la clé
+    `type`, comportement de KAN-34 : le type reste si le pupitre ne change pas, il est effacé sinon ;
+  - `PUT /api/members/{member}` et `POST /api/members` : `voice` porte le type (nom, facultatif), comme l'ancienne voix
+    précise ; sans clé `voice` à la modification, le type reste tant que le pupitre ne change pas ;
+  - le type est lu dans la transaction qui écrit la fiche, verrouillé en partage (`VoiceTypeService`, `FOR SHARE`) : retiré ou
+    renommé par l'admin entre la validation et l'écriture, 422 « Ce type de voix vient d'être retiré ou renommé : rechargez la
+    fiche. » (sur `voice`, ou `type` pour l'attribution), et sa suppression attend que la fiche soit écrite ; un type gardé
+    (clé absente) qui vient d'être retiré est simplement perdu ;
+  - la fiche du membre lui-même (`PUT /api/me/profile`, inscription) n'a plus de type : une clé `voice` encore envoyée (écran
+    d'avant KAN-116) est ignorée, et le type reste tant que le pupitre ne change pas. Le pupitre suit la règle d'avant
+    (`UserPolicy::updateOwnVoice`) ; refus : « Votre pupitre ne peut être modifié que par le bureau ou un administrateur. ».
+  - Réponses inchangées : `voice_group` (pupitre) et `voice` (type, ou `null`) dans la fiche (`MemberProfileResource`), la
+    liste des membres (`MemberListItemResource`) et la liste de saisie des présences (`EventAttendanceResource`).
+- **Textes** : messages de validation (« Le pupitre est obligatoire. », « Le pupitre doit être S, A, T ou B. », « Le type de
+  voix doit être un texte. »…) ; export, colonnes « Pupitre » et « Type de voix », rappel « 9 choristes · tous les pupitres »
+  ou « 3 choristes · pupitre Ténor » (`VoicePart::label`) ; modèle d'import, en-tête « Pupitre » au lieu de « Voix »
+  (l'import reconnaît les deux ; « Pupitre manquant : … », « Pupitre « X » non reconnu : … »).
+- Jeux de données : `MemberReferenceSeeder` et `MemberScenarioSeeder` posent des types de départ (Lyrique, Contralto, Léger).
+- Requêtes Bruno `members/voice-types`, `voice-types-create` (range `voiceTypeId`), `voice-types-update`,
+  `voice-types-delete` ; `members/voice` (`type`), `update`, `create` et `me/profile-put` mises à jour.
+- Les sections plus anciennes de ce fichier disent « voix » ou « groupe de voix » pour le pupitre, et « voix précise » pour
+  le type de voix.
+- **Vérifié** (branche `feature/kan-116-pupitres-types-de-voix`) :
+  - tests : `VoiceTypesTest` (19 : listes par pupitre avec `members_count`, requêtes constantes, lecture par le droit « gérer
+    les membres », écriture par l'admin seul, ajout en dernier, nom unique dans le pupitre sans casse ni accents, saisies
+    invalides, 50 caractères, renommage gardé par les fiches, suppression retirée des fiches, 404, course convertie en 422,
+    seule la violation de l'index du nom reconnue, type retiré avant l'écriture d'une fiche refusé ou perdu, verrous sous
+    PostgreSQL), `VoiceTypesMigrationTest` (6 : état d'avant, voix inutilisées retirées et types de départ ajoutés, pas de
+    doublon, arrêt sur un doublon, nom unique par pupitre, retour arrière), `VoicePartTest`, `AssignVoiceTest`,
+    `UpdateMemberProfileTest`, `CreateMemberTest`, `UpdateOwnProfileTest` (type envoyé par le membre ignoré, type effacé
+    quand son pupitre change), `ListMembersTest`, `ShowMemberTest`, `ExportMembersTest`, `ImportUsersTest`,
+    `DeployCommandTest`, `ScenarioDatasetsTest` ;
+  - suite complète sous SQLite (1846 réussis, 16 ignorés : verrous de PostgreSQL) et sous PostgreSQL (1862 réussis),
+    `vendor/bin/pint --test` ;
+  - base de dev : migration jouée (S1, S2, A1, A2, T1, T2, B1, B2 gardées, toutes portées par des fiches ; types de départ
+    ajoutés à chaque pupitre) ; appels réels par jetons de test (admin, bureau, membre) : listes 200 pour le bureau et
+    l'admin, 403 pour le membre ; ajout et renommage refusés au bureau (403) ; doublon sans casse refusé, même nom accepté
+    dans un autre pupitre ; renommage ; type inconnu 404 ; pupitre et type attribués (fiche et liste montrent le type), type
+    d'un autre pupitre refusé sur `type` ; `members_count` ; suppression, la fiche garde son pupitre sans type ; `voice`
+    ignoré sur `/api/me/profile` ; export CSV (« Pupitre », « Type de voix ») et PDF ; modèle d'import (en-tête « Pupitre »).
 - **Non vérifié** : la préprod Railway (après la fusion).
 
 ### Vocabulaire du répertoire (KAN-94, lot 5)

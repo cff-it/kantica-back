@@ -29,7 +29,7 @@ class DeployCommand extends Command
         // Droits (KAN-114) : permissions manquantes, avec leurs rôles de départ à leur création seulement
         'Droits'                  => SyncPermissionsAction::class,
         'Admin originel'          => SyncSuperAdminAction::class,
-        'Groupes de voix et voix' => SyncVoicesAction::class,
+        'Pupitres et types de voix' => SyncVoicesAction::class,
         // Recherche du répertoire (KAN-101) : remplit le texte des chants dont il n'a jamais été calculé (colonnes créées par la
         // migration, chant écrit hors de l'application) ; le recalcul complet passe par `app:refresh-song-search`
         'Texte de recherche des chants' => RefreshSongSearchAction::class,

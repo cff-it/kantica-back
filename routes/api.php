@@ -24,6 +24,7 @@ use App\Http\Controllers\SongController;
 use App\Http\Controllers\SongScoreController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserImportController;
+use App\Http\Controllers\VoiceTypeController;
 use App\Models\ChoirSetting;
 use App\Models\Event;
 use App\Models\Libretto;
@@ -34,6 +35,7 @@ use App\Models\Song;
 use App\Models\SongCategory;
 use App\Models\User;
 use App\Models\UserProfile;
+use App\Models\Voice;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -109,10 +111,25 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
     Route::put('/members/{member}', [MemberController::class, 'update'])
         ->whereUuid('member')
         ->can('update', UserProfile::class);
-    // Attribution de la voix seule (KAN-34, US-10) : la fiche complète n'est pas demandée
+    // Attribution du pupitre seul (KAN-34, US-10), et du type de voix (KAN-116) : la fiche complète n'est pas demandée
     Route::put('/members/{member}/voice', [MemberController::class, 'assignVoice'])
         ->whereUuid('member')
         ->can('update', UserProfile::class);
+
+    // ── Types de voix de chaque pupitre (KAN-116) ───────────────────────
+    // Lecture avec le droit « gérer les membres » (choix du type sur la fiche) ; ajout, renommage et suppression par l'admin
+    // seul (décision du cadrage du lot 7, écran « Types de voix »). Chaque route contrôle le droit avec la classe : 403 avant
+    // tout 404. `{voiceType}` limité à 18 chiffres, comme `{song}` : une liste de référence garde ses numéros
+    Route::prefix('voice-types')->where(['voiceType' => '[0-9]{1,18}',])->group(function () {
+        Route::get('/', [VoiceTypeController::class, 'index'])
+            ->can('viewAny', Voice::class);
+        Route::post('/', [VoiceTypeController::class, 'store'])
+            ->can('manage', Voice::class);
+        Route::put('/{voiceType}', [VoiceTypeController::class, 'update'])
+            ->can('manage', Voice::class);
+        Route::delete('/{voiceType}', [VoiceTypeController::class, 'destroy'])
+            ->can('manage', Voice::class);
+    });
 
     // ── Validation des membres ──────────────────────────────────────────
     // Policy appelée avec la classe (KAN-113) : le refus 403 passe avant tout 404, comme les autres routes des membres

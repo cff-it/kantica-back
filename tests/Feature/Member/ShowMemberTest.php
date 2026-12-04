@@ -11,17 +11,17 @@ use App\Models\User;
 use App\Models\UserEmergencyContact;
 use App\Models\UserEngagement;
 use App\Models\UserSacrament;
-use App\Models\Voice;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\VoiceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\Feature\Member\Concerns\CreatesMembers;
+use Tests\Feature\Member\Concerns\FindsVoiceTypes;
 use Tests\TestCase;
 
 class ShowMemberTest extends TestCase
 {
-    use CreatesMembers, RefreshDatabase;
+    use CreatesMembers, FindsVoiceTypes, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -35,7 +35,7 @@ class ShowMemberTest extends TestCase
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
         $member->update(['mail' => 'hanta@exemple.com',]);
-        $member->profile->update(['voice_id' => Voice::where('name', 'A2')->value('id'),]);
+        $member->profile->update(['voice_id' => $this->voiceTypeId('A', 'Contralto'),]);
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->getJson("/api/members/{$member->uuid}")
@@ -47,7 +47,7 @@ class ShowMemberTest extends TestCase
                 'last_name'    => 'Rasoanaivo',
                 'first_name'   => 'Hanta',
                 'voice_group'  => 'A',
-                'voice'        => 'A2',
+                'voice'        => 'Contralto',
                 'phone'        => '034 12 345 67',
                 'contact_mail' => 'hanta@exemple.com',
                 'completed'    => true,

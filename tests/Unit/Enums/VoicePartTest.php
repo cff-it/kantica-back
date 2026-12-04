@@ -31,9 +31,27 @@ class VoicePartTest extends TestCase
             'bass initial'         => ['B', VoicePart::Bass,],
             'french bass'          => ['Basse', VoicePart::Bass,],
             'english bass'         => ['bass', VoicePart::Bass,],
-            'precise voice'        => ['S1', null,],
+            'former precise voice' => ['S1', null,],
+            'voice type'           => ['Contralto', null,],
             'unknown voice'        => ['Mezzo', null,],
             'empty'                => ['', null,],
         ];
+    }
+
+    public function test_each_pupitre_has_its_french_name(): void
+    {
+        $this->assertSame(
+            ['Soprano', 'Alto', 'Ténor', 'Basse',],
+            array_map(fn (VoicePart $part): string => $part->label(), VoicePart::cases()),
+        );
+    }
+
+    // Listes de départ du cadrage du lot 7 (KAN-116), dans l'ordre de la liste
+    public function test_each_pupitre_has_its_starting_voice_types(): void
+    {
+        $this->assertSame(['Léger', 'Lyrique', 'Dramatique',], VoicePart::Soprano->startingTypes());
+        $this->assertSame(['Mezzo-soprano', 'Alto', 'Contralto',], VoicePart::Alto->startingTypes());
+        $this->assertSame(['Léger', 'Lyrique', 'Dramatique',], VoicePart::Tenor->startingTypes());
+        $this->assertSame(['Baryton', 'Basse chantante', 'Basse profonde',], VoicePart::Bass->startingTypes());
     }
 }

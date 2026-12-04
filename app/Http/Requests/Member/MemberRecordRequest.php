@@ -43,11 +43,14 @@ abstract class MemberRecordRequest extends FormRequest
 
     public function rules(): array
     {
+        $voiceGroup = $this->input('voice_group');
+
         return [
             'last_name'   => ['required', 'string', 'max:100',],
             'first_name'  => ['required', 'string', 'max:100',],
+            // Pupitre (S, A, T, B)
             'voice_group' => ['required', 'string', Rule::exists('voice_groups', 'abbreviation'),],
-            // Voix précise facultative (S1, S2, ...), qui doit appartenir au groupe choisi
+            // Type de voix facultatif (KAN-116 ; ancienne voix précise S1, S2…), par son nom dans le pupitre choisi
             'voice'       => [
                 'nullable',
                 'string',
@@ -55,7 +58,7 @@ abstract class MemberRecordRequest extends FormRequest
                     'vocal_group_id',
                     fn ($groups) => $groups->select('id')
                         ->from('voice_groups')
-                        ->where('abbreviation', $this->input('voice_group')),
+                        ->where('abbreviation', is_string($voiceGroup) ? $voiceGroup : ''),
                 )),
             ],
             'phone'       => ['required', 'string', 'max:30',],
@@ -119,9 +122,10 @@ abstract class MemberRecordRequest extends FormRequest
         $messages = [
             'last_name.required'                          => 'Le nom est obligatoire.',
             'first_name.required'                         => 'Le prénom est obligatoire.',
-            'voice_group.required'                        => 'Le groupe de voix est obligatoire.',
-            'voice_group.exists'                          => 'Le groupe de voix doit être S, A, T ou B.',
-            'voice.exists'                                => 'Cette voix n\'existe pas dans le groupe de voix choisi.',
+            'voice_group.required'                        => 'Le pupitre est obligatoire.',
+            'voice_group.exists'                          => 'Le pupitre doit être S, A, T ou B.',
+            'voice.string'                                => 'Le type de voix doit être un texte.',
+            'voice.exists'                                => 'Ce type de voix n\'existe pas dans le pupitre choisi.',
             'phone.required'                              => 'Le téléphone est obligatoire.',
             'emergency_contact.relationships.min'         => 'Choisissez au moins un lien avec le contact en cas d\'urgence.',
             'emergency_contact.relationships.*.not_regex' => 'Un lien avec le contact ne peut pas contenir de virgule.',
@@ -141,7 +145,7 @@ abstract class MemberRecordRequest extends FormRequest
             lastName: $this->input('last_name'),
             firstName: $this->input('first_name'),
             voiceGroup: $this->input('voice_group'),
-            voice: $this->input('voice'),
+            voice: $this->validated('voice'),
             voiceProvided: $this->has('voice'),
             phone: $this->input('phone'),
             birthDate: $this->requiredDate('birth_date'),

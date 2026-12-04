@@ -45,7 +45,8 @@ class ImportUsersTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const array HEADER = ['Nom', 'Prénom', 'Voix (S, A, T ou B)', 'Téléphone', 'Email',];
+    // « Pupitre » depuis KAN-116 ; l'ancien en-tête « Voix » reste lu (formulaire de recensement, FORM_HEADER)
+    private const array HEADER = ['Nom', 'Prénom', 'Pupitre (S, A, T ou B)', 'Téléphone', 'Email',];
 
     // En-têtes de l'onglet « Réponses » exporté depuis le formulaire de recensement, dans leur ordre réel
     private const array FORM_HEADER = [
@@ -158,7 +159,7 @@ class ImportUsersTest extends TestCase
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $rows = [self::HEADER,];
 
-        // Lignes 2 à 16 : toutes valides sauf la 7 (voix inconnue) et la 15 (email manquant)
+        // Lignes 2 à 16 : toutes valides sauf la 7 (pupitre inconnu) et la 15 (email manquant)
         for ($line = 2; $line <= 16; $line++) {
             $rows[] = ['Choriste'.$line, 'Prenom'.$line, 'SATB'[$line % 4], '034 00 000 '.$line, 'choriste'.$line.'@example.com',];
         }
@@ -172,7 +173,7 @@ class ImportUsersTest extends TestCase
             ->assertJsonPath('data.ready_count', 13)
             ->assertJsonPath('data.error_count', 2)
             ->assertJsonPath('data.errors', [
-                ['line' => 7, 'name' => 'RAKOTO Nivo', 'message' => 'Voix « Mezzo » non reconnue : indiquez S, A, T ou B.',],
+                ['line' => 7, 'name' => 'RAKOTO Nivo', 'message' => 'Pupitre « Mezzo » non reconnu : indiquez S, A, T ou B.',],
                 ['line' => 15, 'name' => 'ANDRIANINA Sitraka', 'message' => 'Email manquant.',],
             ]);
     }
@@ -201,7 +202,7 @@ class ImportUsersTest extends TestCase
             ->assertOk()
             ->assertJsonPath(
                 'data.errors.0.message',
-                'Nom manquant. Voix « X » non reconnue : indiquez S, A, T ou B. Email invalide : « pas-un-email ».',
+                'Nom manquant. Pupitre « X » non reconnu : indiquez S, A, T ou B. Email invalide : « pas-un-email ».',
             )
             ->assertJsonPath('data.errors.0.name', 'Nivo');
     }
@@ -232,7 +233,7 @@ class ImportUsersTest extends TestCase
             ->assertJsonPath('data.ready_count', 0)
             ->assertJsonPath('data.errors.0.message', 'Nom manquant.')
             ->assertJsonPath('data.errors.1.message', 'Prénom manquant.')
-            ->assertJsonPath('data.errors.2.message', 'Voix manquante : indiquez S, A, T ou B.')
+            ->assertJsonPath('data.errors.2.message', 'Pupitre manquant : indiquez S, A, T ou B.')
             ->assertJsonPath('data.errors.3.message', 'Email manquant.')
             ->assertJsonPath('data.errors.4.message', 'Email invalide : « pas-un-email ».');
     }
@@ -279,8 +280,8 @@ class ImportUsersTest extends TestCase
         ])
             ->assertOk()
             ->assertJsonPath('data.ready_count', 0)
-            ->assertJsonPath('data.errors.0.message', 'Voix « Mezzo » non reconnue : indiquez S, A, T ou B.')
-            ->assertJsonPath('data.errors.1.message', 'Voix « S1 » non reconnue : indiquez S, A, T ou B.');
+            ->assertJsonPath('data.errors.0.message', 'Pupitre « Mezzo » non reconnu : indiquez S, A, T ou B.')
+            ->assertJsonPath('data.errors.1.message', 'Pupitre « S1 » non reconnu : indiquez S, A, T ou B.');
     }
 
     public function test_a_duplicate_email_inside_the_file_is_an_error_on_the_later_row(): void
@@ -489,6 +490,7 @@ class ImportUsersTest extends TestCase
             ->assertJsonPath('data.ready.0.last_name', 'Rakoto');
     }
 
+    // Le téléphone est facultatif ; l'en-tête « Voix » des anciens modèles est toujours lu comme le pupitre
     public function test_the_phone_column_is_optional(): void
     {
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
@@ -501,16 +503,19 @@ class ImportUsersTest extends TestCase
             ->assertJsonPath('data.ready_count', 1);
     }
 
+    // Colonnes de l'export depuis KAN-116 : le type de voix n'est pas repris (il se note sur la fiche)
     public function test_a_file_exported_by_the_members_export_can_be_read_back(): void
     {
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->previewFile([
-            ['Nom', 'Prénoms', 'Voix', 'Voix précise', 'Téléphone', 'Email',],
-            ['Rakoto', 'Fanja Marie', 'S', 'S1', '034 12 345 67', 'fanja@example.com',],
+            ['Nom', 'Prénoms', 'Pupitre', 'Type de voix', 'Téléphone', 'Email',],
+            ['Rakoto', 'Fanja Marie', 'S', 'Lyrique', '034 12 345 67', 'fanja@example.com',],
         ])
             ->assertOk()
-            ->assertJsonPath('data.ready_count', 1);
+            ->assertJsonPath('data.ready_count', 1)
+            ->assertJsonPath('data.ready.0.voice', 'S')
+            ->assertJsonPath('data.ignored_columns', ['Type de voix',]);
     }
 
     public function test_the_voice_is_accepted_by_name_whatever_the_case_and_accents(): void
@@ -610,7 +615,7 @@ class ImportUsersTest extends TestCase
             ->assertJsonPath('data.errors.2', ['line' => 4, 'name' => 'FANJA RAKOTO', 'message' => self::UNSPLITTABLE_NAME,])
             ->assertJsonPath(
                 'data.errors.3.message',
-                self::UNSPLITTABLE_NAME.' Voix « X » non reconnue : indiquez S, A, T ou B.',
+                self::UNSPLITTABLE_NAME.' Pupitre « X » non reconnu : indiquez S, A, T ou B.',
             )
             ->assertJsonPath('data.errors.4', ['line' => 7, 'name' => null, 'message' => 'Nom manquant. Prénom manquant.',]);
     }
@@ -648,7 +653,7 @@ class ImportUsersTest extends TestCase
 
         $this->previewFile([['Nom et prénom(s)', 'Téléphone',], ['RAKOTO Fanja', '034',],])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.file.0', 'Colonnes manquantes : Voix, Email. Utilisez le modèle de fichier.');
+            ->assertJsonPath('errors.file.0', 'Colonnes manquantes : Pupitre, Email. Utilisez le modèle de fichier.');
     }
 
     public function test_unreadable_recensement_information_is_a_warning_and_does_not_block_the_row(): void
@@ -724,7 +729,7 @@ class ImportUsersTest extends TestCase
         $this->previewFile([['Nom', 'Téléphone',], ['Rakoto', '034',],])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['file',])
-            ->assertJsonPath('errors.file.0', 'Colonnes manquantes : Prénom, Voix, Email. Utilisez le modèle de fichier.');
+            ->assertJsonPath('errors.file.0', 'Colonnes manquantes : Prénom, Pupitre, Email. Utilisez le modèle de fichier.');
     }
 
     public function test_a_file_without_data_rows_is_refused(): void
@@ -1281,7 +1286,7 @@ class ImportUsersTest extends TestCase
             ->assertJsonPath('data.created', 2)
             ->assertJsonPath('data.error_count', 2)
             ->assertJsonPath('data.errors.0.line', 3)
-            ->assertJsonPath('data.errors.0.message', 'Voix « Mezzo » non reconnue : indiquez S, A, T ou B.')
+            ->assertJsonPath('data.errors.0.message', 'Pupitre « Mezzo » non reconnu : indiquez S, A, T ou B.')
             ->assertJsonPath('data.errors.1.line', 4)
             ->assertJsonPath('data.errors.1.message', 'Email manquant.');
 
@@ -1488,9 +1493,9 @@ class ImportUsersTest extends TestCase
         $response->assertOk()
             ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
             ->assertDownload('modele-import-membres.xlsx');
-        // Les 25 en-têtes du formulaire de recensement, dans l'ordre de l'onglet « Réponses »
+        // Les 25 en-têtes du formulaire de recensement, dans l'ordre de l'onglet « Réponses », « Pupitre » à la place de « Voix »
         $this->assertSame(
-            [self::FORM_HEADER,],
+            [self::templateHeader(),],
             $this->readWorkbook($response->streamedContent()),
         );
     }
@@ -1507,7 +1512,7 @@ class ImportUsersTest extends TestCase
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $headers = $this->readWorkbook($this->get('/api/users/import/template')->streamedContent())[0];
-        $this->assertSame(self::FORM_HEADER, $headers);
+        $this->assertSame(self::templateHeader(), $headers);
 
         // Seule « Horodateur » n'est pas reprise : le modèle rempli est lu comme un export du formulaire
         $this->previewFile([$headers, $this->formRow('RAKOTO Exemple', 'rakoto@example.com', '034 00 000 01', 'Ténor'),])
@@ -1818,6 +1823,16 @@ class ImportUsersTest extends TestCase
     private function validRow(string $mail = 'fanja@example.com', string $firstName = 'Fanja'): array
     {
         return ['Rakoto', $firstName, 'S', '034 12 345 67', $mail,];
+    }
+
+    /**
+     * En-têtes du modèle à télécharger : ceux du formulaire, « Pupitre » à la place de « Voix » (KAN-116).
+     *
+     * @return list<string>
+     */
+    private static function templateHeader(): array
+    {
+        return array_map(fn (string $header): string => $header === 'Voix' ? 'Pupitre' : $header, self::FORM_HEADER);
     }
 
     /**

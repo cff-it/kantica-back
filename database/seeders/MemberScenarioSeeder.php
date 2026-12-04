@@ -53,9 +53,10 @@ abstract class MemberScenarioSeeder extends Seeder
     abstract protected function members(): void;
 
     /**
-     * Compte actif et vérifié (sauf $status) avec son rôle, ses prénoms et, si un groupe de voix est donné, sa fiche
-     * de recensement. $firstNames : un mot = une ligne de `firstnames`, le premier est le prénom par défaut.
-     * $voiceGroup : S, A, T ou B ; null = membre sans fiche. $voice : S1, A2... (facultative, du groupe choisi).
+     * Compte actif et vérifié (sauf $status) avec son rôle, ses prénoms et, si un pupitre est donné, sa fiche de
+     * recensement. $firstNames : un mot = une ligne de `firstnames`, le premier est le prénom par défaut.
+     * $voiceGroup : pupitre S, A, T ou B ; null = membre sans fiche. $voice : type de voix du pupitre choisi (Lyrique,
+     * Contralto...), facultatif ; il doit exister (types de départ de KAN-116).
      */
     protected function member(
         string $account,
@@ -106,14 +107,15 @@ abstract class MemberScenarioSeeder extends Seeder
             implode(' ', $words),
             $role->value,
             $status->value,
-            $voice ?? $voiceGroup ?? '(sans fiche)',
+            $voiceGroup ?? '(sans fiche)',
+            $voice ?? '',
         ];
 
         return $user;
     }
 
     /**
-     * Complète la fiche d'un compte créé avec un groupe de voix : la fiche de l'écran « Modifier la fiche » (maquette
+     * Complète la fiche d'un compte créé avec un pupitre : la fiche de l'écran « Modifier la fiche » (maquette
      * 11), avec des dates partielles (baptême au mois, première communion à l'année, adhésion au mois) et sans
      * mariage. Le téléphone du compte est conservé.
      */
@@ -176,7 +178,7 @@ abstract class MemberScenarioSeeder extends Seeder
             'Jeu '.class_basename($this).' : '.count($this->rows).' comptes (mot de passe : password).',
         );
         $this->command?->table(
-            ['id', 'compte', 'nom', 'prénoms', 'rôle', 'statut', 'voix',],
+            ['id', 'compte', 'nom', 'prénoms', 'rôle', 'statut', 'pupitre', 'type de voix',],
             $this->rows,
         );
     }

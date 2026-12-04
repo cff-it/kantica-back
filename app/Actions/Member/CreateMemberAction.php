@@ -8,6 +8,7 @@ use App\Mail\MemberInvitationMail;
 use App\Models\User;
 use App\Repositories\UserRepository;
 use App\Repositories\VoiceRepository;
+use App\Services\VoiceTypeService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -21,6 +22,7 @@ readonly class CreateMemberAction
         private UserRepository $users,
         private VoiceRepository $voices,
         private SaveMemberRecordAction $saveRecord,
+        private VoiceTypeService $types,
     ) {}
 
     // Crée le compte (directement actif, rôle membre) avec sa fiche de recensement complète, puis invite le membre par
@@ -29,13 +31,12 @@ readonly class CreateMemberAction
     {
         $record = $dto->record;
         $voiceGroup = $this->voices->findGroupByAbbreviation($record->voiceGroup);
-        $voice = $record->voice !== null ? $this->voices->findVoiceInGroup($voiceGroup, $record->voice) : null;
 
         // Sans symbole : le mot de passe est lu dans un mail puis recopié, et il n'est écrit nulle part en clair
         $password = Str::password(16, symbols: false);
 
         try {
-            $memberId = DB::transaction(function () use ($dto, $voiceGroup, $voice, $password): int {
+            $memberId = DB::transaction(function () use ($dto, $voiceGroup, $password): int {
                 $member = $this->users->createActive([
                     'mail'      => $dto->mail,
                     'last_name' => $dto->record->lastName,
@@ -44,7 +45,10 @@ readonly class CreateMemberAction
 
                 $member->assignRole(RoleName::Member->value);
 
-                ($this->saveRecord)($member, $dto->record, $voiceGroup->id, $voice?->id);
+                // Type de voix facultatif (KAN-116), lu et verrouillé ici : retiré par l'admin depuis la validation, 422
+                $voiceId = $this->types->chosen($voiceGroup, $dto->record->voice);
+
+                ($this->saveRecord)($member, $dto->record, $voiceGroup->id, $voiceId);
 
                 return $member->id;
             });

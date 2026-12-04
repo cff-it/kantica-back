@@ -4,6 +4,7 @@ namespace Tests\Feature\Console;
 
 use App\Enums\RoleName;
 use App\Enums\UserStatus;
+use App\Enums\VoicePart;
 use App\Models\User;
 use App\Models\Voice;
 use App\Models\VoiceGroup;
@@ -43,22 +44,58 @@ class DeployCommandTest extends TestCase
             ['Soprano' => 'S', 'Alto' => 'A', 'Tenor' => 'T', 'Bass' => 'B',],
             VoiceGroup::pluck('abbreviation', 'name')->all(),
         );
+        // Types de voix de départ (KAN-116) : plus de voix précises S1, S2…
         $this->assertEqualsCanonicalizing(
-            ['S1', 'S2', 'A1', 'A2', 'T1', 'T2', 'B1', 'B2',],
+            [
+                'Léger', 'Lyrique', 'Dramatique', 'Mezzo-soprano', 'Alto', 'Contralto',
+                'Léger', 'Lyrique', 'Dramatique', 'Baryton', 'Basse chantante', 'Basse profonde',
+            ],
             Voice::pluck('name')->all(),
         );
     }
 
-    public function test_each_voice_belongs_to_its_group(): void
+    public function test_each_pupitre_receives_its_starting_voice_types_in_order(): void
     {
-        $this->artisan('app:deploy', ['--skip-migrate' => true,])->assertSuccessful();
+        $this->artisan('app:deploy', ['--skip-migrate' => true,])
+            ->expectsOutputToContain('Pupitres et types de voix')
+            ->assertSuccessful();
 
-        foreach (VoiceGroup::with('voices')->get() as $group) {
-            $this->assertEqualsCanonicalizing(
-                [$group->abbreviation.'1', $group->abbreviation.'2',],
+        foreach (VoiceGroup::with(['voices' => fn ($types) => $types->orderBy('id'),])->get() as $group) {
+            $this->assertSame(
+                VoicePart::from($group->abbreviation)->startingTypes(),
                 $group->voices->pluck('name')->all(),
             );
         }
+    }
+
+    // Un type retiré ou renommé par l'admin n'est jamais recréé : un pupitre ne reçoit ses types qu'à sa création
+    public function test_a_voice_type_removed_or_renamed_by_the_admin_is_never_recreated(): void
+    {
+        $this->artisan('app:deploy', ['--skip-migrate' => true,])->assertSuccessful();
+        $bass = VoiceGroup::where('abbreviation', 'B')->value('id');
+        Voice::where('vocal_group_id', $bass)->where('name', 'Baryton')->delete();
+        Voice::where('vocal_group_id', $bass)->where('name', 'Basse profonde')->update(['name' => 'Basse noble',]);
+
+        $this->artisan('app:deploy', ['--skip-migrate' => true,])
+            ->expectsOutputToContain('0 créé(s) ou mis à jour')
+            ->assertSuccessful();
+
+        $this->assertSame(
+            ['Basse chantante', 'Basse noble',],
+            Voice::where('vocal_group_id', $bass)->orderBy('id')->pluck('name')->all(),
+        );
+        $this->assertSame(11, Voice::count());
+    }
+
+    // Les pupitres d'avant KAN-116 reçoivent leurs types de la migration, pas du déploiement
+    public function test_an_existing_pupitre_does_not_receive_the_starting_types(): void
+    {
+        VoiceGroup::create(['name' => 'Soprano', 'abbreviation' => 'S',]);
+
+        $this->artisan('app:deploy', ['--skip-migrate' => true,])->assertSuccessful();
+
+        $this->assertSame(0, Voice::where('vocal_group_id', VoiceGroup::where('abbreviation', 'S')->value('id'))->count());
+        $this->assertSame(9, Voice::count());
     }
 
     public function test_running_it_twice_creates_no_duplicates(): void
@@ -70,7 +107,7 @@ class DeployCommandTest extends TestCase
 
         $this->assertSame(count(RoleName::cases()), Role::count());
         $this->assertSame(4, VoiceGroup::count());
-        $this->assertSame(8, Voice::count());
+        $this->assertSame(12, Voice::count());
     }
 
     public function test_it_renames_a_group_stored_with_its_abbreviation_only(): void

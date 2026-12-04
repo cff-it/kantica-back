@@ -10,8 +10,10 @@ class MemberRecordDTO
     public function __construct(
         public readonly string $lastName,
         public readonly string $firstName,
+        // Pupitre (S, A, T, B)
         public readonly string $voiceGroup,
-        // Voix précise (S1, A2...) ; `voiceProvided` à false : la clé est absente du payload, la voix reste inchangée
+        // Type de voix (KAN-116 ; ancienne voix précise S1, A2…) ; `voiceProvided` à false : la clé est absente du payload, le
+        // type reste inchangé tant que le pupitre ne change pas
         public readonly ?string $voice,
         public readonly bool $voiceProvided,
         public readonly string $phone,

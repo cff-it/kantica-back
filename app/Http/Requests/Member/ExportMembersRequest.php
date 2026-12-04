@@ -29,7 +29,7 @@ class ExportMembersRequest extends FormRequest
         return [
             'format.required' => 'Le format d\'export est obligatoire.',
             'format.enum'     => 'Le format d\'export doit être csv, xlsx ou pdf.',
-            'voice.enum'      => 'La voix doit être S, A, T ou B.',
+            'voice.enum'      => 'Le pupitre doit être S, A, T ou B.',
         ];
     }
 

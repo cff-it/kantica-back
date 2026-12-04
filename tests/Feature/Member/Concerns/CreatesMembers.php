@@ -12,8 +12,8 @@ use App\Models\VoiceGroup;
 trait CreatesMembers
 {
     /**
-     * Membre avec ses prénoms (un mot = une ligne, le premier est le prénom par défaut) et, si un groupe de voix
-     * est donné, sa fiche de recensement. Les rôles et les groupes de voix doivent être seedés.
+     * Membre avec ses prénoms (un mot = une ligne, le premier est le prénom par défaut) et, si un pupitre est donné,
+     * sa fiche de recensement, sans type de voix. Les rôles et les pupitres doivent être seedés.
      */
     protected function member(
         string $lastName,

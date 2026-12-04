@@ -1,0 +1,32 @@
+meta {
+  name: voice-types
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/voice-types
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{secretaryToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("types de voix de chaque pupitre", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.map((group) => group.voice_group)).to.eql(["S", "A", "T", "B"]);
+  });
+}
+
+docs {
+  Types de voix de chaque pupitre (KAN-116) : `[{voice_group, types: [{id, name, members_count}]}]`, pupitres S, A, T, B, types
+  dans l'ordre de la liste (types de départ, puis ceux ajoutés par l'admin). `members_count` : fiches qui portent le type.
+  Ouvert au droit « gérer les membres » (choix du type sur la fiche) ; lancer d'abord `login-secretary` (`secretaryToken`).
+}

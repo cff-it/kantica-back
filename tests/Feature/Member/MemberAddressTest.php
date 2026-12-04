@@ -137,7 +137,7 @@ class MemberAddressTest extends TestCase
     public function test_every_account_route_answers_404_for_an_unknown_uuid(): void
     {
         Sanctum::actingAs($this->userWithRole(RoleName::Admin));
-        // `voice` n'a pas le même sens dans la fiche (voix précise, S1) et sur la route de la voix (groupe, S) : un corps à part
+        // `voice` n'a pas le même sens dans la fiche (type de voix, Baryton) et sur la route du pupitre (S) : un corps à part
         $body = $this->recordPayload(['role' => RoleName::Member->value,]);
         $voiceBody = ['voice' => 'B',];
         $routes = collect(Route::getRoutes()->getRoutes())->filter(
@@ -156,7 +156,7 @@ class MemberAddressTest extends TestCase
             }
         }
 
-        // Fiche, modification, voix et validation d'un membre, compte et rôle (KAN-113), au moins
+        // Fiche, modification, pupitre et validation d'un membre, compte et rôle (KAN-113), au moins
         $this->assertGreaterThanOrEqual(6, $calls);
     }
 

@@ -29,7 +29,7 @@ class ListMembersRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'voice.enum' => 'Le groupe de voix doit être S, A, T ou B.',
+            'voice.enum' => 'Le pupitre doit être S, A, T ou B.',
             ...$this->pageMessages(),
         ];
     }
