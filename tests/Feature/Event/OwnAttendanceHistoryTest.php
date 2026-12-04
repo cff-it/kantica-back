@@ -165,8 +165,8 @@ class OwnAttendanceHistoryTest extends TestCase
         $this->getJson('/api/rankings/attendance')->assertOk()->assertJsonPath('data.0.total', 2);
     }
 
-    // Le total reste celui du Top 7, qui compte toutes les présences de la période : un pointage sur un événement non saisi y
-    // entre, même si l'événement n'est pas dans la liste (choix assumé, revue de la PR)
+    // Le total reste celui du Top 7, qui compte toutes les présences aux répétitions de la période : un pointage sur un
+    // événement non saisi y entre, même si l'événement n'est pas dans la liste (choix assumé, revue de la PR)
     public function test_the_total_counts_a_presence_on_an_event_not_recorded_like_the_ranking(): void
     {
         $recorded = $this->event('2026-11-14 13:00:00');
@@ -178,6 +178,23 @@ class OwnAttendanceHistoryTest extends TestCase
             ->assertJsonPath('data.*.id', [$recorded->id,])
             ->assertJsonPath('meta.presences_since.total', 2);
         $this->getJson('/api/rankings/attendance')->assertOk()->assertJsonPath('data.0.total', 2);
+    }
+
+    // KAN-122 : le total ne compte que les répétitions, comme le Top 7 ; la liste et le résumé gardent tous les événements
+    public function test_the_total_counts_only_rehearsals_while_the_list_keeps_every_event(): void
+    {
+        $rehearsal = $this->event('2026-11-14 13:00:00');
+        $mass = $this->event('2026-11-15 07:00:00', EventType::Mass, 'Messe dominicale');
+        $concert = $this->event('2026-11-21 13:00:00', EventType::Concert, 'Concert de Noël');
+        $this->markPresent($rehearsal, $mass, $concert);
+
+        $this->getJson('/api/me/attendances')
+            ->assertOk()
+            ->assertJsonPath('data.*.id', [$concert->id, $mass->id, $rehearsal->id,])
+            ->assertJsonPath('data.*.type', ['concert', 'messe', 'repetition',])
+            ->assertJsonPath('meta.summary', ['present' => 3, 'events' => 3,])
+            ->assertJsonPath('meta.presences_since.total', 1);
+        $this->getJson('/api/rankings/attendance')->assertOk()->assertJsonPath('data.0.total', 1);
     }
 
     // ── Pagination ──────────────────────────────────────────────────────────

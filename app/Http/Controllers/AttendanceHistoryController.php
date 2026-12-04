@@ -14,7 +14,7 @@ class AttendanceHistoryController extends Controller
     {
         $history = $action($request->toDTO());
 
-        // `meta` : la pagination, le résumé « 8/10 » et le total depuis janvier 2023
+        // `meta` : la pagination, le résumé « 8/10 » et le total des répétitions depuis janvier 2023 (KAN-122)
         return AttendanceHistoryItemResource::collection($history->events)->additional([
             'meta' => [
                 'summary'         => ['present' => $history->recentPresent, 'events' => $history->recentEvents,],

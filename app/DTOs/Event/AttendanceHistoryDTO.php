@@ -12,7 +12,7 @@ class AttendanceHistoryDTO
      * @param  int  $recentPresent  présences sur les derniers événements de l'historique (le « 8 » de « 8/10 »)
      * @param  int  $recentEvents  nombre de ces derniers événements (10 au plus : le « 10 »)
      * @param  string  $since  début du compte des présences (« 2023-01-01 »), comme les classements
-     * @param  int  $presencesSince  présences depuis `$since` (« 149 présences depuis janvier 2023 »)
+     * @param  int  $presencesSince  présences aux répétitions depuis `$since` (« 149 répétitions depuis janvier 2023 », KAN-122)
      */
     public function __construct(
         public readonly LengthAwarePaginator $events,
