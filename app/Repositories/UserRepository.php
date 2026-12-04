@@ -68,6 +68,8 @@ class UserRepository
             'sacraments',
             'engagement',
             'emergencyContacts',
+            // Commissions du membre (KAN-114), affichées sur sa fiche
+            'commissions',
         ])->findOrFail($id);
     }
 

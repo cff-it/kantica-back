@@ -1,0 +1,32 @@
+meta {
+  name: list
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/commissions
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("commissions avec leurs droits et leurs membres", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data).to.be.an("array");
+  });
+}
+
+docs {
+  Commissions de la chorale (KAN-114), par nom : `id`, `name`, `rights` (noms des droits, dans l'ordre des droits) et
+  `members` (`id`, `uuid`, `first_name`, `last_name`, triés comme la liste des membres). Réservé à l'admin (403 sinon) ;
+  lancer d'abord `auth/login` avec un compte admin.
+}

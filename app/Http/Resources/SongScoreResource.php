@@ -11,7 +11,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * Une partition (KAN-100) : `name` (nom du fichier déposé), `mime`, `size` (octets), `is_masked`, et `url`, l'adresse
  * signée qui l'ouvre dans un nouvel onglet (voir SongScoreUrl), émise pour l'admin (10 minutes) quand la partition est
- * masquée et que le compte connecté est l'admin.
+ * masquée et que le compte connecté a le droit « déposer des partitions » (KAN-114 ; avant, l'admin).
  *
  * @property SongScore $resource
  */
@@ -25,7 +25,7 @@ class SongScoreResource extends JsonResource
             'mime'      => $this->resource->mime,
             'size'      => $this->resource->size,
             'is_masked' => $this->resource->is_masked,
-            'url'       => SongScoreUrl::for($this->resource, $request->user()?->can('update', Song::class) ?? false),
+            'url'       => SongScoreUrl::for($this->resource, $request->user()?->can('manageScores', Song::class) ?? false),
         ];
     }
 }

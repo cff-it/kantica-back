@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Actions\Deploy\SyncPermissionsAction;
 use App\Actions\Deploy\SyncRolesAction;
 use App\Actions\Deploy\SyncSuperAdminAction;
 use App\Actions\Deploy\SyncVoicesAction;
@@ -25,6 +26,8 @@ class DeployCommand extends Command
      */
     private const array STEPS = [
         'Rôles'                   => SyncRolesAction::class,
+        // Droits (KAN-114) : permissions manquantes, avec leurs rôles de départ à leur création seulement
+        'Droits'                  => SyncPermissionsAction::class,
         'Admin originel'          => SyncSuperAdminAction::class,
         'Groupes de voix et voix' => SyncVoicesAction::class,
         // Recherche du répertoire (KAN-101) : remplit le texte des chants dont il n'a jamais été calculé (colonnes créées par la

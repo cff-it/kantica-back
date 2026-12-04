@@ -188,7 +188,7 @@ public function toDTO(): CheckInDTO
 | **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=` ; KAN-96 : `?libretto=`, tri par page, un nombre seul trouve la page ; KAN-98 : noms usuels cherchés, `matched_alias` ; KAN-99 : `?mass_setting=` ; KAN-101 : recherche en SQL dans tout le chant, `match` ; KAN-102 : `categories[]`, `with_score`, `with_video` ; KAN-108 : `suggest_category`, `suggest_season`, `suggested`), `RefreshSongSearchAction` (`app:refresh-song-search`, KAN-101), `ListMassSettingsAction`, `ShowMassSettingAction`, `CreateMassSettingAction`, `UpdateMassSettingAction`, `DeleteMassSettingAction` (`/api/mass-settings`, KAN-99 : messes chantées), `StoreSongScoreAction`, `UpdateSongScoreAction`, `DeleteSongScoreAction`, `OpenSongScoreAction` (partitions, KAN-100), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ListLibrettiAction`, `CreateLibrettoAction`, `UpdateLibrettoAction`, `DeleteLibrettoAction` (`/api/libretti`, KAN-96 : livrets et page d'un chant dans chacun), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
 | **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `ListMassStructureAction` et `UpdateMassStructureAction` (`GET` et `PUT /api/mass-structure`, KAN-107 : structure des messes de la chorale, recopiée par chaque nouvelle messe), `ShowChoirSettingsAction` et `UpdateChoirSettingsAction` (`GET` et `PATCH /api/choir-settings`, KAN-106 : heure habituelle des messes ; création et duplication reçoivent aussi l'heure et « Messe dominicale »), `FetchMassReadingsAction` (`POST /api/masses/{mass}/readings`, KAN-109 : lectures du jour de l'AELF, aussi récupérées à la création et à la duplication) et `ShowLiturgicalDayAction` (`GET /api/liturgical-days/{date}`, KAN-109 : nom du jour proposé), éléments d'une messe : `AddMassPartAction`, `UpdateMassPartAction`, `RemoveMassPartAction`, `SetMassPartOrderAction` (`POST /api/masses/{mass}/parts`, `PUT` et `DELETE …/parts/{part}`, `PUT …/parts/order`, KAN-107), `SetMassStatusAction` (`PUT /api/masses/{mass}/status`, KAN-110 : statut du programme, qui remplace le partage de KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{uuid}` et `/parts/{part}`, sans connexion, KAN-11, par UUID depuis KAN-105), `ResolveLegacyMassLinkAction` (`GET /api/public/masses/{token}` : ancien lien de partage vers l'UUID, KAN-105) ; toutes les routes `/api/masses/{mass}` désignent la messe par son UUID (KAN-105), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) (tous les éléments depuis KAN-112 : refrain du psaume, annonces et prières cochées « Projeter ») |
 | **Préférences** | `ShowPreferencesAction`, `UpdatePreferencesAction` (`GET` et `PATCH /api/me/preferences`, KAN-103 : informations de la liste du répertoire, thème, taille du texte des paroles) |
-| **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change), `ValidateMemberAction` (`POST /api/members/{member}/validate`) ; `{member}` et `{user}` sont l'UUID du compte, rôle « Bureau » au lieu de « Secrétaire » (KAN-113) |
+| **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : voix seule, 422 sans fiche, voix précise effacée si le groupe change), `ValidateMemberAction` (`POST /api/members/{member}/validate`) ; `{member}` et `{user}` sont l'UUID du compte, rôle « Bureau » au lieu de « Secrétaire » (KAN-113) ; commissions et droits (KAN-114) : `ListCommissionsAction`, `CreateCommissionAction`, `UpdateCommissionAction`, `DeleteCommissionAction`, `SetCommissionMembersAction`, `SetCommissionRightsAction` (`/api/commissions`), `ListRoleRightsAction`, `SetRoleRightsAction` (`/api/roles`), `ShowCurrentUserAction` (`GET /api/me` avec `rights`) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté) |
 | **Classements** | `GetAttendanceRankingAction` (`GET /api/rankings/attendance`, KAN-3 : Top 7 de la présence depuis janvier 2023), `GetAnimationRankingAction` (`GET /api/rankings/animation`, KAN-26 : Top 3 de l'animation), `BuildRankingAction` (rangs et départage, commun aux classements), `SetMassAnimatorsAction` (`PUT /api/masses/{mass}/animators`, KAN-26 : animateurs d'une messe) |
 | **Paiements** | `CreateEventPayment`, `RecordUserPayment` |
@@ -217,7 +217,8 @@ public function toDTO(): CheckInDTO
   bureau voit le rôle, seul l'admin peut le changer (front : ligne « Rôle » de la fiche).
 - Trois rôles Spatie (`RoleName` : `admin`, `bureau`, ancien `secretaire` renommé par KAN-113, et `membre`), créés par
   `SyncRolesAction` (`RoleSeeder`, `app:deploy`). **Un seul rôle par compte** (`syncRoles`) ; `RoleName::highestOf()` donne le plus élevé pour les
-  anciens comptes qui en ont plusieurs. Pas de permissions Spatie : le front se base sur les rôles de `GET /api/me`.
+  anciens comptes qui en ont plusieurs. Depuis KAN-114, les droits sont des permissions Spatie, données aux rôles et aux commissions : voir « Commissions et
+  droits (KAN-114, lot 7) » ; le front se base sur `rights` de `GET /api/me`.
 - Toutes les routes `/api/users` (hors import) sont **réservées à l'admin** (`UserPolicy`, appelée avec la classe
   pour que le 403 passe avant le 404). L'ancien `POST /api/users/{user}/roles`, sans contrôle de rôle, est supprimé.
 - Garde-fous de `AssignRoleAction`, dans une transaction : le compte administrateur originel (`SUPER_ADMIN_MAIL`)
@@ -275,6 +276,99 @@ public function toDTO(): CheckInDTO
   (58 comptes, tous avec un UUID ; rôles admin, bureau, membre), appels réels : fiche par UUID et en majuscules 200, par
   numéro 404, UUID inconnu 404, membre 403, liste des membres avec `uuid`, `role_counts` avec `bureau`, rôle `secretaire`
   refusé, export 200. **Non vérifié** : la préprod Railway (après la fusion).
+
+### Commissions et droits (KAN-114, lot 7)
+
+- Décisions du cadrage du lot 7 (4 décembre 2026) : **huit droits** (`App\Enums\PermissionName`, une permission Spatie
+  chacun, garde `web`) : `manage_songs` (gérer le répertoire : chants, catégories, livrets, messes chantées, libellés des
+  strophes), `upload_scores` (déposer des partitions : dépôt, masquage, retrait, partitions masquées visibles),
+  `edit_masses` (modifier les messes : création, duplication, modification, éléments, composition, lectures, statut ;
+  supprimer celles qu'on a créées), `configure_masses` (régler les messes : structure, heure habituelle, animateurs),
+  `manage_members` (gérer les membres : liste, fiches, ajout, voix, validation, export, import), `manage_events` (gérer les
+  événements : création, inscriptions), `record_attendances` (saisir les présences, pointage), `track_dues` (suivre les
+  cotisations). Les droits d'un compte sont **ceux de son rôle plus ceux de ses commissions** ; **l'admin les a tous,
+  toujours**, sans permission enregistrée. Le front masque, le back refuse. Rôles, commissions et tableau des droits : admin
+  seul.
+- **Droits de départ** (`PermissionName::startingRoles`) : Membre = modifier les messes ; Bureau = tout sauf le répertoire
+  et les partitions. Ils reproduisent le fonctionnement d'avant. Étape « Droits » de `app:deploy` (`SyncPermissionsAction`,
+  après « Rôles », aussi dans `RoleSeeder`) : crée les droits manquants, et un droit ne reçoit ses rôles de départ **qu'à sa
+  création** (dans la même transaction) : un droit retiré par l'admin n'est jamais redonné au déploiement suivant. Un droit
+  ajouté par une version future arrivera de même avec ses rôles de départ. Les permissions sont lues en base, jamais dans
+  le cache de Spatie (`firstOrCreate`, `PermissionRepository::stored` pour les changements de droits), et ce cache est vidé
+  une fois les transactions de l'étape validées (revue de la PR) : rempli de nouveau pendant le déploiement par une requête
+  de l'ancien conteneur, il aurait gardé 24 heures une liste sans le dernier droit créé (seconde création tentée, ou droit
+  existant refusé par une 500).
+- **Modèle** (migration `2026_12_04_000003`) : `commissions` (`Commission`, nom unique de 50 caractères, sans responsable,
+  aucune créée d'office), `commission_user` (un compte dans 0, 1 ou plusieurs commissions ; clés étrangères en cascade). Les
+  droits d'un rôle sont dans `role_has_permissions`, ceux d'une commission dans `model_has_permissions` (type
+  `App\Models\Commission`, trait `HasPermissions`, qui les retire quand la commission est supprimée). Le `down()` retire les
+  droits des commissions avec leurs tables ; ceux des rôles restent.
+- **Contrôle** : `App\Services\UserRightsService` (`has`, `of`) remplace les rôles dans les Policies (`SongPolicy`, dont
+  `manageScores` pour les partitions, `SongCategoryPolicy`, `LibrettoPolicy`, `MassSettingPolicy`, `MassPolicy`,
+  `MassPartTypePolicy`, `ChoirSettingPolicy`, `MemberProfilePolicy`, `EventPolicy`, `UserPolicy`). Les droits d'un compte se
+  lisent en **une requête** (`PermissionRepository::namesForUser` : par le rôle ou par une commission ; un ancien compte à
+  plusieurs rôles n'a que les droits du plus élevé, celui qu'affichent « Gestion des rôles » et sa fiche, revue de la PR), puis sont gardés pour
+  cette instance du compte (`WeakMap`, service enregistré en `scoped`) : une réponse qui contrôle un droit par ligne
+  (partitions de chaque chant d'une messe composée, coordonnées de chaque ligne de la liste des membres) ne relit rien.
+  Chaque requête HTTP charge son compte à neuf : un droit retiré compte dès la requête suivante. `forget()` vide cette
+  mémoire après chaque changement (droits d'un rôle ou d'une commission, membres, suppression d'une commission, rôle d'un
+  compte). **Dans les tests**, `Sanctum::actingAs($user)` garde la même instance d'une requête à l'autre : après un
+  changement écrit directement en base, reprendre `$user->fresh()`.
+- Restent des règles de rôle : la lecture (trois rôles), les routes `/api/users` (« Gestion des rôles », admin), la
+  suppression de toute messe par l'admin, la voix de sa propre fiche une fois validé (admin, aucun droit ne la couvre),
+  l'historique des imports (l'admin voit tous les imports, les autres les leurs).
+- **Changements de comportement** (décisions du cadrage) : les partitions passent de l'admin au droit « déposer des
+  partitions » ; l'inscription (`POST /api/events/{event}/subscribe`), le pointage (`POST /api/events/{event}/check-in`) et
+  les cotisations (`/api/events/{event}/payments`), ouverts jusqu'ici à tout compte validé, sont réservés aux droits « gérer
+  les événements », « saisir les présences » et « suivre les cotisations » jusqu'au lot 8 (`{event}` limité à 18 chiffres
+  sur ces routes, 403 avant tout 404 ; de même sur `GET /api/events/{event}`, où `/api/events/abc` donnait une 500, revue de
+  la PR). La liste des membres (`GET /api/members`) s'ouvre aussi au droit « régler les
+  messes », qui y choisit les animateurs d'une messe (KAN-26), **sans les coordonnées** (`phone` et `contact_mail` absents,
+  `MemberProfilePolicy::viewContacts`) ; fiches, export et import restent à « gérer les membres ».
+- **Routes** (porte `manage-rights`, `RightsPolicy` : admin seulement, même un compte qui a les huit droits reçoit un 403) :
+  - `GET /api/commissions` : par nom sans casse ni accents, chacune `{id, name, rights, members}` (`rights` dans l'ordre de
+    `PermissionName`, `members` `{id, uuid, first_name, last_name}` triés comme la liste des membres) ; quatre requêtes quel
+    que soit leur nombre ;
+  - `POST /api/commissions` (`{name}`, 201, sans membre ni droit), `PUT /api/commissions/{commission}` (renommage, membres et
+    droits gardés), `DELETE /api/commissions/{commission}` (204 ; ses membres perdent ses droits) ;
+  - `PUT /api/commissions/{commission}/members` (`member_ids`, liste complète, 1000 au plus ; membres de la liste de saisie
+    des présences, comme les animateurs : 422 « Membre inconnu : … ») et `PUT /api/commissions/{commission}/rights`
+    (`rights`, liste complète ; 422 « Ce droit n'existe pas. », « Un droit est choisi deux fois. ») ;
+  - `GET /api/roles` (`[{name, rights, editable}]` : admin, bureau, membre ; l'admin a tous les droits et `editable` faux) et
+    `PUT /api/roles/{role}/rights` (`bureau` ou `membre` ; `admin` ou un autre nom : 404).
+  `{commission}` limité à 18 chiffres ; une commission inconnue donne un 404 avant la validation (lue par la requête).
+  Chaque changement verrouille d'abord la commission, ou le rôle (`findByIdForUpdate`, `findRoleForUpdate`) : deux
+  changements passent l'un après l'autre (`syncPermissions` retire puis ajoute). Nom unique sans casse ni accents
+  (`CommissionRepository::isNameTaken`, index `commissions_name_unique` en filet, course convertie en 422 « Cette commission
+  existe déjà. »).
+- **Réponses** : `GET /api/me` (`ShowCurrentUserAction`, `CurrentUserResource`) ajoute `rights`, les noms des droits du
+  compte dans l'ordre de `PermissionName` (tous pour l'admin, `[]` sans rôle) ; la fiche d'un membre (`UserResource`,
+  `UserRepository::findRecordById` : lecture, modification, voix, ajout) ajoute `commissions` (`[{id, name}]`, par nom).
+- Requêtes Bruno `commissions/*` (liste, ajout, renommage, membres, droits, droits des rôles, suppression) et `auth/me`.
+- Les sections plus anciennes de ce fichier décrivent les accès par rôle (« admin », « bureau et admin », « trois rôles »
+  pour une écriture) : depuis KAN-114, chaque écriture passe par le droit correspondant, et les droits de départ
+  reproduisent ces accès. De même, « `check-in` n'a aucun contrôle de rôle » (Présences, KAN-12) ne vaut plus.
+- **Vérifié** (branche `feature/kan-114-commissions-droits`) :
+  - tests : `CommissionsTest` (liste triée avec droits et membres en quatre requêtes, ajout, renommage, suppression, nom
+    unique sans casse ni accents, membres et droits, listes invalides, 403 pour le bureau et le membre même avec les huit
+    droits, 404, course du nom convertie en 422, verrou sous PostgreSQL), `UserRightsTest` (chaque droit ouvre sa route par
+    une commission et par un rôle, les autres droits ne l'ouvrent pas, l'admin les a tous ; `rights` de `/api/me` ; cumul ;
+    départ ou suppression d'une commission ; droit retiré d'un rôle ; changement de rôle ; routes auparavant ouvertes ;
+    liste des membres sans coordonnées pour « régler les messes » ; commissions de la fiche ; droits lus une fois par
+    requête ; compte à plusieurs rôles limité aux droits du plus élevé ; `GET` et `PUT /api/roles` : réponse exacte, ordre
+    des droits, 404 pour `admin` et un autre nom, 422, 403 pour le bureau et le membre ; `/api/events/abc` et un numéro de
+    20 chiffres en 404), `SyncPermissionsTest` (droits de départ, droit retiré jamais redonné, droit manquant recréé, cache
+    de Spatie périmé pendant l'étape), `CommissionsMigrationTest` (aucune commission créée, `down()` puis `up()`) ;
+  - suite complète après la revue : 1799 tests sous SQLite (15 sautés : verrous de PostgreSQL), 1814 sous PostgreSQL ;
+    `vendor/bin/pint --test` ;
+  - base de dev : migration et `app:deploy` (« Droits » : 8 créés) ; appels réels par jetons de test (admin, bureau,
+    membre) : `/api/me` (les 8 droits, les 6 du bureau, `edit_masses`), `/api/roles`, 403 des commissions pour le bureau et
+    le membre ; commission créée, doublon « vérif kan-114 » et membre inconnu refusés ; membre ajouté, puis droits donnés :
+    il reçoit `manage_songs` et `upload_scores` en plus de `edit_masses`, et `POST /api/libretti` lui répond 422 (validation)
+    et non plus 403 ; commissions de sa fiche ; droit inconnu refusé ; `PUT /api/roles/admin/rights` 404 ; inscription,
+    pointage et cotisations refusés au membre (403) ; suppression (204) : il revient à `edit_masses` et `POST /api/libretti`
+    lui est refusé.
+- **Non vérifié** : la préprod Railway (après la fusion).
 
 ### Vocabulaire du répertoire (KAN-94, lot 5)
 

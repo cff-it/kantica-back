@@ -2,12 +2,16 @@
 
 namespace App\Policies;
 
+use App\Enums\PermissionName;
 use App\Enums\RoleName;
 use App\Enums\UserStatus;
 use App\Models\User;
+use App\Services\UserRightsService;
 
 class UserPolicy
 {
+    public function __construct(private readonly UserRightsService $rights) {}
+
     // « Gestion des rôles » (US-25) et routes /api/users : réservées à l'admin
     public function viewAny(User $user): bool
     {
@@ -37,25 +41,26 @@ class UserPolicy
     }
 
     // Validation d'un compte en attente : appelée avec la classe, sans compte ciblé (KAN-113), pour que le refus 403 passe
-    // avant tout 404
+    // avant tout 404. Droit « gérer les membres » (KAN-114 ; avant, le bureau et l'admin), comme l'export et l'import
     public function validate(User $user): bool
     {
-        return $user->hasRole([RoleName::Admin->value, RoleName::Bureau->value,]);
+        return $this->rights->has($user, PermissionName::ManageMembers);
     }
 
     // Export de la liste des membres (PDF / CSV / Excel)
     public function export(User $user): bool
     {
-        return $user->hasRole([RoleName::Admin->value, RoleName::Bureau->value,]);
+        return $this->rights->has($user, PermissionName::ManageMembers);
     }
 
     // Import de membres depuis un fichier Excel (KAN-31)
     public function import(User $user): bool
     {
-        return $user->hasRole([RoleName::Admin->value, RoleName::Bureau->value,]);
+        return $this->rights->has($user, PermissionName::ManageMembers);
     }
 
-    // Voix de sa propre fiche : libre tant que le compte est en attente, ensuite réservée aux admins.
+    // Voix de sa propre fiche : libre tant que le compte est en attente, ensuite réservée aux admins (règle de rôle, gardée
+    // telle quelle par KAN-114 : aucun des huit droits ne la couvre).
     // Un compte validé sans fiche peut la saisir une première fois (sinon sa fiche ne pourrait jamais être enregistrée).
     public function updateOwnVoice(User $user): bool
     {
