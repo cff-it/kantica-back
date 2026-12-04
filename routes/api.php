@@ -15,6 +15,7 @@ use App\Http\Controllers\MassSettingController;
 use App\Http\Controllers\MassStructureController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MemberProfileController;
+use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PreferencesController;
 use App\Http\Controllers\PublicMassController;
@@ -52,6 +53,15 @@ Route::prefix('auth')->group(function () {
 });
 
 Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
+
+// ── Mot de passe oublié (KAN-85) ────────────────────────────────────────
+// Sans connexion. La demande répond de même que l'adresse ait un compte ou non ; le lien du mail mène au front
+// (`KANTICA_FRONT_URL`) et vaut 60 minutes. Chaque route a son compteur (préfixe du `throttle`) : sans lui, les routes
+// publiques limitées au même nombre d'appels partageraient le leur, par adresse IP
+Route::prefix('password')->group(function () {
+    Route::post('/forgot', [PasswordResetController::class, 'forgot'])->middleware('throttle:5,1,password-forgot');
+    Route::post('/reset', [PasswordResetController::class, 'reset'])->middleware('throttle:10,1,password-reset');
+});
 
 // ── Programme public d'une messe (KAN-11) ───────────────────────────────
 // Sans connexion, par l'UUID de l'adresse de la messe (KAN-105 ; autre forme : 404), limité à 60 appels par minute et par

@@ -141,6 +141,14 @@ class UserRepository
         $user->forceFill(['preferences' => $preferences,])->save();
     }
 
+    // Nouveau mot de passe, déjà haché (mot de passe oublié, KAN-85). Les jetons de connexion du compte sont retirés : un appareil
+    // perdu, ou quelqu'un qui connaissait l'ancien mot de passe, n'y a plus accès
+    public function resetPassword(User $user, string $hashedPassword): void
+    {
+        $user->forceFill(['password' => $hashedPassword,])->save();
+        $user->tokens()->delete();
+    }
+
     public function findByMail(string $mail): ?User
     {
         return User::where('mail', $mail)->first();

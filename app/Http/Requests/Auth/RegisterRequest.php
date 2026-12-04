@@ -3,11 +3,13 @@
 namespace App\Http\Requests\Auth;
 
 use App\DTOs\Auth\RegisterUserDTO;
+use App\Http\Requests\Concerns\ValidatesNewPassword;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rules\Password;
 
 class RegisterRequest extends FormRequest
 {
+    use ValidatesNewPassword;
+
     public function authorize(): bool
     {
         return true;
@@ -17,24 +19,18 @@ class RegisterRequest extends FormRequest
     {
         return [
             'mail'     => ['required', 'string', 'email', 'max:255', 'unique:users,mail',],
-            'password' => ['required', 'string', 'confirmed', Password::defaults(),],
+            'password' => $this->newPasswordRules(),
         ];
     }
 
     public function messages(): array
     {
         return [
-            'mail.required'      => 'L\'adresse email est obligatoire.',
-            'mail.email'         => 'L\'adresse email n\'est pas valide.',
-            'mail.max'           => 'L\'adresse email ne doit pas dépasser 255 caractères.',
-            'mail.unique'        => 'Cette adresse email est déjà utilisée.',
-            'password.required'  => 'Le mot de passe est obligatoire.',
-            'password.min'       => 'Le mot de passe doit contenir au moins 8 caractères.',
-            'password.confirmed' => 'La confirmation du mot de passe ne correspond pas.',
-            'password.password.mixed'   => 'Le mot de passe doit contenir au moins une majuscule et une minuscule.',
-            'password.password.letters' => 'Le mot de passe doit contenir au moins une lettre.',
-            'password.password.numbers' => 'Le mot de passe doit contenir au moins un chiffre.',
-            'password.password.symbols' => 'Le mot de passe doit contenir au moins un caractère spécial.',
+            'mail.required' => 'L\'adresse email est obligatoire.',
+            'mail.email'    => 'L\'adresse email n\'est pas valide.',
+            'mail.max'      => 'L\'adresse email ne doit pas dépasser 255 caractères.',
+            'mail.unique'   => 'Cette adresse email est déjà utilisée.',
+            ...$this->newPasswordMessages(),
         ];
     }
 
