@@ -1,0 +1,30 @@
+meta {
+  name: delete
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{baseUrl}}/externals/{{externalId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("externe supprimé", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Suppression d'un externe (KAN-115), droit « gérer les membres » : 204, puis 404 pour le même identifiant. Lancer d'abord
+  `externals/create`.
+}

@@ -1,0 +1,43 @@
+meta {
+  name: list
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/externals?search=&type=&page=1
+  body: none
+  auth: bearer
+}
+
+params:query {
+  search: 
+  type: 
+  page: 1
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("externes, avec les compteurs par type", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data).to.be.an("array");
+    expect(res.body.meta.externals_count).to.be.a("number");
+    expect(res.body.meta.type_counts.map((item) => item.type)).to.eql(["family", "guest", "musician"]);
+  });
+}
+
+docs {
+  Externes de la chorale (KAN-115) : famille d'un membre, invités, musiciens, sans compte. 20 par page, par nom puis prénom
+  (sans casse ni accents). Chacun : `id`, `last_name`, `first_name`, `type` (`family`, `guest`, `musician`), `phone`, et
+  `member` (`id`, `uuid`, `first_name`, `last_name` du membre de rattachement) ou null.
+  `search` : tous les mots dans le nom ou le prénom, 100 caractères au plus ; `type` : un des trois types (422 sinon).
+  `meta.total` suit la recherche et le filtre ; `meta.externals_count` et `meta.type_counts` (`[{type, count}]`) non.
+  Droit « gérer les membres » (le bureau et l'admin au départ ; 403 sinon) : lancer d'abord `auth/login` avec un tel compte.
+}

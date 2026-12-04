@@ -7,6 +7,7 @@ use App\Http\Controllers\ChoirSettingsController;
 use App\Http\Controllers\CommissionController;
 use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\EventController;
+use App\Http\Controllers\ExternalController;
 use App\Http\Controllers\LibrettoController;
 use App\Http\Controllers\LiturgicalDayController;
 use App\Http\Controllers\MassController;
@@ -27,6 +28,7 @@ use App\Http\Controllers\UserImportController;
 use App\Http\Controllers\VoiceTypeController;
 use App\Models\ChoirSetting;
 use App\Models\Event;
+use App\Models\External;
 use App\Models\Libretto;
 use App\Models\Mass;
 use App\Models\MassPartType;
@@ -129,6 +131,21 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
             ->can('manage', Voice::class);
         Route::delete('/{voiceType}', [VoiceTypeController::class, 'destroy'])
             ->can('manage', Voice::class);
+    });
+
+    // ── Externes (KAN-115) ──────────────────────────────────────────────
+    // Famille d'un membre, invités, musiciens : sans compte, sans mot de passe ni pupitre, gérés par qui gère les membres
+    // (décision du cadrage du lot 7). Chaque route contrôle le droit avec la classe : 403 avant tout 404. `{external}` limité à
+    // 18 chiffres, comme `{commission}`
+    Route::prefix('externals')->where(['external' => '[0-9]{1,18}',])->group(function () {
+        Route::get('/', [ExternalController::class, 'index'])
+            ->can('viewAny', External::class);
+        Route::post('/', [ExternalController::class, 'store'])
+            ->can('create', External::class);
+        Route::put('/{external}', [ExternalController::class, 'update'])
+            ->can('update', External::class);
+        Route::delete('/{external}', [ExternalController::class, 'destroy'])
+            ->can('delete', External::class);
     });
 
     // ── Validation des membres ──────────────────────────────────────────

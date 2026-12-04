@@ -144,4 +144,10 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->belongsToMany(Commission::class)->withTimestamps();
     }
+
+    // Externes rattachés au membre (KAN-115) : sa famille, par exemple
+    public function externals(): HasMany
+    {
+        return $this->hasMany(External::class, 'member_id');
+    }
 }

@@ -3,6 +3,8 @@
 namespace App\Http\Resources;
 
 use App\Models\Commission;
+use App\Models\External;
+use App\Support\ExternalSortKey;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Str;
@@ -31,6 +33,18 @@ class UserResource extends JsonResource
                 ->sortBy(fn (Commission $commission) => [Str::ascii(Str::lower($commission->name)), $commission->id,])
                 ->values()
                 ->map(fn (Commission $commission) => ['id' => $commission->id, 'name' => $commission->name,])
+                ->all()),
+            // Externes rattachés au membre (KAN-115), par nom puis prénom : fiche d'un membre
+            'externals' => $this->whenLoaded('externals', fn () => $this->externals
+                ->sortBy(fn (External $external) => ExternalSortKey::of($external))
+                ->values()
+                ->map(fn (External $external) => [
+                    'id'         => $external->id,
+                    'last_name'  => $external->last_name,
+                    'first_name' => $external->first_name,
+                    'type'       => $external->type->value,
+                    'phone'      => $external->phone,
+                ])
                 ->all()),
             // Fiche de recensement (même format que GET /api/me/profile)
             'profile'    => $this->when(

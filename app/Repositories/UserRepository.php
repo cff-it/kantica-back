@@ -70,6 +70,8 @@ class UserRepository
             'emergencyContacts',
             // Commissions du membre (KAN-114), affichées sur sa fiche
             'commissions',
+            // Externes rattachés au membre (KAN-115), listés sur sa fiche
+            'externals',
         ])->findOrFail($id);
     }
 
