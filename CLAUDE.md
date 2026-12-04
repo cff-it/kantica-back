@@ -187,6 +187,7 @@ public function toDTO(): CheckInDTO
 |---|---|
 | **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=` ; KAN-96 : `?libretto=`, tri par page, un nombre seul trouve la page ; KAN-98 : noms usuels cherchés, `matched_alias` ; KAN-99 : `?mass_setting=` ; KAN-101 : recherche en SQL dans tout le chant, `match` ; KAN-102 : `categories[]`, `with_score`, `with_video` ; KAN-108 : `suggest_category`, `suggest_season`, `suggested`), `RefreshSongSearchAction` (`app:refresh-song-search`, KAN-101), `ListMassSettingsAction`, `ShowMassSettingAction`, `CreateMassSettingAction`, `UpdateMassSettingAction`, `DeleteMassSettingAction` (`/api/mass-settings`, KAN-99 : messes chantées), `StoreSongScoreAction`, `UpdateSongScoreAction`, `DeleteSongScoreAction`, `OpenSongScoreAction` (partitions, KAN-100), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ListLibrettiAction`, `CreateLibrettoAction`, `UpdateLibrettoAction`, `DeleteLibrettoAction` (`/api/libretti`, KAN-96 : livrets et page d'un chant dans chacun), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
 | **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `ListMassStructureAction` et `UpdateMassStructureAction` (`GET` et `PUT /api/mass-structure`, KAN-107 : structure des messes de la chorale, recopiée par chaque nouvelle messe), `ShowChoirSettingsAction` et `UpdateChoirSettingsAction` (`GET` et `PATCH /api/choir-settings`, KAN-106 : heure habituelle des messes ; création et duplication reçoivent aussi l'heure et « Messe dominicale »), `FetchMassReadingsAction` (`POST /api/masses/{mass}/readings`, KAN-109 : lectures du jour de l'AELF, aussi récupérées à la création et à la duplication) et `ShowLiturgicalDayAction` (`GET /api/liturgical-days/{date}`, KAN-109 : nom du jour proposé), éléments d'une messe : `AddMassPartAction`, `UpdateMassPartAction`, `RemoveMassPartAction`, `SetMassPartOrderAction` (`POST /api/masses/{mass}/parts`, `PUT` et `DELETE …/parts/{part}`, `PUT …/parts/order`, KAN-107), `SetMassStatusAction` (`PUT /api/masses/{mass}/status`, KAN-110 : statut du programme, qui remplace le partage de KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{uuid}` et `/parts/{part}`, sans connexion, KAN-11, par UUID depuis KAN-105), `ResolveLegacyMassLinkAction` (`GET /api/public/masses/{token}` : ancien lien de partage vers l'UUID, KAN-105) ; toutes les routes `/api/masses/{mass}` désignent la messe par son UUID (KAN-105), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) (tous les éléments depuis KAN-112 : refrain du psaume, annonces et prières cochées « Projeter ») |
+| **Compte** | `RegisterUserAction` (`POST /api/register`), `LoginAction` et `LogoutAction` (`POST /api/auth/login` et `/api/auth/logout`), `VerifyEmailAction` et `ResendEmailVerificationAction` (vérification de l'adresse), `SendPasswordResetLinkAction` et `ResetPasswordAction` (`POST /api/password/forgot` et `/api/password/reset`, KAN-85 : mot de passe oublié) |
 | **Préférences** | `ShowPreferencesAction`, `UpdatePreferencesAction` (`GET` et `PATCH /api/me/preferences`, KAN-103 : informations de la liste du répertoire, thème, taille du texte des paroles) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : pupitre seul, 422 sans fiche, type de voix effacé si le pupitre change ; KAN-116 : `type`), `ValidateMemberAction` (`POST /api/members/{member}/validate`) ; `{member}` et `{user}` sont l'UUID du compte, rôle « Bureau » au lieu de « Secrétaire » (KAN-113) ; commissions et droits (KAN-114) : `ListCommissionsAction`, `CreateCommissionAction`, `UpdateCommissionAction`, `DeleteCommissionAction`, `SetCommissionMembersAction`, `SetCommissionRightsAction` (`/api/commissions`), `ListRoleRightsAction`, `SetRoleRightsAction` (`/api/roles`), `ShowCurrentUserAction` (`GET /api/me` avec `rights`) ; types de voix de chaque pupitre (KAN-116) : `ListVoiceTypesAction`, `CreateVoiceTypeAction`, `UpdateVoiceTypeAction`, `DeleteVoiceTypeAction` (`/api/voice-types`) ; externes (KAN-115 : famille, invités, musiciens, sans compte) : `ListExternalsAction`, `CreateExternalAction`, `UpdateExternalAction`, `DeleteExternalAction` (`/api/externals`) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté) |
@@ -495,6 +496,80 @@ public function toDTO(): CheckInDTO
     refusés (422, messages en français) ; fiche du membre avec son externe ; recherche « ZAFY elie », filtre `musician` et
     `type_counts` ; modification qui efface prénom, téléphone et rattachement ; suppression 204 puis 404.
 - **Non vérifié** : la préprod Railway (après la fusion).
+
+### Mot de passe oublié (KAN-85, lot 7)
+
+- Décisions du cadrage du lot 7 (4 décembre 2026) : un **lien par mail**, valable **60 minutes** et qui ne sert qu'une fois ;
+  **même réponse** que l'adresse ait un compte ou non ; le nouveau mot de passe suit **les règles de l'inscription** (8
+  caractères au moins, majuscule, minuscule, chiffre, caractère spécial : `Password::defaults()`, et sa confirmation) ; un
+  compte **en attente** de validation peut aussi s'en servir. Sans connexion.
+- **Mécanisme** : le gestionnaire de réinitialisation de Laravel (`Password::broker()`, `passwords.users` de
+  `config/auth.php`, inchangé) : jeton aléatoire de 64 caractères, rangé haché (bcrypt) dans `password_reset_tokens`, un par
+  compte (une nouvelle demande remplace le lien précédent), une demande par minute et par compte au plus (la suivante ne crée
+  rien, la réponse ne change pas). Il fait durer chaque demande au moins 200 ms, et chaque refus du nouveau mot de passe aussi
+  (`Timebox`) : le temps de réponse ne dit pas si l'adresse a un compte. Protection d'appoint : l'inscription dit déjà qu'une
+  adresse est prise (« Cette adresse email est déjà utilisée. »).
+- **Migration** `2026_12_05_000001` : la colonne `mail` de `password_reset_tokens` devient `email`, nom écrit en dur dans
+  `DatabaseTokenRepository` (la table, créée avec `mail` comme `users`, n'avait jamais servi). La valeur rangée reste l'adresse
+  du compte (`User::getEmailForPasswordReset`, colonne `mail`).
+- **Routes** (`PasswordResetController`, sans connexion) :
+  - `POST /api/password/forgot` (`SendPasswordResetLinkAction`, `ForgotPasswordRequest`) : `{mail}` ; 200 « Si un compte
+    existe avec cette adresse, un lien pour choisir un nouveau mot de passe vient d'y être envoyé. » dans tous les cas
+    (adresse inconnue et demande trop rapprochée comprises) ; 422 seulement pour une adresse absente, mal formée ou de plus de
+    255 caractères (messages en français). L'adresse est comparée comme à la connexion : espaces autour retirés
+    (`TrimStrings`), casse exacte ;
+  - `POST /api/password/reset` (`ResetPasswordAction`, `ResetPasswordRequest`) : `{mail, token, password,
+    password_confirmation}` ; 200 « Votre mot de passe a été modifié. Vous pouvez vous connecter. ». Mot de passe refusé : 422
+    sur `password`, avec les messages de l'inscription (trait `ValidatesNewPassword`, `app/Http/Requests/Concerns/`, que
+    `RegisterRequest` reprend), et le lien reste valable. Jeton faux, expiré ou déjà servi, adresse sans compte : le même 422
+    sur `token` (« Ce lien de réinitialisation n'est plus valable : demandez-en un nouveau. »). Lien incomplet (adresse ou
+    jeton absents ou mal formés) : 422 « Ce lien de réinitialisation n'est pas valide : demandez-en un nouveau. » ;
+  - le nouveau mot de passe est enregistré, **les jetons de connexion du compte sont supprimés** (toutes ses sessions se
+    ferment, `UserRepository::resetPassword`) et le jeton du lien est retiré, dans une transaction. Aucun jeton de connexion
+    n'est rendu : la personne se connecte ensuite ;
+  - limites d'appels : 5 demandes par minute (`throttle:5,1,password-forgot`), 10 essais de nouveau mot de passe
+    (`throttle:10,1,password-reset`), chacune avec son compteur : sans le préfixe, `throttle:5,1` partagerait celui de
+    l'inscription.
+- **Mail** (`ResetPasswordNotification`, mise en file et **chiffrée** dans la file : `ShouldBeEncrypted`, le jeton n'est
+  jamais lisible dans la table `jobs`) : objet « Réinitialisez votre mot de passe Kantica », gabarit
+  `resources/views/mail/password-reset.blade.php`, bouton « Choisir un nouveau mot de passe » vers
+  `{KANTICA_FRONT_URL}/reset-password?token=…&mail=…` (écran « Nouveau mot de passe » du front), durée de validité lue dans
+  `auth.passwords.users.expire`. L'adresse du front vient de la configuration (`kantica.front_url`), jamais de la requête : un
+  en-tête `Host` ou `Origin` forgé enverrait sinon le lien, avec son jeton, vers un autre site.
+- **Variable** `KANTICA_FRONT_URL` (adresse publique du front, sans barre finale ; `http://localhost:5173` par défaut, le
+  serveur Vite du poste de développement) : à définir sur la préprod (voir « Déploiement »). Tant qu'aucun SMTP n'est
+  configuré (`MAIL_MAILER=log`), le mail part dans les logs, lien compris.
+- **Hors ticket** : gabarit commun des mails Markdown publié (`resources/views/vendor/mail/html/message.blade.php` et
+  `text/message.blade.php`) : pied « © 2026 Kantica. Tous droits réservés. » au lieu de « All rights reserved. », et le logo de
+  l'en-tête mène au front (`kantica.front_url`) au lieu de l'API (`app.url`). Il vaut pour tous les mails Markdown
+  (invitation, vérification de l'adresse, compte validé, mot de passe oublié). Restent en anglais, dans les mails de
+  vérification de l'adresse et de compte validé (modèle `notifications::email` de Laravel) : « Regards, » et la phrase de
+  secours sous le bouton.
+- Requêtes Bruno `auth/password-forgot` et `auth/password-reset` (le jeton, lu dans le mail, va dans la variable
+  `resetToken` ; sans elle, la seconde requête est sautée).
+- Limites relevées, non corrigées (hors ticket) : le back ne déclare aucun proxy de confiance (`trustProxies`, absent de
+  `bootstrap/app.php`) ; derrière le proxy de Railway, les compteurs par adresse IP (`throttle`) seraient alors communs à
+  toutes les personnes, ces deux routes comme l'inscription et les lectures publiques. La connexion (`POST /api/auth/login`)
+  n'a aucune limite d'appels.
+- **Vérifié** (branche `feature/kan-85-mot-de-passe-oublie`) :
+  - tests : `PasswordResetTest` (26 : lien vers le front pour une adresse connue, jeton rangé haché ; même réponse sans rien
+    envoyer pour une adresse inconnue ; compte en attente ; adresse comparée comme à la connexion ; seconde demande dans la
+    minute sans envoi, puis lien remplacé ; cinq adresses invalides ; mail mis en file, chiffré, en français ; nouveau mot de
+    passe enregistré et sessions fermées ; lien servi une fois ; valable à 59 minutes, refusé à 61 ; faux jeton, jeton d'un
+    autre compte et adresse inconnue avec le même refus ; sept mots de passe refusés comme à l'inscription, lien toujours
+    valable ; lien incomplet ; compteur propre à chaque route ; colonne `email` de la migration et son retour arrière),
+    `MailLayoutTest` (2 : pied en français dans les deux versions, logo vers le front), `RegisterTest` (messages du mot de
+    passe, désormais partagés) ;
+  - suite complète sous SQLite (1907 réussis, 17 ignorés : verrous de PostgreSQL) et sous PostgreSQL (1924 réussis),
+    `vendor/bin/pint --test` ;
+  - base de dev : migration jouée ; appels réels (compte d'essai, supprimé ensuite avec ses jetons) : demande pour une adresse
+    connue et pour une adresse inconnue, même réponse 200, une seule tâche en file, chiffrée (aucun champ `token` lisible) ;
+    adresse mal formée 422 ; mail lu dans `storage/logs/laravel.log` (objet, textes en français, lien vers
+    `http://localhost:5173/reset-password?token=…&mail=…`, pied « Tous droits réservés. ») ; faux jeton, mot de passe trop
+    court et confirmation différente refusés (422), puis bon jeton 200 et même lien une seconde fois 422 ; connexion avec
+    l'ancien mot de passe 401, avec le nouveau 200 ; session ouverte puis nouvelle réinitialisation : `GET /api/me` 200 avant,
+    401 après, aucun jeton de connexion restant.
+- **Non vérifié** : la préprod Railway (après la fusion), et un envoi réel (aucun SMTP configuré).
 
 ### Vocabulaire du répertoire (KAN-94, lot 5)
 
@@ -1849,7 +1924,11 @@ Le service `kantica-back` du projet Railway `kantica` (environnement `preprod`) 
 - Un volume est monté sur `storage/app` (photos des membres, fichiers d'import).
 - Variables à définir sur le service : `APP_KEY`, `APP_URL` (domaine public du back), `DB_*`, et
   `SUPER_ADMIN_MAIL` / `SUPER_ADMIN_PASSWORD` tant qu'aucun admin n'existe.
-- Les mails partent dans les logs (`MAIL_MAILER=log`) tant qu'aucun SMTP n'est configuré.
+- `KANTICA_FRONT_URL` : adresse publique du front, sans barre finale (`https://kantica-front-preprod.up.railway.app`) ;
+  les liens des mails qui s'ouvrent dans l'application y mènent (mot de passe oublié, KAN-85). Sans elle, ils mènent au
+  serveur Vite local (`http://localhost:5173`).
+- Les mails partent dans les logs (`MAIL_MAILER=log`) tant qu'aucun SMTP n'est configuré, liens de réinitialisation du mot de passe
+  compris (KAN-85).
 
 Vérifié en local (image construite, migrations, compte admin, connexion, worker démarré). L'envoi réel de mails
 et l'import de membres sur Railway ne sont pas vérifiés.

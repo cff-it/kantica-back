@@ -81,4 +81,18 @@ return [
 
     'rankings_since' => '2023-01-01',
 
+    /*
+    |--------------------------------------------------------------------------
+    | Adresse du front
+    |--------------------------------------------------------------------------
+    |
+    | Les liens envoyés par mail qui s'ouvrent dans l'application, et non dans l'API, mènent ici : écran « Nouveau mot de
+    | passe » du mot de passe oublié (KAN-85). Sans barre finale. Jamais déduite de la requête : un en-tête `Host` ou
+    | `Origin` forgé ferait partir le lien, avec son jeton, vers un autre site. Par défaut, le serveur Vite du poste de
+    | développement ; sur la préprod, l'adresse publique du front.
+    |
+    */
+
+    'front_url' => rtrim((string) env('KANTICA_FRONT_URL', 'http://localhost:5173'), '/'),
+
 ];
