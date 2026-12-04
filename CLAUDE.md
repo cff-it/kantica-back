@@ -277,6 +277,9 @@ public function toDTO(): CheckInDTO
   (58 comptes, tous avec un UUID ; rôles admin, bureau, membre), appels réels : fiche par UUID et en majuscules 200, par
   numéro 404, UUID inconnu 404, membre 403, liste des membres avec `uuid`, `role_counts` avec `bureau`, rôle `secretaire`
   refusé, export 200. **Non vérifié** : la préprod Railway (après la fusion).
+- **Préprod, 5 décembre 2026** : l'ancien code de `main`, démarré par erreur, y a recréé le rôle `secretaire`, sans compte ni
+  droit ; la migration `2026_12_05_000100` le fond dans `bureau` avec la règle de celle-ci (voir « Source des services et
+  incident du 5 décembre 2026 » dans « Déploiement »).
 
 ### Commissions et droits (KAN-114, lot 7)
 
@@ -443,6 +446,9 @@ public function toDTO(): CheckInDTO
     d'un autre pupitre refusé sur `type` ; `members_count` ; suppression, la fiche garde son pupitre sans type ; `voice`
     ignoré sur `/api/me/profile` ; export CSV (« Pupitre », « Type de voix ») et PDF ; modèle d'import (en-tête « Pupitre »).
 - **Non vérifié** : la préprod Railway (après la fusion).
+- **Préprod, 5 décembre 2026** : l'ancien code de `main`, démarré par erreur, y a recréé S1, S2, A1, A2, T1, T2, B1 et B2,
+  qu'aucune fiche ne porte ; la migration `2026_12_05_000100` les retire avec la règle de celle-ci (voir « Source des
+  services et incident du 5 décembre 2026 » dans « Déploiement »).
 
 ### Externes (KAN-115, lot 7)
 
@@ -537,8 +543,8 @@ public function toDTO(): CheckInDTO
   `auth.passwords.users.expire`. L'adresse du front vient de la configuration (`kantica.front_url`), jamais de la requête : un
   en-tête `Host` ou `Origin` forgé enverrait sinon le lien, avec son jeton, vers un autre site.
 - **Variable** `KANTICA_FRONT_URL` (adresse publique du front, sans barre finale ; `http://localhost:5173` par défaut, le
-  serveur Vite du poste de développement) : à définir sur la préprod (voir « Déploiement »). Tant qu'aucun SMTP n'est
-  configuré (`MAIL_MAILER=log`), le mail part dans les logs, lien compris.
+  serveur Vite du poste de développement) : définie sur la préprod depuis le 5 décembre 2026 (voir « Déploiement »). Tant
+  qu'aucun SMTP n'est configuré (`MAIL_MAILER=log`), le mail part dans les logs, lien compris.
 - **Hors ticket** : gabarit commun des mails Markdown publié (`resources/views/vendor/mail/html/message.blade.php` et
   `text/message.blade.php`) : pied « © 2026 Kantica. Tous droits réservés. » au lieu de « All rights reserved. », et le logo de
   l'en-tête mène au front (`kantica.front_url`) au lieu de l'API (`app.url`). Il vaut pour tous les mails Markdown
@@ -574,7 +580,10 @@ public function toDTO(): CheckInDTO
   quand la demande et le saut de 59 secondes tombent de part et d'autre d'une seconde, la minute de Laravel est déjà passée et
   un second lien part. Le test fige l'heure sur une seconde pleine (`freezeSecond()`) : 0 échec sur 30 (SQLite) et sur 10
   (PostgreSQL). Tout test qui compte des secondes après une écriture en base doit faire de même.
-- **Non vérifié** : la préprod Railway (après la fusion), et un envoi réel (aucun SMTP configuré).
+- **Vérifié en préprod** (5 décembre 2026, après la fusion) : migration jouée au démarrage (journal du déploiement),
+  `POST /api/password/forgot` sans corps 422, `POST /api/password/reset` avec un faux lien 422 et le message sur `token`.
+- **Non vérifié** : en préprod, un lien réel vers le front (aucune demande faite pour une adresse connue depuis que
+  `KANTICA_FRONT_URL` y est définie) ; un envoi réel (aucun SMTP configuré).
 
 ### Vocabulaire du répertoire (KAN-94, lot 5)
 
@@ -1929,9 +1938,10 @@ Le service `kantica-back` du projet Railway `kantica` (environnement `preprod`) 
 - Un volume est monté sur `storage/app` (photos des membres, fichiers d'import).
 - Variables à définir sur le service : `APP_KEY`, `APP_URL` (domaine public du back), `DB_*`, et
   `SUPER_ADMIN_MAIL` / `SUPER_ADMIN_PASSWORD` tant qu'aucun admin n'existe.
-- `KANTICA_FRONT_URL` : adresse publique du front, sans barre finale (`https://kantica-front-preprod.up.railway.app`) ;
-  les liens des mails qui s'ouvrent dans l'application y mènent (mot de passe oublié, KAN-85). Sans elle, ils mènent au
-  serveur Vite local (`http://localhost:5173`).
+- `KANTICA_FRONT_URL` : adresse publique du front, sans barre finale (`https://kantica-front-preprod.up.railway.app`,
+  définie depuis le 5 décembre 2026) ; les liens des mails qui s'ouvrent dans l'application y mènent (mot de passe oublié,
+  KAN-85). Sans elle, ils mènent au serveur Vite local (`http://localhost:5173`). **Changer une variable** : voir « Source
+  des services et incident du 5 décembre 2026 ».
 - Les mails partent dans les logs (`MAIL_MAILER=log`) tant qu'aucun SMTP n'est configuré, liens de réinitialisation du mot de passe
   compris (KAN-85).
 
@@ -1990,6 +2000,42 @@ sur une autre branche ou une CI en échec ne déploient rien.
 **Non vérifié** : un déploiement qui échoue au démarrage (migration qui s'arrête) et une CI rouge sur `develop` ;
 l'attente de la CI n'a été essayée sur ces états que hors de GitHub (CI en échec réelle d'une branche d'essai, états
 simulés).
+
+### Source des services et incident du 5 décembre 2026
+
+- **Piège** : jusqu'au 5 décembre 2026, les deux services de la préprod (back et front) avaient pour source leur dépôt
+  GitHub, sans branche, donc `main`, la branche par défaut. Railway ne construisait rien de lui-même (aucun push ne lui
+  parvient, voir plus haut), mais **un changement de variable** relance le service depuis cette source : il construisait
+  `main` au lieu de redéployer la dernière version envoyée par le workflow.
+- **Incident** : le 5 décembre 2026 vers 1 h 20 (heure d'Antananarivo), `KANTICA_FRONT_URL` a été définie sur le back.
+  Railway a construit `main` (code de la PR #25, antérieur aux lots 5 à 7), resté en ligne environ 45 s. Son `app:deploy` a
+  recréé le rôle `secretaire` (renommé par KAN-113) et les voix S1, S2, A1, A2, T1, T2, B1 et B2 (retirées par KAN-116),
+  sans compte ni fiche. Rien d'autre :
+  - pupitres et admin originel : l'ancienne étape leur écrit les mêmes valeurs que l'actuelle ;
+  - migrations : `main` n'en a aucune que `develop` n'ait déjà jouée ;
+  - aucune tâche de file traitée, aucune autre requête que celles de la vérification.
+
+  La dernière version (`8c02b2b`) a été remise en ligne en relançant le dernier déploiement envoyé par la CLI.
+- **Réparation** : migration `2026_12_05_000100_remove_rows_recreated_by_old_deploy`, jouée au déploiement qui suit sa
+  fusion :
+  - les comptes du rôle `secretaire` passent à `bureau`, sans doublon, puis le rôle part avec ses permissions (règle de la
+    migration de KAN-113, `2026_12_04_000001`) ;
+  - les voix S1 à B2 qu'aucune fiche ne porte sont retirées (règle de KAN-116, `2026_12_04_000004`), et seulement ces noms,
+    ceux que l'ancien code crée : un type ajouté par l'admin depuis reste, quel que soit son nom ;
+  - sur une base qui n'a pas connu l'incident, elle ne change rien ; son `down()` ne recrée rien.
+- **Correction** : la source GitHub des deux services a été débranchée le 5 décembre 2026, dans le tableau de bord
+  (réglages du service, « Source » ; aucun outil du connecteur Railway ne le fait) : seul le workflow déploie.
+- **Vérifié** :
+  - `OldDeployRowsMigrationTest` (5 tests : lignes de l'ancien déploiement retirées, base revenue à son état d'avant, droits
+    des rôles compris ; voix portée par une fiche et type ajouté par l'admin gardés ; comptes de `secretaire` passés à
+    `bureau`, avec ses droits ; rien de changé sans l'incident ; retour arrière sans effet), sous SQLite et PostgreSQL, avec
+    `BureauRoleMigrationTest`, `VoiceTypesMigrationTest`, `DeployCommandTest` et `SyncPermissionsTest` ;
+  - suite complète sous SQLite (1912 réussis, 17 ignorés : verrous de PostgreSQL), `vendor/bin/pint --test` ;
+  - après le débranchement, les deux services toujours en ligne, sur leur dernière version (`/version.txt`).
+- **Non vérifié** :
+  - la préprod après la fusion (lignes retirées) ;
+  - un changement de variable depuis le débranchement. Après un tel changement, comparer `/version.txt` au dernier commit
+    de `develop` ; s'il diffère, relancer la dernière exécution du workflow « Deploy ».
 
 ## Dépendances (Composer)
 
