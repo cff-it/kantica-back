@@ -1,0 +1,37 @@
+meta {
+  name: slides-reset
+  type: http
+  seq: 23
+}
+
+post {
+  url: {{baseUrl}}/masses/{{massUuid}}/slides/reset
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("diapositives générées de nouveau d'après la messe", function () {
+    expect(res.status).to.equal(200);
+    res.body.data.forEach((slide) => {
+      expect(slide.origin).to.equal("generated");
+      expect(slide.retouched).to.equal(false);
+      expect(slide.status).to.equal(null);
+    });
+  });
+}
+
+docs {
+  « Réinitialiser les diapositives » (KAN-124) : droit « modifier les messes ». L'écran demande d'abord confirmation.
+
+  - Toutes les diapositives de la messe sont effacées (retouches, ajouts, suppressions et déplacements compris), puis
+    générées de nouveau d'après le programme. Réponse : les diapositives de la messe
+}

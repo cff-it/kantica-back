@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Actions\Mass\DeleteMassSlideAction;
+use App\Actions\Mass\KeepMassSlideAction;
+use App\Actions\Mass\RefreshMassSlideAction;
+use App\Actions\Mass\ResetMassSlidesAction;
+use App\Actions\Mass\ShowMassSlidesAction;
+use App\Http\Resources\MassSlideResource;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+
+// Diapositives enregistrées d'une messe (KAN-124) : chaque réponse est la liste des diapositives, dans l'ordre du diaporama.
+// `$mass` est l'identifiant de la messe (traduit de son UUID, `Route::bind`), `$slide` l'UUID de la diapositive
+class MassSlideController extends Controller
+{
+    public function index(int $mass, ShowMassSlidesAction $action): AnonymousResourceCollection
+    {
+        return MassSlideResource::collection($action($mass)->states);
+    }
+
+    public function reset(int $mass, ResetMassSlidesAction $action): AnonymousResourceCollection
+    {
+        return MassSlideResource::collection($action($mass)->states);
+    }
+
+    public function refresh(int $mass, string $slide, RefreshMassSlideAction $action): AnonymousResourceCollection
+    {
+        return MassSlideResource::collection($action($mass, $slide)->states);
+    }
+
+    public function keep(int $mass, string $slide, KeepMassSlideAction $action): AnonymousResourceCollection
+    {
+        return MassSlideResource::collection($action($mass, $slide)->states);
+    }
+
+    public function destroy(int $mass, string $slide, DeleteMassSlideAction $action): AnonymousResourceCollection
+    {
+        return MassSlideResource::collection($action($mass, $slide)->states);
+    }
+}

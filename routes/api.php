@@ -12,6 +12,7 @@ use App\Http\Controllers\LibrettoController;
 use App\Http\Controllers\LiturgicalDayController;
 use App\Http\Controllers\MassController;
 use App\Http\Controllers\MassSettingController;
+use App\Http\Controllers\MassSlideController;
 use App\Http\Controllers\MassStructureController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MemberProfileController;
@@ -340,6 +341,22 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
             ->can('view', Mass::class);
         Route::get('/{mass}/pptx', [MassController::class, 'generatePptx'])
             ->can('view', Mass::class);
+        // Diapositives enregistrées (KAN-124) : générées à la première ouverture de leur écran, puis mises à jour d'après la
+        // messe ; droit « modifier les messes », comme la composition (la lecture les enregistre). `{slide}` est l'UUID de la
+        // diapositive ; chaque réponse est la liste des diapositives
+        Route::get('/{mass}/slides', [MassSlideController::class, 'index'])
+            ->can('update', Mass::class);
+        Route::post('/{mass}/slides/reset', [MassSlideController::class, 'reset'])
+            ->can('update', Mass::class);
+        Route::post('/{mass}/slides/{slide}/refresh', [MassSlideController::class, 'refresh'])
+            ->whereUuid('slide')
+            ->can('update', Mass::class);
+        Route::post('/{mass}/slides/{slide}/keep', [MassSlideController::class, 'keep'])
+            ->whereUuid('slide')
+            ->can('update', Mass::class);
+        Route::delete('/{mass}/slides/{slide}', [MassSlideController::class, 'destroy'])
+            ->whereUuid('slide')
+            ->can('update', Mass::class);
     });
 
     // ── Membres & rôles ─────────────────────────────────────────────────
