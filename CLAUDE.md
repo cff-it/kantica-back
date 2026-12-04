@@ -2031,11 +2031,14 @@ simulés).
     `bureau`, avec ses droits ; rien de changé sans l'incident ; retour arrière sans effet), sous SQLite et PostgreSQL, avec
     `BureauRoleMigrationTest`, `VoiceTypesMigrationTest`, `DeployCommandTest` et `SyncPermissionsTest` ;
   - suite complète sous SQLite (1912 réussis, 17 ignorés : verrous de PostgreSQL), `vendor/bin/pint --test` ;
-  - après le débranchement, les deux services toujours en ligne, sur leur dernière version (`/version.txt`).
-- **Non vérifié** :
-  - la préprod après la fusion (lignes retirées) ;
-  - un changement de variable depuis le débranchement. Après un tel changement, comparer `/version.txt` au dernier commit
-    de `develop` ; s'il diffère, relancer la dernière exécution du workflow « Deploy ».
+  - après le débranchement, les deux services toujours en ligne, sur leur dernière version (`/version.txt`), puis
+    déployés par le workflow sans source branchée (front `43c015d`, back `9e9198f`) ;
+  - la préprod après la fusion (déploiement de `9e9198f`, 5 décembre 2026) : migration jouée (« DONE » dans le journal
+    de Railway), puis données de référence sans rien recréer (« 0 créé(s) ou mis à jour ») ; écran « Types de voix »
+    revenu aux trois types de départ de chaque pupitre, sans S1 à B2. Aucun écran ne liste les rôles de la base (le
+    tableau des droits suit `RoleName`) : le retrait de `secretaire` n'est vu que par la migration jouée.
+- **Non vérifié** : un changement de variable depuis le débranchement. Après un tel changement, comparer `/version.txt`
+  au dernier commit de `develop` ; s'il diffère, relancer la dernière exécution du workflow « Deploy ».
 
 ## Dépendances (Composer)
 
