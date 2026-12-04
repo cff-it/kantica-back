@@ -17,8 +17,9 @@ use Illuminate\Pagination\LengthAwarePaginator;
  * d'avant ne comptent pas comme des absences (arrivée dans la chorale, comptes importés après coup) ; un membre sans
  * aucune présence a un historique vide. Les événements à venir n'y sont pas (fin du jour de la chorale).
  *
- * Résumé « 8/10 » : les présences sur les 10 derniers événements de l'historique (moins s'il en a moins). Total « 149
- * présences depuis janvier 2023 » : même compte que le classement (KAN-3).
+ * Résumé « 8/10 » : les présences sur les 10 derniers événements de l'historique (moins s'il en a moins), tous types
+ * confondus. Total « 149 répétitions depuis janvier 2023 » : même compte que le classement, qui ne retient que les
+ * répétitions depuis KAN-122 ; la liste, elle, garde tous les événements.
  */
 readonly class GetOwnAttendanceHistoryAction
 {
@@ -32,7 +33,7 @@ readonly class GetOwnAttendanceHistoryAction
     {
         $endOfToday = ChoirTime::endOfToday();
         $since = (string) config('kantica.rankings_since');
-        $presencesSince = $this->events->countPresences($dto->userId, ChoirTime::startOfDay($since), $endOfToday);
+        $presencesSince = $this->events->countRehearsalPresences($dto->userId, ChoirTime::startOfDay($since), $endOfToday);
         $firstPresence = $this->events->firstPresenceDate($dto->userId, $endOfToday);
 
         if ($firstPresence === null) {

@@ -146,12 +146,13 @@ class EventRepository
         return $first === null ? null : Carbon::parse($first, config('app.timezone'));
     }
 
-    // Présences d'un membre aux événements datés de `$since` à `$until`, comme le Top 7 (« 149 présences »)
-    public function countPresences(int $userId, Carbon $since, Carbon $until): int
+    // Présences d'un membre aux répétitions datées de `$since` à `$until`, comme le Top 7 (KAN-122) : « 149 répétitions »
+    public function countRehearsalPresences(int $userId, Carbon $since, Carbon $until): int
     {
         return EventCheck::query()
             ->join('events', 'events.id', '=', 'event_checks.event_id')
             ->where('event_checks.user_id', $userId)
+            ->where('events.type', EventType::Repetition->value)
             ->whereBetween('events.date_start', [$since, $until,])
             ->count();
     }

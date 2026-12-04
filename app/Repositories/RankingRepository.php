@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Enums\EventType;
 use App\Enums\MassRoleName;
 use App\Models\EventCheck;
 use App\Models\MassRoleAssignment;
@@ -16,8 +17,9 @@ use Illuminate\Database\Eloquent\Builder;
 class RankingRepository
 {
     /**
-     * Présences de chaque membre aux événements datés de `$since` à `$until` (bornes comprises), tous types confondus.
-     * Seuls les membres de `$memberIds` (sous-requête des identifiants) comptent ; un membre sans présence n'a pas de ligne.
+     * Présences de chaque membre aux **répétitions** datées de `$since` à `$until` (bornes comprises) : les messes, concerts
+     * et autres événements ne comptent pas (KAN-122). Seuls les membres de `$memberIds` (sous-requête des identifiants)
+     * comptent ; un membre sans présence n'a pas de ligne.
      *
      * @return array<int, int> total par identifiant de membre
      */
@@ -25,6 +27,7 @@ class RankingRepository
     {
         return EventCheck::query()
             ->join('events', 'events.id', '=', 'event_checks.event_id')
+            ->where('events.type', EventType::Repetition->value)
             ->whereBetween('events.date_start', [$since, $until,])
             ->whereIn('event_checks.user_id', $memberIds)
             ->groupBy('event_checks.user_id')

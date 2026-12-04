@@ -191,7 +191,7 @@ public function toDTO(): CheckInDTO
 | **Préférences** | `ShowPreferencesAction`, `UpdatePreferencesAction` (`GET` et `PATCH /api/me/preferences`, KAN-103 : informations de la liste du répertoire, thème, taille du texte des paroles) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : pupitre seul, 422 sans fiche, type de voix effacé si le pupitre change ; KAN-116 : `type`), `ValidateMemberAction` (`POST /api/members/{member}/validate`) ; `{member}` et `{user}` sont l'UUID du compte, rôle « Bureau » au lieu de « Secrétaire » (KAN-113) ; commissions et droits (KAN-114) : `ListCommissionsAction`, `CreateCommissionAction`, `UpdateCommissionAction`, `DeleteCommissionAction`, `SetCommissionMembersAction`, `SetCommissionRightsAction` (`/api/commissions`), `ListRoleRightsAction`, `SetRoleRightsAction` (`/api/roles`), `ShowCurrentUserAction` (`GET /api/me` avec `rights`) ; types de voix de chaque pupitre (KAN-116) : `ListVoiceTypesAction`, `CreateVoiceTypeAction`, `UpdateVoiceTypeAction`, `DeleteVoiceTypeAction` (`/api/voice-types`) ; externes (KAN-115 : famille, invités, musiciens, sans compte) : `ListExternalsAction`, `CreateExternalAction`, `UpdateExternalAction`, `DeleteExternalAction` (`/api/externals`) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté) |
-| **Classements** | `GetAttendanceRankingAction` (`GET /api/rankings/attendance`, KAN-3 : Top 7 de la présence depuis janvier 2023), `GetAnimationRankingAction` (`GET /api/rankings/animation`, KAN-26 : Top 3 de l'animation), `BuildRankingAction` (rangs et départage, commun aux classements), `SetMassAnimatorsAction` (`PUT /api/masses/{mass}/animators`, KAN-26 : animateurs d'une messe) |
+| **Classements** | `GetAttendanceRankingAction` (`GET /api/rankings/attendance`, KAN-3 et KAN-122 : Top 7 de la présence aux répétitions depuis janvier 2023), `GetAnimationRankingAction` (`GET /api/rankings/animation`, KAN-26 : Top 3 de l'animation), `BuildRankingAction` (rangs et départage, commun aux classements), `SetMassAnimatorsAction` (`PUT /api/masses/{mass}/animators`, KAN-26 : animateurs d'une messe) |
 | **Paiements** | `CreateEventPayment`, `RecordUserPayment` |
 
 ---
@@ -1829,10 +1829,11 @@ public function toDTO(): CheckInDTO
   Chaque ligne (`AttendanceHistoryItemResource`) : `id`, `name`, `type`, `date_start` (UTC), `present` (`withExists`
   sur `checks`). 20 par page (`ValidatesPage`, route ajoutée à `ListPageTest`).
 - `meta` en plus de la pagination : `summary` (`present` sur `events`, les 10 derniers événements de l'historique, moins
-  s'il en a moins : « 8/10 », le même sur chaque page) et `presences_since` (`since` : `2023-01-01`, `total` : les
-  présences depuis cette date, **le même compte que le Top 7** de KAN-3 : « 149 présences depuis janvier 2023 » de la
-  maquette web). Ce total compte toutes les présences de la période, comme le Top 7 : un pointage sur un événement non
-  saisi y entre même s'il n'est pas dans la liste (choix assumé, testé). Nombre de requêtes constant (testé) ; le résumé
+  s'il en a moins : « 8/10 », le même sur chaque page, tous types d'événements) et `presences_since` (`since` :
+  `2023-01-01`, `total` : les présences **aux répétitions** depuis cette date, **le même compte que le Top 7** depuis
+  KAN-122 : « 149 répétitions depuis janvier 2023 » ; `EventRepository::countRehearsalPresences`). Ce total compte toutes
+  les présences aux répétitions de la période, comme le Top 7 : un pointage sur un événement non saisi y entre même s'il
+  n'est pas dans la liste (choix assumé, testé). La liste, elle, garde tous les événements saisis, avec leur `type`. Nombre de requêtes constant (testé) ; le résumé
   ne lit que l'identifiant et `present` des 10 derniers.
 - Requête Bruno `me/attendances`.
 - **Vérifié** : `OwnAttendanceHistoryTest` (15 tests : événements saisis depuis la première présence, pointage sur un
@@ -1847,8 +1848,9 @@ public function toDTO(): CheckInDTO
 - Top 7 de la présence (US-13) : `GET /api/rankings/attendance` (`RankingController`, `GetAttendanceRankingAction`). Les
   présences de chaque membre (`event_checks`) aux événements datés du **1er janvier 2023 à minuit, heure de la chorale**
   (`config('kantica.rankings_since')`, lu par `ChoirTime::startOfDay`) jusqu'à la fin du jour en cours
-  (`ChoirTime::endOfToday`), **tous types d'événements** confondus. Calcul à la volée, sans cache : une saisie est prise en
-  compte au prochain appel.
+  (`ChoirTime::endOfToday`), **aux répétitions seulement** depuis KAN-122 (lot 8, « Présence aux répétitions · Top 7 ») :
+  les messes, concerts et autres événements n'y entrent pas (`events.type = repetition`). Calcul à la volée, sans cache :
+  une saisie est prise en compte au prochain appel.
 - Membres classés : ceux de la liste de saisie des présences (actifs et en attente, sans le compte administrateur
   originel, `MemberRepository::attendeeIdsQuery`), comme « 5 / 9 présents ». Un membre sans présence n'a pas de ligne : le
   classement peut avoir moins de 7 rangs, ou aucun.
@@ -1870,9 +1872,27 @@ public function toDTO(): CheckInDTO
 - **Top 3 de l'animation** (KAN-26, US-14) : voir « Animateurs d'une messe et Top 3 de l'animation (KAN-26) ».
 - **Vérifié** : `AttendanceRankingTest` (17 tests : ordre et limite de 7, champs, initiales accentuées et nom manquant,
   classement vide ou court, égalités sans casse ni accents, égalité sur la 7e place, bornes de la période à la seconde
-  (1er janvier 2023 et fin du jour à Antananarivo), tous les types, nouvelle saisie prise en compte, membres de la liste de
+  (1er janvier 2023 et fin du jour à Antananarivo), répétitions seulement (KAN-122), nouvelle saisie prise en compte, membres de la liste de
   saisie seulement, nombre de requêtes constant, droits des trois rôles, sans rôle, en attente, invité), sous SQLite et
   sous PostgreSQL (base `kantica_test_lot4`), `pint --test`.
+
+### Classement sur les répétitions (KAN-122, lot 8)
+
+- Décision du cadrage du lot 8 (5 décembre 2026) : le Top 7 ne compte plus que les **répétitions** (« Présence aux
+  répétitions · Top 7 »), toujours depuis le 1er janvier 2023 ; le Top 3 de l'animation ne change pas ; l'historique
+  personnel garde tous les événements saisis, avec leur `type`.
+- `RankingRepository::attendanceTotals` et `EventRepository::countRehearsalPresences` (total `presences_since` de
+  l'historique, ancien `countPresences`) filtrent `events.type = repetition` : le total de l'historique reste égal au
+  Top 7. Le résumé « 8/10 » et la liste de l'historique gardent tous les types. Réponses au même format qu'avant.
+- Le type « Répétition » est la valeur `repetition` de l'enum `EventType` ; KAN-117 fait des types une table et garde ce
+  code pour le classement.
+- **Vérifié** : `AttendanceRankingTest::test_only_rehearsals_count` (présences à une répétition, une messe, un concert et
+  un autre événement : total 1 ; un membre présent seulement hors des répétitions n'a pas de ligne),
+  `OwnAttendanceHistoryTest::test_the_total_counts_only_rehearsals_while_the_list_keeps_every_event` (liste de trois
+  types, résumé 3/3, total 1, égal au Top 7), suite complète sous SQLite (1908 réussis, 17 ignorés) et sous PostgreSQL
+  (1925 réussis), `pint --test`. Appel réel sur la base de dev (données de démonstration) : Top 7 de 15 et 14
+  présences aux répétitions (30 et 29 tous types), « 5 répétitions depuis janvier 2023 » pour le compte admin.
+- **Non vérifié** : la préprod (après la fusion).
 
 ### Animateurs d'une messe et Top 3 de l'animation (KAN-26)
 

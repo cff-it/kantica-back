@@ -182,17 +182,27 @@ class AttendanceRankingTest extends TestCase
         $this->getJson('/api/rankings/attendance')->assertOk()->assertJsonPath('data.0.total', 1);
     }
 
-    public function test_every_event_type_counts(): void
+    // KAN-122 : « Présence aux répétitions » ; les messes, concerts et autres événements ne comptent pas
+    public function test_only_rehearsals_count(): void
     {
         $member = $this->member('Rabe', 'Mialy');
+        $other = $this->member('Rakoto', 'Hery');
 
         foreach (EventType::cases() as $index => $type) {
             $this->markPresent($member, $this->event('2026-11-0'.($index + 1).' 14:00:00', $type));
         }
+        // Des présences hors des répétitions seulement : pas de ligne
+        $this->markPresent(
+            $other,
+            $this->event('2026-11-07 07:00:00', EventType::Mass),
+            $this->event('2026-11-08 07:00:00', EventType::Concert),
+            $this->event('2026-11-09 07:00:00', EventType::Other),
+        );
 
         $this->getJson('/api/rankings/attendance')
             ->assertOk()
-            ->assertJsonPath('data.0.total', count(EventType::cases()));
+            ->assertJsonPath('data.*.id', [$member->id,])
+            ->assertJsonPath('data.0.total', 1);
     }
 
     public function test_the_ranking_follows_a_new_attendance_entry_at_once(): void
