@@ -1743,8 +1743,8 @@ public function toDTO(): CheckInDTO
     déplacée, réinitialisation, 422 de « Mettre à jour », objets dans le cadre, ni copiées ni gardées après la messe, trois
     rôles, droit retiré (403 avant 404 sur les cinq routes), sans rôle et en attente, invité, messe ou diapositive inconnue,
     supprimée, d'une autre messe, UUID mal formé ou en majuscules, verrou sous PostgreSQL, une diapositive par source),
-    `MassAddressTest` (les cinq routes, `{slide}` compris) ; suite complète sous SQLite (1938 réussis, 18 ignorés : verrous
-    de PostgreSQL) et sous PostgreSQL (1956 réussis), `pint --test` ;
+    `MassAddressTest` (les cinq routes, `{slide}` compris) ; suite complète sous SQLite (1944 réussis, 18 ignorés : verrous
+    de PostgreSQL) et sous PostgreSQL (1962 réussis), `pint --test` ;
   - base de dev du lot 9 (migration jouée), appels réels par un jeton de test du membre : 16 diapositives générées, autant que
     le programme, avec les mêmes surtitres, seconde ouverture identique ; suppression, diapositive qui
     ne revient pas à l'ouverture suivante ; diapositive supprimée, UUID inconnu ou mal formé en 404 ; « Mettre à jour » par
