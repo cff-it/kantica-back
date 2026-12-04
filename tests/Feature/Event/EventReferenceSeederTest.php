@@ -2,10 +2,10 @@
 
 namespace Tests\Feature\Event;
 
-use App\Enums\EventType;
 use App\Enums\RoleName;
 use App\Models\Event;
 use App\Models\EventCheck;
+use App\Models\Place;
 use Carbon\Carbon;
 use Database\Seeders\EventReferenceSeeder;
 use Database\Seeders\RoleSeeder;
@@ -38,8 +38,11 @@ class EventReferenceSeederTest extends TestCase
         $this->assertSame(8, Event::count());
         $this->assertEqualsCanonicalizing(
             ['repetition', 'messe', 'concert',],
-            Event::pluck('type')->map(fn (EventType $type) => $type->value)->unique()->values()->all(),
+            Event::with('type')->get()->map(fn (Event $event) => $event->type->code->value)->unique()->values()->all(),
         );
+        // Lieux de la liste (KAN-117) : deux lieux pour sept événements, le concert sans lieu
+        $this->assertEqualsCanonicalizing(['Salle paroissiale', 'Cathédrale d\'Andohalo',], Place::pluck('name')->all());
+        $this->assertSame(1, Event::whereNull('place_id')->count());
 
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $response = $this->getJson('/api/events/attendance-overview')->assertOk();
@@ -94,12 +97,12 @@ class EventReferenceSeederTest extends TestCase
 
     public function test_an_existing_event_is_never_modified(): void
     {
-        $event = Event::factory()->create(['name' => 'Répétition du jeudi (démo)', 'location' => 'Ailleurs',]);
+        $event = Event::factory()->at('Ailleurs')->create(['name' => 'Répétition du jeudi (démo)',]);
 
         $this->seed(EventReferenceSeeder::class);
 
         $this->assertSame(8, Event::count());
-        $this->assertSame('Ailleurs', $event->fresh()->location);
+        $this->assertSame('Ailleurs', $event->fresh()->place->name);
         $this->assertNull($event->fresh()->attendances_recorded_at);
     }
 }

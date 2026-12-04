@@ -1,0 +1,36 @@
+meta {
+  name: show
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/events/{{eventUuid}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("fiche de l'événement", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.uuid).to.equal(bru.getVar("eventUuid"));
+    expect(res.body.data.subscriptions_count).to.be.a("number");
+    expect(res.body.data.can).to.have.all.keys("update", "cancel", "delete", "record_attendances");
+  });
+}
+
+docs {
+  Fiche d'un événement (KAN-118) : tout compte validé qui a un rôle. La ligne de la liste, plus `manager` (`id`, `uuid`,
+  `first_name`, `last_name`, ou `null`), `subscriptions_count`, `attendances_recorded` et `can` : ce que le compte connecté
+  peut faire (`update` et `cancel` avec le droit « gérer les événements », `delete` s'il a ce droit et que l'événement n'a ni
+  présence, ni inscription, ni paiement, `record_attendances` avec le droit « saisir les présences », pour un événement non
+  annulé dont le jour est arrivé). Jamais la liste des inscrits ni les cotisations. UUID inconnu : 404.
+}

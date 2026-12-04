@@ -1,0 +1,111 @@
+<?php
+
+namespace App\Http\Requests\Event;
+
+use App\DTOs\Event\EventDTO;
+use App\Repositories\EventTypeRepository;
+use App\Repositories\MemberRepository;
+use App\Support\ChoirTime;
+use Closure;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+/**
+ * Champs d'un événement (KAN-12, KAN-117), à la création comme à la modification : type (un type de la liste, non masqué),
+ * intitulé, début, fin facultative (après le début), lieu facultatif (un lieu de la liste) et responsable facultatif (un
+ * membre de la liste de saisie des présences). Une date sans décalage (« 2026-12-05 17:00 ») se lit dans le fuseau de la
+ * chorale (ChoirTime).
+ */
+abstract class EventRequest extends FormRequest
+{
+    // Comme les identifiants des routes (18 chiffres) : au-delà, `exists` finirait en erreur 500 sous PostgreSQL
+    private const int MAX_ID = 999_999_999_999_999_999;
+
+    // Type que l'événement porte déjà : masqué depuis, il reste accepté à la modification (null à la création)
+    abstract protected function currentTypeId(): ?int;
+
+    // Responsable actuel : sorti de la liste des membres depuis, il reste accepté à la modification (null à la création)
+    abstract protected function currentManagerId(): ?int;
+
+    // Responsable enregistré : celui envoyé, ou, à la création sans `manager_id`, le créateur
+    abstract protected function managerId(): ?int;
+
+    public function rules(): array
+    {
+        $id = ['bail', 'integer', 'min:1', 'max:'.self::MAX_ID,];
+
+        return [
+            'event_type_id' => ['required', ...$id, $this->selectableTypeRule(),],
+            'name'          => ['required', 'string', 'max:255',],
+            'date_start'    => ['required', 'date',],
+            'date_end'      => ['nullable', 'date', 'after:date_start',],
+            'place_id'      => ['nullable', ...$id, Rule::exists('places', 'id'),],
+            'manager_id'    => ['nullable', ...$id, $this->memberRule(),],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'event_type_id.required' => 'Le type de l\'événement est obligatoire.',
+            'event_type_id.integer'  => 'Ce type d\'événement n\'existe pas.',
+            'event_type_id.min'      => 'Ce type d\'événement n\'existe pas.',
+            'event_type_id.max'      => 'Ce type d\'événement n\'existe pas.',
+            'name.required'          => 'L\'intitulé de l\'événement est obligatoire.',
+            'name.string'            => 'L\'intitulé de l\'événement doit être un texte.',
+            'name.max'               => 'L\'intitulé ne doit pas dépasser 255 caractères.',
+            'date_start.required'    => 'La date et l\'heure de début sont obligatoires.',
+            'date_start.date'        => 'La date et l\'heure de début ne sont pas valides.',
+            'date_end.date'          => 'La date et l\'heure de fin ne sont pas valides.',
+            'date_end.after'         => 'La fin de l\'événement doit être après son début.',
+            'place_id.*'             => 'Ce lieu n\'existe pas : choisissez-en un dans la liste.',
+            'manager_id.*'           => 'Le responsable doit être un membre de la chorale.',
+        ];
+    }
+
+    public function toDTO(): EventDTO
+    {
+        $dateEnd = $this->validated('date_end');
+        $placeId = $this->validated('place_id');
+
+        return new EventDTO(
+            name: $this->validated('name'),
+            typeId: (int) $this->validated('event_type_id'),
+            dateStart: ChoirTime::parse($this->validated('date_start')),
+            dateEnd: filled($dateEnd) ? ChoirTime::parse($dateEnd) : null,
+            placeId: $placeId === null ? null : (int) $placeId,
+            managerId: $this->managerId(),
+        );
+    }
+
+    // Vrai si le compte est dans la liste de saisie des présences (actifs et en attente, sans le compte administrateur
+    // originel), celle où l'on choisit le responsable
+    protected function isMember(int $userId): bool
+    {
+        return in_array($userId, $this->container->make(MemberRepository::class)->attendeeIds(), true);
+    }
+
+    // Un type masqué n'est plus proposé pour un événement, sauf celui que l'événement porte déjà
+    private function selectableTypeRule(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            $typeId = (int) $value;
+
+            if ($typeId !== $this->currentTypeId()
+                && !$this->container->make(EventTypeRepository::class)->isSelectable($typeId)) {
+                $fail('Ce type d\'événement n\'existe pas ou a été masqué.');
+            }
+        };
+    }
+
+    private function memberRule(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            $userId = (int) $value;
+
+            if ($userId !== $this->currentManagerId() && !$this->isMember($userId)) {
+                $fail('Le responsable doit être un membre de la chorale.');
+            }
+        };
+    }
+}

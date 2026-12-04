@@ -2,31 +2,45 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Event;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * Un événement de la liste (KAN-118), et le début de sa fiche : type, dates (UTC, ISO 8601 ; le front les lit à l'heure de
+ * la chorale), lieu, statut (`upcoming`, `ongoing`, `finished`, `cancelled`) et, quand la liste ou la fiche l'a calculée,
+ * la situation du membre connecté : `me.present` vaut vrai s'il est présent, faux une fois les présences saisies sans lui,
+ * null sinon.
+ *
+ * @mixin Event
+ */
 class EventResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
         return [
-            'id'             => $this->id,
-            'name'           => $this->name,
-            'type'           => $this->type->value,
-            'date_start'     => $this->date_start->toIso8601String(),
-            'date_end'       => $this->date_end?->toIso8601String(),
-            'location'       => $this->location,
-            'need_payment'   => $this->need_payment,
-            'payment_amount' => $this->payment_amount,
-            'subscriptions'  => $this->whenLoaded(
-                'subscriptions',
-                fn () => $this->subscriptions->map(fn ($s) => [
-                    'user_id'       => $s->user_id,
-                    'subscribed_at' => $s->subscribed_at->toIso8601String(),
-                    'has_paid'      => $s->has_paid,
-                ]),
+            'id'           => $this->id,
+            'uuid'         => $this->uuid,
+            'name'         => $this->name,
+            'type'         => EventTypeResource::make($this->type),
+            'date_start'   => $this->date_start->toIso8601String(),
+            'date_end'     => $this->date_end?->toIso8601String(),
+            'place'        => $this->place === null ? null : PlaceResource::make($this->place),
+            'status'       => $this->status()->value,
+            'cancelled_at' => $this->cancelled_at?->toIso8601String(),
+            'me'           => $this->when(
+                array_key_exists('present_me', $this->resource->getAttributes()),
+                fn () => ['present' => $this->presentMe(),],
             ),
-            'created_at'     => $this->created_at->toIso8601String(),
         ];
+    }
+
+    private function presentMe(): ?bool
+    {
+        if ($this->resource->getAttribute('present_me')) {
+            return true;
+        }
+
+        return $this->attendances_recorded_at === null ? null : false;
     }
 }

@@ -1,0 +1,39 @@
+meta {
+  name: places-update
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/places/{{placeId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "name": "Salle d'essai Bruno",
+    "address": "Faravohitra, Antananarivo"
+  }
+}
+
+tests {
+  test("lieu modifié, coordonnées effacées", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.latitude).to.equal(null);
+    expect(res.body.data.longitude).to.equal(null);
+  });
+}
+
+docs {
+  Modification d'un lieu (KAN-117), droit « gérer les événements ». Modification complète : un champ facultatif absent est
+  effacé (ici, les coordonnées). Les événements gardent le lieu, sous son nouveau nom. Lieu inconnu : 404, avant la validation.
+}

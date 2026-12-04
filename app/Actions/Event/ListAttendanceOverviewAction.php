@@ -10,7 +10,8 @@ use App\Support\ChoirTime;
 
 /**
  * Écran de choix de l'événement des présences (KAN-12) : « À saisir », « À venir » et « Déjà saisis », avec le décompte de
- * chaque groupe. Cinq requêtes quel que soit le nombre d'événements : décomptes, un groupe chacun, effectif de la liste.
+ * chaque groupe. Sept requêtes quel que soit le nombre d'événements : décomptes, un groupe chacun, types et lieux de tous les
+ * groupes (KAN-117), effectif de la liste.
  */
 readonly class ListAttendanceOverviewAction
 {
@@ -27,17 +28,16 @@ readonly class ListAttendanceOverviewAction
     public function __invoke(ListAttendanceOverviewDTO $dto): AttendanceOverviewDTO
     {
         $endOfToday = ChoirTime::endOfToday();
+        $toRecord = $this->events->toRecord($endOfToday, $dto->typeId);
+        $upcoming = $this->events->upcoming($endOfToday, $dto->typeId, self::UPCOMING_LIMIT);
+        $recorded = $this->events->recorded($dto->typeId, $dto->page, self::PER_PAGE, $this->members->attendeeIdsQuery());
+        $this->events->loadTypeAndPlace($toRecord->concat($upcoming)->concat($recorded));
 
         return new AttendanceOverviewDTO(
-            toRecord: $this->events->toRecord($endOfToday, $dto->type)->toBase(),
-            upcoming: $this->events->upcoming($endOfToday, $dto->type, self::UPCOMING_LIMIT)->toBase(),
-            recorded: $this->events->recorded(
-                $dto->type,
-                $dto->page,
-                self::PER_PAGE,
-                $this->members->attendeeIdsQuery(),
-            )->toBase(),
-            counts: $this->events->overviewCounts($endOfToday, $dto->type),
+            toRecord: $toRecord->toBase(),
+            upcoming: $upcoming->toBase(),
+            recorded: $recorded->toBase(),
+            counts: $this->events->overviewCounts($endOfToday, $dto->typeId),
             attendeesCount: $this->members->countAttendees(),
             page: $dto->page,
             perPage: self::PER_PAGE,

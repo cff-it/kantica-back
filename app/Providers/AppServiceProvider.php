@@ -6,6 +6,7 @@ use App\Models\UserProfile;
 use App\Policies\MemberProfilePolicy;
 use App\Policies\RankingPolicy;
 use App\Policies\RightsPolicy;
+use App\Repositories\EventRepository;
 use App\Repositories\MassRepository;
 use App\Repositories\UserRepository;
 use App\Services\UserRightsService;
@@ -48,6 +49,9 @@ class AppServiceProvider extends ServiceProvider
         // jamais d'erreur : une messe inconnue donne 0, que les actions refusent ensuite (404). Le rôle, contrôlé par la
         // route après cette traduction, garde donc son 403 avant tout 404
         Route::bind('mass', fn (string $value) => app(MassRepository::class)->idForUuid($value) ?? 0);
+
+        // KAN-117 : même traduction pour les événements (`/api/events/{event}` et ses sous-routes)
+        Route::bind('event', fn (string $value) => app(EventRepository::class)->idForUuid($value) ?? 0);
 
         // KAN-113 : même traduction pour les comptes (`/api/members/{member}`, `/api/users/{user}`, lien de vérification de
         // l'adresse). Un contrôleur qui attend un `User` le reçoit ensuite par la liaison implicite, sur cet identifiant

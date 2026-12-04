@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\User;
 
+use App\Enums\EventTypeCode;
 use App\Enums\PermissionName;
 use App\Enums\RoleName;
 use App\Models\Commission;
@@ -9,6 +10,7 @@ use App\Models\Event;
 use App\Models\Song;
 use App\Models\User;
 use Closure;
+use Database\Factories\EventFactory;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\VoiceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -82,9 +84,9 @@ class UserRightsTest extends TestCase
             'gérer les événements' => [
                 PermissionName::ManageEvents,
                 fn (self $test) => $test->postJson('/api/events', [
-                    'type'       => 'repetition',
-                    'name'       => 'Répétition générale',
-                    'date_start' => '2026-12-10 17:00',
+                    'event_type_id' => EventFactory::typeId(EventTypeCode::Repetition),
+                    'name'          => 'Répétition générale',
+                    'date_start'    => '2026-12-10 17:00',
                 ]),
                 201,
             ],
@@ -95,7 +97,7 @@ class UserRightsTest extends TestCase
             ],
             'suivre les cotisations' => [
                 PermissionName::TrackDues,
-                fn (self $test) => $test->getJson('/api/events/'.Event::factory()->create()->id.'/payments'),
+                fn (self $test) => $test->getJson('/api/events/'.Event::factory()->create()->uuid.'/payments'),
                 200,
             ],
         ];
@@ -179,7 +181,7 @@ class UserRightsTest extends TestCase
         Sanctum::actingAs($member);
 
         $this->getJson('/api/me')->assertOk()->assertJsonPath('data.rights', ['upload_scores', 'edit_masses', 'track_dues',]);
-        $this->getJson('/api/events/'.Event::factory()->create()->id.'/payments')->assertOk();
+        $this->getJson('/api/events/'.Event::factory()->create()->uuid.'/payments')->assertOk();
         $this->postJson('/api/libretti', ['name' => 'Livret bleu', 'color' => '#3a6fc9',])->assertForbidden();
     }
 
@@ -203,7 +205,7 @@ class UserRightsTest extends TestCase
         $this->deleteJson("/api/commissions/{$treasury->id}")->assertNoContent();
         Sanctum::actingAs($member);
         $this->getJson('/api/me')->assertJsonPath('data.rights', ['edit_masses',]);
-        $this->getJson('/api/events/'.Event::factory()->create()->id.'/payments')->assertForbidden();
+        $this->getJson('/api/events/'.Event::factory()->create()->uuid.'/payments')->assertForbidden();
     }
 
     // Retirer un droit au rôle le retire à tous ses comptes, dès la requête suivante
@@ -294,23 +296,23 @@ class UserRightsTest extends TestCase
         $other = $this->member('Rasoa', 'Vola', null);
         Sanctum::actingAs($this->member('Rakoto', 'Fara', null));
 
-        $this->postJson("/api/events/{$event->id}/subscribe", ['user_id' => $other->id,])->assertForbidden();
-        $this->postJson("/api/events/{$event->id}/check-in", ['user_id' => $other->id,])->assertForbidden();
-        $this->getJson("/api/events/{$event->id}/payments")->assertForbidden();
-        $this->getJson("/api/events/{$event->id}/payments/users")->assertForbidden();
-        $this->postJson("/api/events/{$event->id}/payments/record", [])->assertForbidden();
-        $this->postJson('/api/events/999/subscribe', [])->assertForbidden();
-        $this->getJson('/api/events/999/payments')->assertForbidden();
+        $this->postJson("/api/events/{$event->uuid}/subscribe", ['user_id' => $other->id,])->assertForbidden();
+        $this->postJson("/api/events/{$event->uuid}/check-in", ['user_id' => $other->id,])->assertForbidden();
+        $this->getJson("/api/events/{$event->uuid}/payments")->assertForbidden();
+        $this->getJson("/api/events/{$event->uuid}/payments/users")->assertForbidden();
+        $this->postJson("/api/events/{$event->uuid}/payments/record", [])->assertForbidden();
+        $this->postJson('/api/events/9b2d5b8e-1c3f-4d5a-8e6f-000000000999/subscribe', [])->assertForbidden();
+        $this->getJson('/api/events/9b2d5b8e-1c3f-4d5a-8e6f-000000000999/payments')->assertForbidden();
 
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
-        $this->getJson("/api/events/{$event->id}/payments")->assertOk();
-        $this->getJson("/api/events/{$event->id}/payments/users")->assertOk();
-        $this->assertNotSame(403, $this->postJson("/api/events/{$event->id}/subscribe", [])->status());
-        $this->assertNotSame(403, $this->postJson("/api/events/{$event->id}/check-in", [])->status());
+        $this->getJson("/api/events/{$event->uuid}/payments")->assertOk();
+        $this->getJson("/api/events/{$event->uuid}/payments/users")->assertOk();
+        $this->assertNotSame(403, $this->postJson("/api/events/{$event->uuid}/subscribe", [])->status());
+        $this->assertNotSame(403, $this->postJson("/api/events/{$event->uuid}/check-in", [])->status());
     }
 
-    // Un identifiant d'événement non numérique ou trop grand donne un 404 sur ces routes, comme sur la saisie des présences ;
-    // la fiche d'un événement aussi (revue de la PR : `/api/events/abc` donnait une 500)
+    // Une adresse d'événement qui n'est pas un UUID (KAN-117) donne un 404 sur ces routes, comme sur la saisie des présences ;
+    // la fiche d'un événement aussi (revue de la PR de KAN-114 : `/api/events/abc` donnait une 500)
     public function test_the_event_routes_limit_the_identifier(): void
     {
         Sanctum::actingAs($this->userWithRole(RoleName::Admin));

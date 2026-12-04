@@ -1,13 +1,17 @@
 meta {
   name: create
   type: http
-  seq: 3
+  seq: 5
 }
 
 post {
   url: {{baseUrl}}/events
   body: json
-  auth: inherit
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
 }
 
 headers {
@@ -16,41 +20,42 @@ headers {
 
 body:json {
   {
-    "type": "repetition",
+    "event_type_id": {{rehearsalTypeId}},
     "name": "Répétition",
     "date_start": "2026-12-05 17:00:00",
-    "location": "Salle paroissiale"
+    "date_end": "2026-12-05 19:30:00",
+    "place_id": {{placeId}}
   }
 }
 
 script:post-response {
   if (res.status === 201) {
-    bru.setVar("createdEventId", res.body.data.id);
+    bru.setVar("eventUuid", res.body.data.uuid);
   }
 }
 
 tests {
-  test("événement créé avec son type et son lieu", function () {
+  test("événement créé, avec son type, son lieu et son responsable", function () {
     expect(res.status).to.equal(201);
-    expect(res.body.data.type).to.equal("repetition");
-    expect(res.body.data.location).to.equal("Salle paroissiale");
+    expect(res.body.data.uuid).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    expect(res.body.data.type.code).to.equal("repetition");
+    expect(res.body.data.place.id).to.equal(bru.getVar("placeId"));
     // 17 h à Antananarivo (UTC+3) : la base et la réponse sont en UTC
     expect(res.body.data.date_start).to.equal("2026-12-05T14:00:00+00:00");
   });
 }
 
 docs {
-  Crée un événement (KAN-12, formulaire « Nouvel événement »). Lancer d'abord `login-secretary` (token `secretaryToken`).
-  Réservé au Bureau et à l'Admin : 403 pour un compte `membre` ou sans rôle, 401 sans token.
+  Création d'un événement (KAN-12, KAN-117), droit « gérer les événements » (403 sinon, 401 sans token). Lancer d'abord
+  `auth/login` avec un compte du bureau ou un admin, puis `types` (`rehearsalTypeId`) et `places-create` (`placeId`).
 
-  Champs : `type` (`repetition`, `messe`, `concert` ou `autre`), `name` (intitulé, prérempli par le front) et `date_start`
-  sont obligatoires ; `location` (255 caractères au plus), `date_end` (après `date_start`), `need_payment` et
-  `payment_amount` sont facultatifs. 422 en français sinon.
+  - `event_type_id` : obligatoire, un type non masqué (422 « Ce type d'événement n'existe pas ou a été masqué. »)
+  - `name` (255) et `date_start` : obligatoires ; `date_end` : facultative, après le début
+  - `place_id` : facultatif, un lieu de la liste
+  - `manager_id` (responsable) : facultatif, identifiant d'un membre de la liste de saisie des présences ; absent, le créateur
+    s'il est membre de la chorale ; `null` : sans responsable
 
-  Une date **sans décalage** (« 2026-12-05 17:00:00 ») se lit à l'heure de la chorale (Indian/Antananarivo, UTC+3) et
-  est enregistrée en UTC (14 h) ; avec un décalage (« 2026-12-05T17:00:00+03:00 », « …Z »), il est respecté. Les réponses
-  sont en UTC.
-
-  Après la création, `createdEventId` contient l'identifiant : le mettre dans `eventId` de `attendances-get` et
-  `attendances-put`. Les présences se saisissent à partir du jour de l'événement (422 avant).
+  Une date sans décalage (« 2026-12-05 17:00:00 ») se lit à l'heure de la chorale (Indian/Antananarivo, UTC+3) ; les réponses
+  sont en UTC. Réponse 201 : la fiche (voir `show`). Range `eventUuid` : toutes les routes `/events/{event}` désignent
+  l'événement par son UUID (son numéro donne un 404).
 }

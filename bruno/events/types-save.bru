@@ -1,0 +1,47 @@
+meta {
+  name: types-save
+  type: http
+  seq: 13
+}
+
+put {
+  url: {{baseUrl}}/event-types
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "types": []
+  }
+}
+
+script:pre-request {
+  // La liste lue par `types`, renvoyée telle quelle : ajouter un type (sans `id`), en masquer un, changer l'ordre ou une
+  // couleur se fait sur cette liste
+  const types = bru.getVar("eventTypes") || [];
+  req.setBody({ types: types.map(({ id, name, color, hidden }) => ({ id, name, color, hidden })) });
+}
+
+tests {
+  test("liste enregistrée dans l'ordre envoyé", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.map((type) => type.id)).to.deep.equal(bru.getVar("eventTypes").map((type) => type.id));
+  });
+}
+
+docs {
+  Types d'événements (KAN-117, « Réglages des événements »), droit « gérer les événements » : `types`, la liste complète dans
+  l'ordre (1 à 50), chacun `{id?, name, color, hidden}`. Un type sans `id` est ajouté ; un type existant absent de la liste
+  donne un 422 (« Un type d'événement ne se supprime pas : masquez-le. ») ; la répétition ne se masque pas (422 sur
+  `types.{i}.hidden`) ; noms distincts sans casse ni accents (50 caractères) ; couleur `#rrggbb`, rangée en minuscules.
+  Lancer d'abord `types` : le script renvoie la liste lue, sans changement.
+}

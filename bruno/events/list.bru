@@ -1,0 +1,47 @@
+meta {
+  name: list
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/events
+  body: none
+  auth: bearer
+}
+
+params:query {
+  period: upcoming
+  ~type: {{rehearsalTypeId}}
+  ~page: 1
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("événements de la période, 20 par page", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data).to.be.an("array");
+    expect(res.body.meta.per_page).to.equal(20);
+    res.body.data.forEach((event) => expect(["upcoming", "ongoing", "finished", "cancelled"]).to.include(event.status));
+  });
+}
+
+docs {
+  Liste des événements (KAN-118, onglet « Répétitions et événements ») : tout compte validé qui a un rôle (403 sinon).
+
+  - `period` : `upcoming` (par défaut : les événements en cours d'abord, puis du plus proche) ou `past` (du plus récent) ;
+    un événement annulé reste dans sa période, avec le statut `cancelled`
+  - `type` (désactivé) : identifiant d'un type, masqué compris ; sans lui, tous les types
+  - `page` (désactivé) : 20 par page, de 1 à 100 000
+
+  Chaque ligne : `id`, `uuid`, `name`, `type` (objet de `types`), `date_start`, `date_end` (UTC), `place` (objet de `places`
+  ou `null`), `status` (`upcoming`, `ongoing`, `finished`, `cancelled`), `cancelled_at` et `me.present` (vrai si le compte
+  connecté est présent, faux une fois les présences saisies sans lui, `null` avant la saisie).
+}

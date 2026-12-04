@@ -23,6 +23,7 @@ class EventAttendanceResource extends JsonResource
         return [
             'event'         => [
                 'id'         => $this->resource->event->id,
+                'uuid'       => $this->resource->event->uuid,
                 'name'       => $this->resource->event->name,
                 'date_start' => $this->resource->event->date_start->toIso8601String(),
             ],

@@ -1,0 +1,40 @@
+meta {
+  name: cancellation
+  type: http
+  seq: 12
+}
+
+put {
+  url: {{baseUrl}}/events/{{eventUuid}}/cancellation
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "cancelled": true
+  }
+}
+
+tests {
+  test("événement annulé", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.status).to.equal("cancelled");
+    expect(res.body.data.cancelled_at).to.be.a("string");
+  });
+}
+
+docs {
+  « Annuler l'événement » et « Rétablir l'événement » (KAN-117), droit « gérer les événements » : `cancelled` vaut `true` ou
+  `false` (422 sinon). Annulé une seconde fois, il garde la date de sa première annulation. Un événement annulé garde ses
+  présences, mais elles ne se saisissent plus (422) ; il quitte « À saisir » et « À venir » de `attendance-overview`. Rétabli,
+  il retrouve le statut de ses dates. Réponse : la fiche.
+}

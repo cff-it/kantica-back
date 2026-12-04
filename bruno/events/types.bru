@@ -1,0 +1,42 @@
+meta {
+  name: types
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/event-types
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("eventTypes", res.body.data);
+    bru.setVar("rehearsalTypeId", res.body.data.find((type) => type.code === "repetition").id);
+  }
+}
+
+tests {
+  test("types dans l'ordre, la répétition parmi eux", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.map((type) => type.code)).to.include("repetition");
+    res.body.data.forEach((type) => expect(type.color).to.match(/^#[0-9a-f]{6}$/));
+  });
+}
+
+docs {
+  Types d'événements (KAN-117), dans l'ordre réglé dans « Réglages des événements » : tout compte validé qui a un rôle (403
+  sinon). Lancer d'abord `auth/login`. Chaque type : `id`, `name`, `color` (`#rrggbb`), `code` (`repetition`, `messe`,
+  `concert`, `recollection` ou `autre` pour les types de départ, `null` pour un type ajouté) et `hidden` (masqué : plus
+  proposé pour un nouvel événement, mais gardé par les événements qui le portent et dans le filtre de la liste).
+  Range `eventTypes` (la liste, pour `types-save`) et `rehearsalTypeId` (la répétition, pour `create` et les filtres).
+}

@@ -49,10 +49,11 @@ class AttendanceOverviewResource extends JsonResource
     {
         return [
             'id'         => $event->id,
+            'uuid'       => $event->uuid,
             'name'       => $event->name,
-            'type'       => $event->type->value,
+            'type'       => EventTypeResource::make($event->type),
             'date_start' => $event->date_start->toIso8601String(),
-            'location'   => $event->location,
+            'place'      => $event->place === null ? null : PlaceResource::make($event->place),
         ];
     }
 }

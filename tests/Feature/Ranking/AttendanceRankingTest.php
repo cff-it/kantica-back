@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Ranking;
 
-use App\Enums\EventType;
+use App\Enums\EventTypeCode;
 use App\Enums\RoleName;
 use App\Enums\UserStatus;
 use App\Http\Middleware\EnsureAccountIsActive;
@@ -188,15 +188,15 @@ class AttendanceRankingTest extends TestCase
         $member = $this->member('Rabe', 'Mialy');
         $other = $this->member('Rakoto', 'Hery');
 
-        foreach (EventType::cases() as $index => $type) {
+        foreach (EventTypeCode::cases() as $index => $type) {
             $this->markPresent($member, $this->event('2026-11-0'.($index + 1).' 14:00:00', $type));
         }
         // Des présences hors des répétitions seulement : pas de ligne
         $this->markPresent(
             $other,
-            $this->event('2026-11-07 07:00:00', EventType::Mass),
-            $this->event('2026-11-08 07:00:00', EventType::Concert),
-            $this->event('2026-11-09 07:00:00', EventType::Other),
+            $this->event('2026-11-07 07:00:00', EventTypeCode::Mass),
+            $this->event('2026-11-08 07:00:00', EventTypeCode::Concert),
+            $this->event('2026-11-09 07:00:00', EventTypeCode::Other),
         );
 
         $this->getJson('/api/rankings/attendance')
@@ -314,7 +314,7 @@ class AttendanceRankingTest extends TestCase
         );
     }
 
-    private function event(string $dateStart, EventType $type = EventType::Repetition): Event
+    private function event(string $dateStart, EventTypeCode $type = EventTypeCode::Repetition): Event
     {
         return Event::factory()->ofType($type, 'Répétition')->startingAt($dateStart)->recorded($dateStart)->create();
     }

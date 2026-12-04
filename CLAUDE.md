@@ -190,7 +190,7 @@ public function toDTO(): CheckInDTO
 | **Compte** | `RegisterUserAction` (`POST /api/register`), `LoginAction` et `LogoutAction` (`POST /api/auth/login` et `/api/auth/logout`), `VerifyEmailAction` et `ResendEmailVerificationAction` (vérification de l'adresse), `SendPasswordResetLinkAction` et `ResetPasswordAction` (`POST /api/password/forgot` et `/api/password/reset`, KAN-85 : mot de passe oublié) |
 | **Préférences** | `ShowPreferencesAction`, `UpdatePreferencesAction` (`GET` et `PATCH /api/me/preferences`, KAN-103 : informations de la liste du répertoire, thème, taille du texte des paroles) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : pupitre seul, 422 sans fiche, type de voix effacé si le pupitre change ; KAN-116 : `type`), `ValidateMemberAction` (`POST /api/members/{member}/validate`) ; `{member}` et `{user}` sont l'UUID du compte, rôle « Bureau » au lieu de « Secrétaire » (KAN-113) ; commissions et droits (KAN-114) : `ListCommissionsAction`, `CreateCommissionAction`, `UpdateCommissionAction`, `DeleteCommissionAction`, `SetCommissionMembersAction`, `SetCommissionRightsAction` (`/api/commissions`), `ListRoleRightsAction`, `SetRoleRightsAction` (`/api/roles`), `ShowCurrentUserAction` (`GET /api/me` avec `rights`) ; types de voix de chaque pupitre (KAN-116) : `ListVoiceTypesAction`, `CreateVoiceTypeAction`, `UpdateVoiceTypeAction`, `DeleteVoiceTypeAction` (`/api/voice-types`) ; externes (KAN-115 : famille, invités, musiciens, sans compte) : `ListExternalsAction`, `CreateExternalAction`, `UpdateExternalAction`, `DeleteExternalAction` (`/api/externals`) |
-| **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté) |
+| **Événements** | `ListEventsAction` (`GET /api/events?period=upcoming\|past&type=&page=`, KAN-118 : « À venir » et « Passés »), `GetEventAction` (`GET /api/events/{event}`, KAN-118 : fiche pour tout membre), `CreateEventAction` (`POST /api/events`, KAN-12 ; KAN-117 : type et lieu en table, responsable), `UpdateEventAction`, `SetEventCancellationAction` et `DeleteEventAction` (`PUT /api/events/{event}`, `PUT …/cancellation`, `DELETE /api/events/{event}`, KAN-117), `ListEventTypesAction` et `SaveEventTypesAction` (`GET` et `PUT /api/event-types`, KAN-117), `ListPlacesAction`, `SavePlaceAction`, `DeletePlaceAction` (`/api/places`, KAN-117) ; `{event}` est l'UUID de l'événement depuis KAN-117, `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté) |
 | **Classements** | `GetAttendanceRankingAction` (`GET /api/rankings/attendance`, KAN-3 et KAN-122 : Top 7 de la présence aux répétitions depuis janvier 2023), `GetAnimationRankingAction` (`GET /api/rankings/animation`, KAN-26 : Top 3 de l'animation), `BuildRankingAction` (rangs et départage, commun aux classements), `SetMassAnimatorsAction` (`PUT /api/masses/{mass}/animators`, KAN-26 : animateurs d'une messe) |
 | **Paiements** | `CreateEventPayment`, `RecordUserPayment` |
 
@@ -1770,6 +1770,12 @@ public function toDTO(): CheckInDTO
 
 ### Choix et création des événements (KAN-12, ajout du 28/11)
 
+> **Depuis KAN-117** (voir « Répétitions et événements : types, lieux, statuts, liste et fiche ») : `type` et `location`
+> sont remplacés par `event_type_id` et `place_id` (tables `event_types` et `places`), l'enum `EventType` par le modèle
+> `EventType` (codes dans `EventTypeCode`), `{event}` est l'UUID, la création renvoie la fiche ; `need_payment` et
+> `payment_amount` ne se saisissent plus (cotisations : KAN-120). Le reste de cette section décrit KAN-12 tel qu'il a été
+> livré.
+
 - Modèle : `events` gagne `type` (`EventType` : `repetition`, `messe`, `concert`, `autre` ; défaut `autre` pour les lignes
   existantes), `location` (255, facultatif) et `attendances_recorded_at`, avec un index `(type, date_start)`. La
   migration `2026_11_28_100000` marque aussi « saisis » les événements qui ont déjà des présences (date de la dernière
@@ -1885,13 +1891,150 @@ public function toDTO(): CheckInDTO
   l'historique, ancien `countPresences`) filtrent `events.type = repetition` : le total de l'historique reste égal au
   Top 7. Le résumé « 8/10 » et la liste de l'historique gardent tous les types. Réponses au même format qu'avant.
 - Le type « Répétition » est la valeur `repetition` de l'enum `EventType` ; KAN-117 fait des types une table et garde ce
-  code pour le classement.
+  code pour le classement : depuis, le filtre est `event_types.code = repetition` (jointure sur `event_types`), quel que
+  soit le nom donné au type.
 - **Vérifié** : `AttendanceRankingTest::test_only_rehearsals_count` (présences à une répétition, une messe, un concert et
   un autre événement : total 1 ; un membre présent seulement hors des répétitions n'a pas de ligne),
   `OwnAttendanceHistoryTest::test_the_total_counts_only_rehearsals_while_the_list_keeps_every_event` (liste de trois
   types, résumé 3/3, total 1, égal au Top 7), suite complète sous SQLite (1908 réussis, 17 ignorés) et sous PostgreSQL
   (1925 réussis), `pint --test`. Appel réel sur la base de dev (données de démonstration) : Top 7 de 15 et 14
   présences aux répétitions (30 et 29 tous types), « 5 répétitions depuis janvier 2023 » pour le compte admin.
+- **Déployé en préprod** le 5 décembre 2026 (workflow « Deploy » vert, `/version.txt` = `c495814`). **Non vérifié** : le
+  Top 7 lui-même en préprod (aucun compte de préprod utilisé).
+
+### Répétitions et événements : types, lieux, statuts, liste et fiche (KAN-117, KAN-118, lot 8)
+
+- Décisions du cadrage du lot 8 (5 décembre 2026) :
+  - **types** en table, réglés avec le droit « gérer les événements » (« Réglages des événements ») : nom, couleur, masqué,
+    ordre ; un type ne se supprime pas, il se masque ; types de départ Répétition, Messe, Concert, Récollection et
+    Événement particulier (l'ancien « Autre ») ; la Répétition ne se masque pas (le Top 7 la compte, KAN-122) ;
+  - **lieux** en table : nom unique, adresse et coordonnées GPS facultatives ; les lieux saisis sont repris ; « Voir sur la
+    carte » est calculé par le front (coordonnées, sinon adresse) ; un lieu se crée aussi depuis le formulaire d'un
+    événement, et ne se supprime que s'il ne sert à aucun événement ;
+  - **statut** calculé (À venir, En cours, Terminé), sauf « Annulé », posé à la main et réversible ; « fermé, actif, en
+    prévision » du besoin désignent l'ouverture des inscriptions (KAN-119) ;
+  - **responsable** : un membre, facultatif, le créateur par défaut ; il verra les inscrits et l'historique (KAN-119,
+    KAN-123) mais ne modifie l'événement qu'avec le droit ;
+  - **suppression** seulement sans présence, inscription ni paiement, sinon « Annuler l'événement » ; aucun lien avec une
+    messe ; un événement est désigné par un **UUID**, types et lieux gardent leur numéro ;
+  - KAN-118 : onglet « Répétitions et événements », liste « À venir » (en cours d'abord) et « Passés », filtre par type, 20
+    par page ; fiche pour tout membre (type, dates, lieu, responsable, statut, nombre d'inscrits, sa propre présence), et
+    actions selon les droits.
+- **Modèle** :
+  - `event_types` (`EventType`, migration `2026_12_05_100001`) : `name` (50), `color` (`#rrggbb`, rangée en minuscules),
+    `position`, `hidden`, `code` (`EventTypeCode` : `repetition`, `messe`, `concert`, `recollection`, `autre` ; null pour
+    un type ajouté ; unique). La migration crée les cinq types de départ (bleu `#3a6fc9`, vert `#2e7d5b`, ocre `#8a5a00`,
+    violet `#6b3fa0`, ardoise `#5f6675`). Le code est la clé stable : le Top 7 compte `code = repetition`, la fabrique et
+    les jeux de données retrouvent les types par leur code (`EventTypeRepository::idForCode`). Pas d'index unique sur le
+    nom : la liste entière est écrite sous verrou, et deux noms s'échangent d'un seul envoi ;
+  - `places` (`Place`, migration `2026_12_05_100002`) : `name` (100, index unique `places_name_unique`), `address` (255),
+    `latitude` et `longitude` (`decimal(9,6)`, lues en nombres, `float`) ;
+  - `events` (migration `2026_12_05_100003`) : `uuid` (unique), `event_type_id` (obligatoire ; index
+    `(event_type_id, date_start)` à la place de `(type, date_start)`), `place_id`, `manager_id` (`nullOnDelete`),
+    `cancelled_at` ; `type` et `location` sont retirés. Chaque événement existant reçoit un UUID et le type de son code
+    (`autre` pour une valeur inconnue) ; son lieu saisi devient une entrée de la liste (espaces retirés, 100 caractères au
+    plus ; les formes qui ne diffèrent que par la casse ou les accents font un seul lieu, sous la première rencontrée ; un
+    lieu déjà dans la liste est repris). Son `down()` rend `type` (le code, `autre` pour un type ajouté) et `location` (le
+    nom du lieu) ; types et lieux restent ;
+  - `Event` : `HasUuids` (`uniqueIds()` = `['uuid']`), relations `type`, `place`, `manager` ; un événement créé sans type
+    devient un « Événement particulier » (`booted`), comme l'ancien défaut de la colonne ; `cancelled_at`, comme
+    `attendances_recorded_at`, n'est pas modifiable en masse. **Une insertion hors du modèle doit fournir `uuid` et
+    `event_type_id`.** L'enum `App\Enums\EventType` disparaît : `EventTypeCode` porte les codes, `App\Models\EventType` est
+    le modèle.
+- **Statut** (`Event::status`, `EventStatus` : `upcoming`, `ongoing`, `finished`, `cancelled`) : annulé si `cancelled_at` ;
+  à venir avant le début ; terminé après la fin (`date_end`, ou sans elle la fin du jour de l'événement à l'heure de la
+  chorale, `Event::endsAt`) ; en cours entre les deux.
+- **Routes des événements** (`EventPolicy` et droits de KAN-114, contrôlés sur la route avec la classe : 403 avant tout 404) :
+  - `GET /api/events?period=upcoming|past&type=&page=` (`ListEventsAction`, `ListEventsRequest`, trois rôles) : « À venir »
+    (par défaut) = les événements sans fin qui commencent à partir du jour de la chorale, et ceux dont la fin n'est pas
+    passée, par date de début puis identifiant (les événements en cours viennent donc d'abord) ; « Passés » = les autres,
+    du plus récent. Un événement annulé reste dans sa période. `type` : identifiant d'un type, masqué compris ; 20 par page
+    (`ValidatesPage`, `ListPageTest` : neuf routes) ; les liens des pages gardent la période et le type. Chaque ligne
+    (`EventResource`) : `id`, `uuid`, `name`, `type` (`{id, name, color, code, hidden}`), `date_start`, `date_end` (UTC),
+    `place` (`{id, name, address, latitude, longitude}` ou null), `status`, `cancelled_at`, `me.present` (vrai si le compte
+    connecté est présent, faux une fois les présences saisies sans lui, null avant la saisie). Nombre de requêtes constant ;
+  - `GET /api/events/{event}` (`GetEventAction`, `EventDetailResource`, trois rôles) : la ligne, plus `manager` (`{id,
+    uuid, first_name, last_name}` ou null), `subscriptions_count`, `attendances_recorded` et `can` (`update` et `cancel` :
+    droit « gérer les événements » ; `delete` : ce droit, et ni présence, ni inscription, ni paiement ;
+    `record_attendances` : droit « saisir les présences », événement non annulé dont le jour est arrivé). Jamais la liste
+    des inscrits ni les cotisations (KAN-119, KAN-120) ;
+  - `POST /api/events` (`CreateEventRequest`, 201) et `PUT /api/events/{event}` (`UpdateEventAction`,
+    `UpdateEventRequest`), droit « gérer les événements », règles communes dans `EventRequest` : `event_type_id`
+    (obligatoire, un type non masqué : 422 « Ce type d'événement n'existe pas ou a été masqué. » ; à la modification, le
+    type que porte l'événement reste accepté, même masqué), `name` (255), `date_start`, `date_end` (après le début),
+    `place_id` (un lieu de la liste), `manager_id` (un membre de la liste de saisie des présences : 422 « Le responsable
+    doit être un membre de la chorale. » ; à la modification, le responsable actuel reste accepté). À la création, sans
+    `manager_id`, le responsable est le créateur s'il est membre de la chorale (jamais le compte administrateur originel) ;
+    `null` : sans responsable. La modification est complète (un champ facultatif absent est effacé) et ne touche ni la
+    saisie des présences ni l'annulation. Réponse : la fiche. `type`, `location`, `need_payment` et `payment_amount` ne
+    sont plus lus ;
+  - `PUT /api/events/{event}/cancellation` (`SetEventCancellationAction`, `CancelEventRequest`, droit « gérer les
+    événements ») : `{cancelled: true|false}` (422 « Dites si l'événement est annulé ou non. »). Annulé une seconde fois,
+    il garde la date de la première annulation. Un événement annulé garde ses présences, inscriptions et paiements ; sa
+    liste de saisie reste lisible, mais l'enregistrement des présences répond 422 (« Cet événement est annulé : ses
+    présences ne se saisissent pas. ») ; il quitte « À saisir » et « À venir » de l'écran des présences et reste dans
+    « Déjà saisis ». Le pointage (`check-in`, retiré par KAN-119) ne le refuse pas. Réponse : la fiche ;
+  - `DELETE /api/events/{event}` (`DeleteEventAction`, droit « gérer les événements ») : 204 ; 422 (`event`, « Cet
+    événement a des présences, des inscriptions ou des paiements : annulez-le plutôt. ») sinon. Des présences saisies à
+    zéro présent ne bloquent pas : seules les lignes comptent.
+- **Types et lieux** (`EventTypeController`, `PlaceController`) :
+  - `GET /api/event-types` (trois rôles) : dans l'ordre ; `PUT /api/event-types` (`SaveEventTypesAction`,
+    `SaveEventTypesRequest`, `EventPolicy::manageSettings`, droit « gérer les événements ») : `types`, la liste complète
+    dans l'ordre (1 à 50), chacun `{id?, name, color, hidden}` ; un type sans `id` est ajouté ; un type existant absent :
+    422 (« Un type d'événement ne se supprime pas : masquez-le. ») ; la répétition masquée : 422 sur `types.{i}.hidden` ;
+    noms distincts sans casse ni accents (« Ce nom est déjà dans la liste. »), un `id` en double refusé (« Ce type
+    d'événement est en double. »). Les types sont verrouillés (`allForUpdate`) avant la lecture : deux enregistrements
+    passent l'un après l'autre. Réponse : la liste. **Piège** déjà relevé par KAN-107 : `validated()` reconstruit la liste
+    règle par règle (un type sans `id` arrive après les autres), `toDTOs()` trie par rang ;
+  - `GET /api/places` (trois rôles) : par nom sans casse ni accents (tri en PHP), chacun avec `events_count` ;
+    `POST /api/places` (201), `PUT` et `DELETE /api/places/{place}` (droit « gérer les événements » ; `{place}` limité à 18
+    chiffres ; lieu inconnu : 404 avant la validation, lu par `SavePlaceRequest`) : `name` (100, unique sans casse ni
+    accents : « Ce lieu existe déjà. » ; index unique en filet, course convertie en 422 par `SavePlaceAction`, seule la
+    violation de l'index du nom reconnue), `address` (255), `latitude` (-90 à 90) et `longitude` (-180 à 180) ensemble
+    (« Donnez la longitude avec la latitude. »), arrondies à six décimales ; modification complète. Supprimer un lieu qui
+    sert, même à un événement passé ou annulé : 422 (`place`, « Ce lieu sert à des événements : il ne se supprime pas. »).
+- **Adresses** : toutes les routes `/api/events/{event}` (fiche, modification, annulation, suppression, présences, pointage,
+  inscription, cotisations) prennent l'UUID (`whereUuid`), traduit par `Route::bind('event')` (`AppServiceProvider`,
+  `EventRepository::idForUuid`) comme pour les messes et les comptes : UUID inconnu, 0 puis 404 ; valeur qui n'est pas un
+  UUID, 0 sans requête ; le numéro donne un 404. **Toute nouvelle route qui nomme `{event}` doit garder `whereUuid` et lire
+  l'événement** (`EventAddressTest` les parcourt toutes, sauf l'inscription par un tiers et les cotisations, qui ne lisent
+  pas l'événement et seront remplacées par KAN-119 et KAN-120).
+- **Réponses existantes** : l'écran des présences (`attendance-overview`) donne `uuid`, `type` en objet et `place` (objet
+  ou null) au lieu de `location` ; son filtre `?type=` prend l'identifiant d'un type ; la liste de saisie
+  (`data.event.uuid`) et l'historique de présence (`uuid`, `type` en objet) portent l'UUID. Types et lieux des trois
+  groupes de l'écran des présences sont lus en une fois (`loadTypeAndPlace`) : sept requêtes quel que soit le nombre
+  d'événements.
+- **Verrous** : modification, annulation, suppression, saisie des présences et pointage verrouillent l'événement
+  (`findForUpdate`) ; création et modification verrouillent leur lieu en partage (`PlaceRepository::lockForEvent`,
+  `FOR SHARE`) : un lieu supprimé entre la validation et l'écriture donne un 422 sur `place_id` (« Ce lieu vient d'être
+  supprimé : choisissez-en un autre. ») plutôt qu'une erreur 500 sur la clé étrangère ; la suppression d'un lieu le
+  verrouille (`FOR UPDATE`) avant de chercher ses événements, sa modification aussi. Le responsable n'est pas verrouillé :
+  aucune route ne supprime de compte (`nullOnDelete` en filet).
+- Jeux de données : `EventReferenceSeeder` (types par leur code, lieux repris par leur nom) ; `EventFactory` (`ofType`,
+  `startingAt`, `at` pour le lieu, `recorded`, `cancelled`). Le script local `peupler-base-locale.php` (hors des repos) est
+  adapté.
+- Requêtes Bruno `events/*` : `types` (range `eventTypes` et `rehearsalTypeId`), `places`, `places-create` (range
+  `placeId`), `places-update`, `create` (range `eventUuid`), `list`, `show`, `update`, `attendance-overview`,
+  `attendances-get`, `attendances-put`, `cancellation`, `types-save`, `delete`, `places-delete` ; `me/attendances` et
+  `rankings/attendance` mises à jour.
+- **Vérifié** (branche `feature/kan-117-kan-118-evenements`) :
+  - tests : `EventListTest` (19 : deux périodes et leur ordre, fin du jour de la chorale à la seconde, événement qui finit
+    maintenant, annulé dans sa période, format exact d'une ligne, `me.present`, filtre par type masqué compris, 20 par page
+    et liens qui gardent les filtres, même heure, requêtes invalides, droits, requêtes constantes), `EventDetailTest`,
+    `CreateEventTest`, `UpdateEventTest`, `CancelEventTest`, `DeleteEventTest`, `EventAddressTest`, `EventTypesTest` (23),
+    `PlacesTest` (25), `EventReferencesMigrationTest` (4 : état d'avant, UUID, types et lieux repris avec espaces, casse,
+    accents et coupure à 100 caractères, lieu déjà listé repris, retour arrière puis migration rejouée), et les tests des
+    présences, de l'historique, du classement et des droits passés aux types et aux UUID ; verrous sous PostgreSQL ;
+  - suite complète sous SQLite (2027 réussis, 21 ignorés : verrous de PostgreSQL) et sous PostgreSQL (2048 réussis),
+    `vendor/bin/pint --test` ;
+  - base de dev : migrations jouées (52 événements repris : répétitions, messes, concerts et « Événement particulier » ;
+    3 lieux tirés des lieux saisis, 2 événements sans lieu) ; appels réels par
+    jetons d'essai (admin, membre ; supprimés ensuite) : types, lieux, liste « À venir » et « Passés » avec `me.present`,
+    lieu ajouté (coordonnées arrondies) puis doublon sans casse refusé, événement créé (responsable : le créateur), modifié
+    (responsable effacé), annulé, présences refusées avant le jour J, rétabli, lieu qui sert refusé à la suppression,
+    numéro de l'événement en 404, écran des présences filtré par type, types enregistrés tels quels, événement puis lieu
+    supprimés (204) ; le membre lit la liste, la fiche (`can` tout faux) et les lieux, et reçoit un 403 à la création, à la
+    suppression, aux types et aux lieux.
 - **Non vérifié** : la préprod (après la fusion).
 
 ### Animateurs d'une messe et Top 3 de l'animation (KAN-26)

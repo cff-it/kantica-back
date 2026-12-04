@@ -1,0 +1,33 @@
+meta {
+  name: delete
+  type: http
+  seq: 14
+}
+
+delete {
+  url: {{baseUrl}}/events/{{eventUuid}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("événement supprimé, ou refusé s'il a des présences", function () {
+    expect([204, 422]).to.include(res.status);
+    if (res.status === 422) {
+      expect(res.body.errors.event[0]).to.equal("Cet événement a des présences, des inscriptions ou des paiements : annulez-le plutôt.");
+    }
+  });
+}
+
+docs {
+  Suppression d'un événement (KAN-117), droit « gérer les événements » : 204 seulement s'il n'a ni présence, ni inscription,
+  ni paiement ; sinon 422, et il s'annule (`cancellation`). Après `attendances-put`, il a une présence : 422.
+}

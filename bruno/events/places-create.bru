@@ -1,0 +1,49 @@
+meta {
+  name: places-create
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/places
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "name": "Salle d'essai Bruno",
+    "address": "Faravohitra, Antananarivo",
+    "latitude": -18.9087,
+    "longitude": 47.5301
+  }
+}
+
+script:post-response {
+  if (res.status === 201) {
+    bru.setVar("placeId", res.body.data.id);
+  }
+}
+
+tests {
+  test("lieu ajouté", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.data.latitude).to.equal(-18.9087);
+    expect(res.body.data.events_count).to.equal(0);
+  });
+}
+
+docs {
+  Ajout d'un lieu (KAN-117), droit « gérer les événements » (403 sinon) : `name` obligatoire (100 caractères, unique sans casse
+  ni accents : 422 « Ce lieu existe déjà. », donc relancée telle quelle, la requête est refusée), `address` (255) et les
+  coordonnées GPS facultatives, `latitude` (-90 à 90) et `longitude` (-180 à 180) toujours ensemble, gardées à six décimales.
+  Range `placeId`.
+}

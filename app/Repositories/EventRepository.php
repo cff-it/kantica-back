@@ -2,25 +2,103 @@
 
 namespace App\Repositories;
 
-use App\Enums\EventType;
+use App\Enums\EventTypeCode;
 use App\Models\Event;
 use App\Models\EventCheck;
+use App\Models\EventPayment;
 use App\Models\EventSubscription;
+use App\Support\ChoirTime;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Str;
 
 class EventRepository
 {
-    public function all(): Collection
+    // Identifiant de l'événement dont l'adresse porte cet UUID (KAN-117), `null` si aucun ne le porte. Comme pour les messes :
+    // UUID rangés en minuscules, et une valeur qui n'est pas un UUID donne `null` sans requête (erreur 500 sous PostgreSQL)
+    public function idForUuid(string $uuid): ?int
     {
-        return Event::orderByDesc('date_start')->get();
+        if (!Str::isUuid($uuid)) {
+            return null;
+        }
+
+        $id = Event::query()->where('uuid', Str::lower($uuid))->value('id');
+
+        return $id === null ? null : (int) $id;
     }
 
-    public function findById(int $id): Event
+    /**
+     * Liste des événements (KAN-118), une page : « À venir » (`upcoming` : pas encore finis, donc en cours d'abord, puis du
+     * plus proche au plus lointain) ou « Passés » (`past` : finis, du plus récent au plus ancien). Un événement sans date
+     * de fin finit avec son jour, à l'heure de la chorale ; un événement annulé reste dans sa période. Chaque événement
+     * porte `present_me` : une présence du membre `$userId` existe.
+     */
+    public function paginateForList(string $period, ?int $typeId, int $userId, int $page, int $perPage): LengthAwarePaginator
     {
-        return Event::with(['subscriptions.user', 'payments', 'checks'])->findOrFail($id);
+        $startOfToday = ChoirTime::startOfToday();
+        $now = now();
+        $notFinished = fn (EloquentBuilder $events) => $events
+            ->where(fn (EloquentBuilder $open) => $open->whereNull('date_end')->where('date_start', '>=', $startOfToday))
+            ->orWhere(fn (EloquentBuilder $open) => $open->whereNotNull('date_end')->where('date_end', '>=', $now));
+
+        return $this->ofType($typeId)
+            ->with(['type', 'place',])
+            ->withExists(['checks as present_me' => fn (EloquentBuilder $checks) => $checks->where('user_id', $userId),])
+            ->when(
+                $period === 'upcoming',
+                fn (EloquentBuilder $events) => $events->where($notFinished)->orderBy('date_start')->orderBy('id'),
+                fn (EloquentBuilder $events) => $events->whereNot($notFinished)->orderByDesc('date_start')->orderByDesc('id'),
+            )
+            ->paginate($perPage, ['*',], 'page', $page)
+            // Les liens des pages gardent la période et le type, comme la liste des messes
+            ->withQueryString();
+    }
+
+    /**
+     * Fiche d'un événement (KAN-118) : type, lieu, responsable, nombre d'inscrits, la présence du membre `$userId`, et de
+     * quoi savoir s'il peut être supprimé (ni présence, ni inscription, ni paiement).
+     */
+    public function findForDetail(int $id, int $userId): Event
+    {
+        return Event::query()
+            ->with(['type', 'place', 'manager.firstnames',])
+            ->withCount('subscriptions')
+            ->withExists([
+                'checks as present_me' => fn (EloquentBuilder $checks) => $checks->where('user_id', $userId),
+                'checks as has_checks',
+                'payments as has_payments',
+            ])
+            ->findOrFail($id);
+    }
+
+    // Vrai si l'événement a des présences, des inscriptions ou des paiements : il ne se supprime pas, il s'annule (KAN-117)
+    public function hasRecords(int $id): bool
+    {
+        return EventCheck::query()->where('event_id', $id)->exists()
+            || EventSubscription::query()->where('event_id', $id)->exists()
+            || EventPayment::query()->where('event_id', $id)->exists();
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public function update(Event $event, array $attributes): void
+    {
+        $event->fill($attributes)->save();
+    }
+
+    // « Annuler l'événement » et son retour (KAN-117) : la date de la première annulation est gardée tant qu'il reste annulé
+    public function setCancelled(Event $event, bool $cancelled, Carbon $at): void
+    {
+        $event->cancelled_at = $cancelled ? ($event->cancelled_at ?? $at) : null;
+        $event->save();
+    }
+
+    public function delete(Event $event): void
+    {
+        $event->delete();
     }
 
     // L'événement seul, sans ses inscriptions, paiements ni présences (en-tête de la saisie des présences)
@@ -55,13 +133,15 @@ class EventRepository
      *
      * @return array{to_record: int, upcoming: int, recorded: int}
      */
-    public function overviewCounts(Carbon $endOfToday, ?EventType $type): array
+    public function overviewCounts(Carbon $endOfToday, ?int $typeId): array
     {
-        $row = $this->ofType($type)
+        $row = $this->ofType($typeId)
             ->toBase()
             ->selectRaw(
-                'COUNT(CASE WHEN attendances_recorded_at IS NULL AND date_start <= ? THEN 1 END) AS to_record, '
-                .'COUNT(CASE WHEN attendances_recorded_at IS NULL AND date_start > ? THEN 1 END) AS upcoming, '
+                'COUNT(CASE WHEN attendances_recorded_at IS NULL AND cancelled_at IS NULL AND date_start <= ? THEN 1 END) '
+                .'AS to_record, '
+                .'COUNT(CASE WHEN attendances_recorded_at IS NULL AND cancelled_at IS NULL AND date_start > ? THEN 1 END) '
+                .'AS upcoming, '
                 .'COUNT(attendances_recorded_at) AS recorded',
                 [$endOfToday, $endOfToday,],
             )
@@ -74,22 +154,25 @@ class EventRepository
         ];
     }
 
-    // « À saisir » : événements passés ou du jour sans saisie, du plus récent au plus ancien
-    public function toRecord(Carbon $endOfToday, ?EventType $type): Collection
+    // « À saisir » : événements passés ou du jour sans saisie, du plus récent au plus ancien ; un événement annulé n'a pas de
+    // présences à saisir (KAN-117)
+    public function toRecord(Carbon $endOfToday, ?int $typeId): Collection
     {
-        return $this->ofType($type)
+        return $this->ofType($typeId)
             ->whereNull('attendances_recorded_at')
+            ->whereNull('cancelled_at')
             ->where('date_start', '<=', $endOfToday)
             ->orderByDesc('date_start')
             ->orderByDesc('id')
             ->get();
     }
 
-    // « À venir » : les prochains événements sans saisie, du plus proche au plus lointain
-    public function upcoming(Carbon $endOfToday, ?EventType $type, int $limit): Collection
+    // « À venir » : les prochains événements sans saisie ni annulation, du plus proche au plus lointain
+    public function upcoming(Carbon $endOfToday, ?int $typeId, int $limit): Collection
     {
-        return $this->ofType($type)
+        return $this->ofType($typeId)
             ->whereNull('attendances_recorded_at')
+            ->whereNull('cancelled_at')
             ->where('date_start', '>', $endOfToday)
             ->orderBy('date_start')
             ->orderBy('id')
@@ -102,9 +185,9 @@ class EventRepository
      * de la liste de saisie (`$attendeeIds`), comme « 5 / 9 présents » : jamais au-dessus de l'effectif. Un seul comptage
      * SQL pour toute la page, pas de requête par événement.
      */
-    public function recorded(?EventType $type, int $page, int $perPage, EloquentBuilder $attendeeIds): Collection
+    public function recorded(?int $typeId, int $page, int $perPage, EloquentBuilder $attendeeIds): Collection
     {
-        return $this->ofType($type)
+        return $this->ofType($typeId)
             ->whereNotNull('attendances_recorded_at')
             ->withCount(['checks as present_count' => fn (EloquentBuilder $checks) => $checks->whereIn('user_id', $attendeeIds),])
             ->orderByDesc('date_start')
@@ -113,13 +196,19 @@ class EventRepository
             ->get();
     }
 
+    // Type et lieu de chaque événement des groupes de l'écran « Présences », en deux requêtes pour tous les groupes (KAN-117)
+    public function loadTypeAndPlace(Collection $events): void
+    {
+        $events->load(['type', 'place',]);
+    }
+
     /**
      * Historique de présence d'un membre (KAN-22) : les événements saisis de `$from` à `$until` (bornes comprises), du
      * plus récent au plus ancien, chacun avec `present` (une présence du membre existe). Une page.
      */
     public function paginateHistory(int $userId, Carbon $from, Carbon $until, int $page, int $perPage): LengthAwarePaginator
     {
-        return $this->history($userId, $from, $until)->paginate($perPage, ['*'], 'page', $page);
+        return $this->history($userId, $from, $until)->with('type')->paginate($perPage, ['*'], 'page', $page);
     }
 
     // Les `$limit` derniers événements de l'historique (résumé « 8/10 ») : l'identifiant et `present` suffisent
@@ -151,8 +240,9 @@ class EventRepository
     {
         return EventCheck::query()
             ->join('events', 'events.id', '=', 'event_checks.event_id')
+            ->join('event_types', 'event_types.id', '=', 'events.event_type_id')
             ->where('event_checks.user_id', $userId)
-            ->where('events.type', EventType::Repetition->value)
+            ->where('event_types.code', EventTypeCode::Repetition->value)
             ->whereBetween('events.date_start', [$since, $until,])
             ->count();
     }
@@ -171,9 +261,9 @@ class EventRepository
             ->orderByDesc('id');
     }
 
-    private function ofType(?EventType $type): EloquentBuilder
+    private function ofType(?int $typeId): EloquentBuilder
     {
-        return Event::query()->when($type, fn (EloquentBuilder $query) => $query->where('type', $type->value));
+        return Event::query()->when($typeId !== null, fn (EloquentBuilder $query) => $query->where('event_type_id', $typeId));
     }
 
     public function findSubscription(int $eventId, int $userId): ?EventSubscription

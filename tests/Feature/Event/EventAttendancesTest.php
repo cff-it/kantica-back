@@ -44,7 +44,7 @@ class EventAttendancesTest extends TestCase
         $this->markPresent($event, $rasoanaivo);
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $response = $this->getJson("/api/events/{$event->id}/attendances")
+        $response = $this->getJson("/api/events/{$event->uuid}/attendances")
             ->assertOk()
             ->assertJsonPath('data.event.id', $event->id)
             ->assertJsonPath('data.event.name', 'Répétition')
@@ -71,7 +71,7 @@ class EventAttendancesTest extends TestCase
         $this->member('Rasoanaivo', 'Hanta');
         Sanctum::actingAs($this->userWithRole(RoleName::Admin));
 
-        $this->getJson("/api/events/{$event->id}/attendances")
+        $this->getJson("/api/events/{$event->uuid}/attendances")
             ->assertOk()
             ->assertJsonPath('data.total_count', 2);
     }
@@ -83,7 +83,7 @@ class EventAttendancesTest extends TestCase
         $this->member('Andria', 'Tiana');
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $response = $this->getJson("/api/events/{$event->id}/attendances")
+        $response = $this->getJson("/api/events/{$event->uuid}/attendances")
             ->assertOk()
             ->assertJsonPath('data.present_count', 0)
             ->assertJsonPath('data.total_count', 3);
@@ -101,7 +101,7 @@ class EventAttendancesTest extends TestCase
         User::factory()->create(['mail' => 'root@example.com', 'last_name' => 'Root',])->assignRole(RoleName::Admin->value);
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $response = $this->getJson("/api/events/{$event->id}/attendances")
+        $response = $this->getJson("/api/events/{$event->uuid}/attendances")
             ->assertOk()
             ->assertJsonPath('data.total_count', 3);
 
@@ -116,7 +116,7 @@ class EventAttendancesTest extends TestCase
         $member = $this->member('Rasoanaivo', 'Hanta', null);
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $response = $this->getJson("/api/events/{$event->id}/attendances")->assertOk();
+        $response = $this->getJson("/api/events/{$event->uuid}/attendances")->assertOk();
 
         $row = collect($response->json('data.members'))->firstWhere('id', $member->id);
         $this->assertSame('Rasoanaivo', $row['last_name']);
@@ -135,7 +135,7 @@ class EventAttendancesTest extends TestCase
         $this->markPresent($other, $listed);
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->getJson("/api/events/{$event->id}/attendances")
+        $this->getJson("/api/events/{$event->uuid}/attendances")
             ->assertOk()
             ->assertJsonPath('data.present_count', 1)
             ->assertJsonPath('data.total_count', 2);
@@ -146,26 +146,26 @@ class EventAttendancesTest extends TestCase
         $event = $this->event();
 
         Sanctum::actingAs($this->userWithRole(RoleName::Member));
-        $this->getJson("/api/events/{$event->id}/attendances")->assertForbidden();
+        $this->getJson("/api/events/{$event->uuid}/attendances")->assertForbidden();
 
         Sanctum::actingAs(User::factory()->create());
-        $this->getJson("/api/events/{$event->id}/attendances")->assertForbidden();
+        $this->getJson("/api/events/{$event->uuid}/attendances")->assertForbidden();
     }
 
     public function test_a_guest_cannot_read_the_attendances(): void
     {
         $event = $this->event();
 
-        $this->getJson("/api/events/{$event->id}/attendances")->assertUnauthorized();
+        $this->getJson("/api/events/{$event->uuid}/attendances")->assertUnauthorized();
     }
 
     public function test_an_unknown_event_gives_a_404_to_a_secretary_and_a_403_to_a_member(): void
     {
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
-        $this->getJson('/api/events/9999/attendances')->assertNotFound();
+        $this->getJson('/api/events/9b2d5b8e-1c3f-4d5a-8e6f-000000009999/attendances')->assertNotFound();
 
         Sanctum::actingAs($this->userWithRole(RoleName::Member));
-        $this->getJson('/api/events/9999/attendances')->assertForbidden();
+        $this->getJson('/api/events/9b2d5b8e-1c3f-4d5a-8e6f-000000009999/attendances')->assertForbidden();
     }
 
     public function test_a_non_numeric_or_too_large_event_identifier_gives_a_404(): void
@@ -189,7 +189,7 @@ class EventAttendancesTest extends TestCase
         $this->markPresent($other, $hanta);
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => [$hanta->id, $tiana->id,],])
+        $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [$hanta->id, $tiana->id,],])
             ->assertOk()
             ->assertJsonPath('data.present_count', 2)
             ->assertJsonPath('data.total_count', 4);
@@ -206,7 +206,7 @@ class EventAttendancesTest extends TestCase
         $hanta = $this->member('Rasoanaivo', 'Hanta');
         Sanctum::actingAs($this->userWithRole(RoleName::Admin));
 
-        $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => [$hanta->id,],])
+        $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [$hanta->id,],])
             ->assertOk()
             ->assertJsonPath('data.present_count', 1);
 
@@ -220,7 +220,7 @@ class EventAttendancesTest extends TestCase
         $rasoanaivo = $this->member('Rasoanaivo', 'Hanta');
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $response = $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => [$rasoanaivo->id,],])
+        $response = $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [$rasoanaivo->id,],])
             ->assertOk()
             ->assertJsonPath('data.event.id', $event->id);
 
@@ -240,7 +240,7 @@ class EventAttendancesTest extends TestCase
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         // Hanta est décochée, Mina cochée, Tiana reste présente
-        $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => [$tiana->id, $mina->id,],])
+        $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [$tiana->id, $mina->id,],])
             ->assertOk()
             ->assertJsonPath('data.present_count', 2);
 
@@ -259,10 +259,10 @@ class EventAttendancesTest extends TestCase
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $payload = ['present_member_ids' => [$hanta->id, $tiana->id,],];
 
-        $this->putJson("/api/events/{$event->id}/attendances", $payload)->assertOk();
+        $this->putJson("/api/events/{$event->uuid}/attendances", $payload)->assertOk();
         $rows = EventCheck::where('event_id', $event->id)->orderBy('id')->get(['id', 'user_id', 'date_in',])->toArray();
 
-        $this->putJson("/api/events/{$event->id}/attendances", $payload)
+        $this->putJson("/api/events/{$event->uuid}/attendances", $payload)
             ->assertOk()
             ->assertJsonPath('data.present_count', 2);
 
@@ -278,7 +278,7 @@ class EventAttendancesTest extends TestCase
         $this->markPresent($other, $hanta);
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => [],])
+        $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [],])
             ->assertOk()
             ->assertJsonPath('data.present_count', 0);
 
@@ -295,7 +295,7 @@ class EventAttendancesTest extends TestCase
         $this->markPresent($event, $root);
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => [$hanta->id,],])->assertOk();
+        $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [$hanta->id,],])->assertOk();
 
         $this->assertEqualsCanonicalizing([$hanta->id, $root->id,], $this->presentIds($event));
     }
@@ -306,7 +306,7 @@ class EventAttendancesTest extends TestCase
         $hanta = $this->member('Rasoanaivo', 'Hanta');
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => [$hanta->id, 99999,],])
+        $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [$hanta->id, 99999,],])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['present_member_ids',]);
 
@@ -319,14 +319,14 @@ class EventAttendancesTest extends TestCase
         $pending = $this->member('Andria', 'Tiana', 'T', UserStatus::Pending);
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $response = $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => [$pending->id,],])
+        $response = $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [$pending->id,],])
             ->assertOk()
             ->assertJsonPath('data.present_count', 1);
 
         $this->assertTrue(collect($response->json('data.members'))->firstWhere('id', $pending->id)['present']);
         $this->assertSame([$pending->id,], $this->presentIds($event));
 
-        $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => [],])->assertOk();
+        $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [],])->assertOk();
 
         $this->assertSame([], $this->presentIds($event));
     }
@@ -338,7 +338,7 @@ class EventAttendancesTest extends TestCase
         $root = User::factory()->create(['mail' => 'root@example.com',]);
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => [$root->id,],])
+        $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [$root->id,],])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['present_member_ids',]);
 
@@ -351,7 +351,7 @@ class EventAttendancesTest extends TestCase
         $hanta = $this->member('Rasoanaivo', 'Hanta');
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => [$hanta->id, $hanta->id,],])
+        $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [$hanta->id, $hanta->id,],])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['present_member_ids.0', 'present_member_ids.1',]);
 
@@ -365,7 +365,7 @@ class EventAttendancesTest extends TestCase
         $this->member('Rasoanaivo', 'Hanta');
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->putJson("/api/events/{$event->id}/attendances", $payload)
+        $this->putJson("/api/events/{$event->uuid}/attendances", $payload)
             ->assertUnprocessable()
             ->assertJsonValidationErrors([$errorKey,]);
 
@@ -396,7 +396,7 @@ class EventAttendancesTest extends TestCase
         $hanta = $this->member('Rasoanaivo', 'Hanta');
         Sanctum::actingAs($this->userWithRole(RoleName::Member));
 
-        $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => [$hanta->id,],])
+        $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [$hanta->id,],])
             ->assertForbidden();
 
         $this->assertSame([], $this->presentIds($event));
@@ -406,7 +406,7 @@ class EventAttendancesTest extends TestCase
     {
         $event = $this->event();
 
-        $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => [],])->assertUnauthorized();
+        $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [],])->assertUnauthorized();
     }
 
     public function test_recording_on_an_unknown_event_gives_a_404_to_a_secretary_and_a_403_to_a_member(): void
@@ -414,10 +414,10 @@ class EventAttendancesTest extends TestCase
         $hanta = $this->member('Rasoanaivo', 'Hanta');
 
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
-        $this->putJson('/api/events/9999/attendances', ['present_member_ids' => [$hanta->id,],])->assertNotFound();
+        $this->putJson('/api/events/9b2d5b8e-1c3f-4d5a-8e6f-000000009999/attendances', ['present_member_ids' => [$hanta->id,],])->assertNotFound();
 
         Sanctum::actingAs($this->userWithRole(RoleName::Member));
-        $this->putJson('/api/events/9999/attendances', ['present_member_ids' => [$hanta->id,],])->assertForbidden();
+        $this->putJson('/api/events/9b2d5b8e-1c3f-4d5a-8e6f-000000009999/attendances', ['present_member_ids' => [$hanta->id,],])->assertForbidden();
     }
 
     public function test_recording_locks_the_event_row_on_postgresql(): void
@@ -434,7 +434,7 @@ class EventAttendancesTest extends TestCase
             $queries[] = $query->sql;
         });
 
-        $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => [$hanta->id,],])->assertOk();
+        $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [$hanta->id,],])->assertOk();
 
         $this->assertNotEmpty(array_filter($queries, fn (string $sql) => str_contains(strtolower($sql), 'for update')));
     }
@@ -458,7 +458,7 @@ class EventAttendancesTest extends TestCase
         });
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => [$hanta->id,],])
+        $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [$hanta->id,],])
             ->assertOk()
             ->assertJsonPath('data.present_count', 1);
 

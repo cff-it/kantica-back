@@ -3,24 +3,26 @@
 namespace App\Policies;
 
 use App\Enums\PermissionName;
+use App\Enums\RoleName;
 use App\Models\Event;
 use App\Models\User;
 use App\Services\UserRightsService;
 
-// Événements : lecture pour tout compte validé ; le reste suit les droits (KAN-114). Les routes appellent la Policy avec la
-// classe, sans événement : le refus 403 passe avant tout 404
+// Événements : lecture pour tout membre (un des trois rôles, comme le répertoire : KAN-118) ; le reste suit les droits
+// (KAN-114). Les routes appellent la Policy avec la classe, sans événement : le refus 403 passe avant tout 404
 class EventPolicy
 {
     public function __construct(private readonly UserRightsService $rights) {}
 
+    // Liste, fiche, types et lieux (KAN-118) : avant, `GET /api/events` ne contrôlait rien
     public function viewAny(User $user): bool
     {
-        return true;
+        return $user->hasRole([RoleName::Admin->value, RoleName::Bureau->value, RoleName::Member->value,]);
     }
 
-    public function view(User $user, Event $event): bool
+    public function view(User $user, ?Event $event = null): bool
     {
-        return true;
+        return $this->viewAny($user);
     }
 
     // Création d'un événement (KAN-12, formulaire « Nouvel événement ») : droit « gérer les événements » (KAN-114 ; avant,
@@ -30,14 +32,20 @@ class EventPolicy
         return $this->rights->has($user, PermissionName::ManageEvents);
     }
 
-    // Modification et suppression : aucune route encore (lot 8), même droit. Le rôle « responsable », cité ici auparavant,
-    // n'a jamais existé
+    // Modification, annulation et suppression (KAN-117) : même droit. Le responsable d'un événement ne le modifie qu'avec ce
+    // droit (décision du cadrage du lot 8)
     public function update(User $user, ?Event $event = null): bool
     {
         return $this->rights->has($user, PermissionName::ManageEvents);
     }
 
     public function delete(User $user, ?Event $event = null): bool
+    {
+        return $this->rights->has($user, PermissionName::ManageEvents);
+    }
+
+    // « Réglages des événements » (KAN-117) : types d'événements et lieux, avec le droit « gérer les événements »
+    public function manageSettings(User $user): bool
     {
         return $this->rights->has($user, PermissionName::ManageEvents);
     }
