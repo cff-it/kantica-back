@@ -46,9 +46,9 @@ final class MassProgramBuilder
             // Le refrain du psaume, quand il n'a pas de chant projeté ; puis le texte d'un élément coché « Projeter », après son
             // chant s'il en a un : calculé à un seul endroit, avec ou sans strophe cochée (revue de la PR)
             $refrainSlides = $songSlides === [] && $part->reading === MassReading::Psalm
-                ? self::textSlides($part, $part->label.' · Refrain', $part->title)
+                ? self::textSlides($part, 'refrain', $part->label.' · Refrain', $part->title)
                 : [];
-            $textSlides = self::projectsText($part) ? self::textSlides($part, $part->label, $part->text) : [];
+            $textSlides = self::projectsText($part) ? self::textSlides($part, 'text', $part->label, $part->text) : [];
             $partSlides = [...$songSlides, ...$refrainSlides, ...$textSlides,];
 
             $parts[] = new MassProgramPartDTO(
@@ -105,11 +105,11 @@ final class MassProgramBuilder
 
     /**
      * Un texte (refrain du psaume, annonce, prière) découpé comme des paroles, sous un surtitre ; aucun texte : aucune
-     * diapositive
+     * diapositive. `$source` (« refrain » ou « text ») et le rang de la page font la source de chaque diapositive (KAN-124)
      *
      * @return list<MassProgramSlideDTO>
      */
-    private static function textSlides(MassPart $part, string $label, ?string $text): array
+    private static function textSlides(MassPart $part, string $source, string $label, ?string $text): array
     {
         if ($text === null || trim($text) === '') {
             return [];
@@ -117,12 +117,13 @@ final class MassProgramBuilder
 
         $layout = SlideLyrics::paginate($text);
 
-        return array_map(fn (array $lines) => new MassProgramSlideDTO(
+        return array_map(fn (array $lines, int $page) => new MassProgramSlideDTO(
             partId: $part->id,
             label: $label,
             lines: $lines,
             fontSize: $layout['size'],
-        ), $layout['pages']);
+            sourceKey: $source.':'.($page + 1),
+        ), $layout['pages'], array_keys($layout['pages']));
     }
 
     /**
@@ -135,8 +136,12 @@ final class MassProgramBuilder
         $byId = $sections->keyBy('id');
         $partName = $part->label;
         $slides = [];
+        // Rang de chaque strophe dans l'ordre de chant, cochée ou non (KAN-124) : décocher le 1er refrain ne fait pas passer
+        // les retouches du 2e sur un autre
+        $occurrences = [];
 
         foreach ($massSong->sections as $item) {
+            $occurrence = $occurrences[$item->song_section_id] = ($occurrences[$item->song_section_id] ?? 0) + 1;
             $section = $byId->get($item->song_section_id);
 
             if (!$item->selected || $section === null) {
@@ -148,12 +153,13 @@ final class MassProgramBuilder
             $label = $sections->count() === 1 ? $partName : $partName.' · '.$labels[$section->id];
             $layout = SlideLyrics::paginate($section->lyrics);
 
-            foreach ($layout['pages'] as $lines) {
+            foreach ($layout['pages'] as $page => $lines) {
                 $slides[] = new MassProgramSlideDTO(
                     partId: $part->id,
                     label: $label,
                     lines: $lines,
                     fontSize: $layout['size'],
+                    sourceKey: 'song:'.$section->id.':'.$occurrence.':'.($page + 1),
                 );
             }
         }

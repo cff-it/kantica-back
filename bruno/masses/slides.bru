@@ -1,0 +1,54 @@
+meta {
+  name: slides
+  type: http
+  seq: 19
+}
+
+get {
+  url: {{baseUrl}}/masses/{{massUuid}}/slides
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.data.length > 0) {
+    bru.setVar("slideUuid", res.body.data[0].uuid);
+  }
+}
+
+tests {
+  test("diapositives enregistrées, dans l'ordre du diaporama", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data).to.be.an("array");
+    res.body.data.forEach((slide) => {
+      expect(slide).to.have.all.keys("uuid", "origin", "part_id", "retouched", "status", "objects");
+      expect(["generated", "added"]).to.include(slide.origin);
+    });
+  });
+}
+
+docs {
+  Diapositives enregistrées d'une messe (KAN-124, écran « Diapositives ») : droit « modifier les messes » (403 sinon, avant
+  tout 404). Lancer d'abord `create`, `assign-song` et `section-order`. Range l'UUID de la 1re diapositive dans `slideUuid`,
+  pour `slides-refresh`, `slides-keep` et `slides-delete`.
+
+  - Au premier appel, les diapositives sont **générées** d'après le programme (`program`) et enregistrées ; ensuite, chaque
+    appel les accorde à la messe : une diapositive générée non retouchée suit son chant ou son texte, une retouchée n'est
+    jamais changée (`status` : `outdated` si la messe a changé ce qu'elle montre, `removed` si sa source a quitté la messe),
+    une diapositive ajoutée reste derrière celle qu'elle suit. Une diapositive générée supprimée ne revient pas
+  - Chaque diapositive : `uuid`, `origin` (`generated` ou `added`), `part_id` (élément de la messe, `null` pour une
+    diapositive ajoutée), `retouched`, `status` (`null`, `outdated`, `removed`) et `objects`, ses objets dans l'ordre
+    d'empilement (le premier dessous), en pixels d'une diapositive de 1280 × 720 : une zone de texte a `id`, `type`
+    (`text`), `x`, `y`, `width`, `height`, `text` (lignes séparées par `\n`), `font` (`Cormorant Garamond` ou
+    `Source Sans 3`), `size` (points), `bold`, `italic`, `color` (`#rrggbb`), `align`, `uppercase`, `letter_spacing`
+    (points), `line_height`
+  - Une diapositive générée a deux objets : le surtitre (`label`) et les paroles (`lyrics`), au gabarit du PPTX
+}

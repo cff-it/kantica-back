@@ -1,0 +1,39 @@
+meta {
+  name: slides-keep
+  type: http
+  seq: 21
+}
+
+post {
+  url: {{baseUrl}}/masses/{{massUuid}}/slides/{{slideUuid}}/keep
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("plus rien n'attend sur la diapositive", function () {
+    expect(res.status).to.equal(200);
+    const slide = res.body.data.find((item) => item.uuid === bru.getVar("slideUuid"));
+    expect(slide.status).to.equal(null);
+  });
+}
+
+docs {
+  « Garder mes retouches » ou « Garder » (KAN-124) : droit « modifier les messes ». Lancer d'abord `slides`, qui range
+  `slideUuid`.
+
+  - Diapositive `outdated` (retouchée, la messe a changé) : elle garde ses retouches, et ne redevient « À mettre à jour »
+    que si la messe change encore
+  - Diapositive `removed` (sa source a quitté la messe) : elle reste, comme une diapositive ajoutée à la main (`origin`
+    `added`)
+  - Sans rien en attente : rien ne change. Diapositive inconnue, supprimée ou d'une autre messe : 404. Réponse : toutes les
+    diapositives de la messe
+}
