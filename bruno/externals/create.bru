@@ -1,0 +1,52 @@
+meta {
+  name: create
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/externals
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "last_name": "Rasoanaivo",
+    "first_name": "Élie",
+    "type": "family",
+    "member_id": {{memberId}},
+    "phone": "+261341234567"
+  }
+}
+
+script:post-response {
+  if (res.status === 201) {
+    bru.setVar("externalId", res.body.data.id);
+  }
+}
+
+tests {
+  test("externe ajouté, rattaché au membre", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.data.type).to.equal("family");
+    expect(res.body.data.member.id).to.equal(bru.getVar("memberId"));
+  });
+}
+
+docs {
+  Ajout d'un externe (KAN-115), droit « gérer les membres ». `last_name` (100 caractères) et `type` (`family`, `guest`,
+  `musician`) obligatoires ; `first_name` (100), `member_id` (identifiant du compte du membre de rattachement, actif ou en
+  attente, jamais le compte administrateur originel : 422 « Le membre de rattachement n'existe pas ou ne fait pas partie de la
+  chorale. ») et `phone` (30 caractères) facultatifs. Ni adresse mail, ni mot de passe, ni pupitre : ces clés sont ignorées.
+  Lancer d'abord `auth/register` (range `memberId`), puis `auth/login` avec un compte du bureau ou un admin. Range `externalId`
+  pour les requêtes suivantes.
+}

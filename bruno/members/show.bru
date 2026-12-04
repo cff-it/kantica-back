@@ -29,6 +29,9 @@ tests {
     expect(res.body.data.profile).to.have.property("birth_date");
     expect(res.body.data.profile.baptism).to.have.property("date");
     expect(res.body.data.profile.emergency_contact.relationships).to.be.an("array");
+    // Commissions (KAN-114) et externes rattachés au membre (KAN-115)
+    expect(res.body.data.commissions).to.be.an("array");
+    expect(res.body.data.externals).to.be.an("array");
   });
 }
 
@@ -40,6 +43,9 @@ docs {
   Lancer d'abord `login-secretary` (token `secretaryToken`) et `auth/register` (`memberUuid` pour l'adresse, `memberId` pour le test).
   Le token doit appartenir à un compte actif et vérifié ayant le rôle `bureau` ou `admin` (403 sinon, même pour sa propre fiche :
   un membre passe par `me/profile-get`).
+
+  `commissions` (KAN-114) : `[{id, name}]`, par nom ; `externals` (KAN-115) : les externes rattachés au membre,
+  `[{id, last_name, first_name, type, phone}]`, par nom puis prénom (voir le dossier `externals`).
 
   Le bouton « Valider » de la fiche appelle `members/validate`.
   L'email (`data.profile.contact_mail`) est celui du compte.

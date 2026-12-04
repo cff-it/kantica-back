@@ -12,9 +12,9 @@ use Tests\TestCase;
 
 // Paramètre `page` des listes paginées (trait ValidatesPage) : mêmes bornes et mêmes messages partout. Relevé par la
 // revue des correctifs de pagination : la borne était recopiée dans chaque FormRequest, et `page=abc` n'avait pas le même
-// message selon la route. Sept routes : les quatre listes, l'écran de choix de l'événement des présences (KAN-12), dont
-// seul le groupe « Déjà saisis » (`data.recorded`) est paginé, la liste des messes (KAN-21) et l'historique de présence
-// (KAN-22)
+// message selon la route. Huit routes : les quatre listes, l'écran de choix de l'événement des présences (KAN-12), dont
+// seul le groupe « Déjà saisis » (`data.recorded`) est paginé, la liste des messes (KAN-21), l'historique de présence
+// (KAN-22) et la liste des externes (KAN-115)
 class ListPageTest extends TestCase
 {
     use RefreshDatabase;
@@ -63,6 +63,7 @@ class ListPageTest extends TestCase
             'choix de l\'événement (saisis)' => ['/api/events/attendance-overview', 'data.recorded',],
             'messes'                       => ['/api/masses',],
             'historique de présence'       => ['/api/me/attendances',],
+            'externes'                     => ['/api/externals',],
         ];
     }
 }

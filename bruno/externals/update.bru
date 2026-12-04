@@ -1,0 +1,41 @@
+meta {
+  name: update
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{baseUrl}}/externals/{{externalId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "last_name": "Rasoanaivo",
+    "first_name": "Élie",
+    "type": "guest"
+  }
+}
+
+tests {
+  test("fiche de l'externe remplacée : rattachement et téléphone effacés", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.type).to.equal("guest");
+    expect(res.body.data.member).to.equal(null);
+    expect(res.body.data.phone).to.equal(null);
+  });
+}
+
+docs {
+  Modification d'un externe (KAN-115) : toute sa fiche est remplacée, mêmes champs et mêmes règles que l'ajout ; un champ
+  facultatif absent ou vide est effacé. Externe inconnu : 404, avant la validation. Lancer d'abord `externals/create`.
+}

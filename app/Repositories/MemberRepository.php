@@ -44,6 +44,14 @@ class MemberRepository
         return $this->attendees()->select('id');
     }
 
+    // Vrai si le compte est dans la liste de saisie des présences, qu'il garde verrouillé en partage jusqu'à la fin de la
+    // transaction : rattacher un externe à un membre (KAN-115) n'attend que les écritures sur ce compte, et la suppression du
+    // compte attend que l'externe soit écrit
+    public function lockAttendeeForShare(int $id): bool
+    {
+        return $this->attendees()->whereKey($id)->sharedLock()->value('id') !== null;
+    }
+
     // Effectif de la liste de saisie (« 8 / 9 présents »)
     public function countAttendees(): int
     {

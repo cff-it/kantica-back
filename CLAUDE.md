@@ -188,7 +188,7 @@ public function toDTO(): CheckInDTO
 | **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=` ; KAN-96 : `?libretto=`, tri par page, un nombre seul trouve la page ; KAN-98 : noms usuels cherchés, `matched_alias` ; KAN-99 : `?mass_setting=` ; KAN-101 : recherche en SQL dans tout le chant, `match` ; KAN-102 : `categories[]`, `with_score`, `with_video` ; KAN-108 : `suggest_category`, `suggest_season`, `suggested`), `RefreshSongSearchAction` (`app:refresh-song-search`, KAN-101), `ListMassSettingsAction`, `ShowMassSettingAction`, `CreateMassSettingAction`, `UpdateMassSettingAction`, `DeleteMassSettingAction` (`/api/mass-settings`, KAN-99 : messes chantées), `StoreSongScoreAction`, `UpdateSongScoreAction`, `DeleteSongScoreAction`, `OpenSongScoreAction` (partitions, KAN-100), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ListLibrettiAction`, `CreateLibrettoAction`, `UpdateLibrettoAction`, `DeleteLibrettoAction` (`/api/libretti`, KAN-96 : livrets et page d'un chant dans chacun), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
 | **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `ListMassStructureAction` et `UpdateMassStructureAction` (`GET` et `PUT /api/mass-structure`, KAN-107 : structure des messes de la chorale, recopiée par chaque nouvelle messe), `ShowChoirSettingsAction` et `UpdateChoirSettingsAction` (`GET` et `PATCH /api/choir-settings`, KAN-106 : heure habituelle des messes ; création et duplication reçoivent aussi l'heure et « Messe dominicale »), `FetchMassReadingsAction` (`POST /api/masses/{mass}/readings`, KAN-109 : lectures du jour de l'AELF, aussi récupérées à la création et à la duplication) et `ShowLiturgicalDayAction` (`GET /api/liturgical-days/{date}`, KAN-109 : nom du jour proposé), éléments d'une messe : `AddMassPartAction`, `UpdateMassPartAction`, `RemoveMassPartAction`, `SetMassPartOrderAction` (`POST /api/masses/{mass}/parts`, `PUT` et `DELETE …/parts/{part}`, `PUT …/parts/order`, KAN-107), `SetMassStatusAction` (`PUT /api/masses/{mass}/status`, KAN-110 : statut du programme, qui remplace le partage de KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{uuid}` et `/parts/{part}`, sans connexion, KAN-11, par UUID depuis KAN-105), `ResolveLegacyMassLinkAction` (`GET /api/public/masses/{token}` : ancien lien de partage vers l'UUID, KAN-105) ; toutes les routes `/api/masses/{mass}` désignent la messe par son UUID (KAN-105), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) (tous les éléments depuis KAN-112 : refrain du psaume, annonces et prières cochées « Projeter ») |
 | **Préférences** | `ShowPreferencesAction`, `UpdatePreferencesAction` (`GET` et `PATCH /api/me/preferences`, KAN-103 : informations de la liste du répertoire, thème, taille du texte des paroles) |
-| **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : pupitre seul, 422 sans fiche, type de voix effacé si le pupitre change ; KAN-116 : `type`), `ValidateMemberAction` (`POST /api/members/{member}/validate`) ; `{member}` et `{user}` sont l'UUID du compte, rôle « Bureau » au lieu de « Secrétaire » (KAN-113) ; commissions et droits (KAN-114) : `ListCommissionsAction`, `CreateCommissionAction`, `UpdateCommissionAction`, `DeleteCommissionAction`, `SetCommissionMembersAction`, `SetCommissionRightsAction` (`/api/commissions`), `ListRoleRightsAction`, `SetRoleRightsAction` (`/api/roles`), `ShowCurrentUserAction` (`GET /api/me` avec `rights`) ; types de voix de chaque pupitre (KAN-116) : `ListVoiceTypesAction`, `CreateVoiceTypeAction`, `UpdateVoiceTypeAction`, `DeleteVoiceTypeAction` (`/api/voice-types`) |
+| **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : pupitre seul, 422 sans fiche, type de voix effacé si le pupitre change ; KAN-116 : `type`), `ValidateMemberAction` (`POST /api/members/{member}/validate`) ; `{member}` et `{user}` sont l'UUID du compte, rôle « Bureau » au lieu de « Secrétaire » (KAN-113) ; commissions et droits (KAN-114) : `ListCommissionsAction`, `CreateCommissionAction`, `UpdateCommissionAction`, `DeleteCommissionAction`, `SetCommissionMembersAction`, `SetCommissionRightsAction` (`/api/commissions`), `ListRoleRightsAction`, `SetRoleRightsAction` (`/api/roles`), `ShowCurrentUserAction` (`GET /api/me` avec `rights`) ; types de voix de chaque pupitre (KAN-116) : `ListVoiceTypesAction`, `CreateVoiceTypeAction`, `UpdateVoiceTypeAction`, `DeleteVoiceTypeAction` (`/api/voice-types`) ; externes (KAN-115 : famille, invités, musiciens, sans compte) : `ListExternalsAction`, `CreateExternalAction`, `UpdateExternalAction`, `DeleteExternalAction` (`/api/externals`) |
 | **Événements** | `CreateEventAction` (`POST /api/events`, KAN-12 : type, intitulé, date, lieu, Secrétaire et Admin), `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté) |
 | **Classements** | `GetAttendanceRankingAction` (`GET /api/rankings/attendance`, KAN-3 : Top 7 de la présence depuis janvier 2023), `GetAnimationRankingAction` (`GET /api/rankings/animation`, KAN-26 : Top 3 de l'animation), `BuildRankingAction` (rangs et départage, commun aux classements), `SetMassAnimatorsAction` (`PUT /api/masses/{mass}/animators`, KAN-26 : animateurs d'une messe) |
 | **Paiements** | `CreateEventPayment`, `RecordUserPayment` |
@@ -441,6 +441,59 @@ public function toDTO(): CheckInDTO
     dans un autre pupitre ; renommage ; type inconnu 404 ; pupitre et type attribués (fiche et liste montrent le type), type
     d'un autre pupitre refusé sur `type` ; `members_count` ; suppression, la fiche garde son pupitre sans type ; `voice`
     ignoré sur `/api/me/profile` ; export CSV (« Pupitre », « Type de voix ») et PDF ; modèle d'import (en-tête « Pupitre »).
+- **Non vérifié** : la préprod Railway (après la fusion).
+
+### Externes (KAN-115, lot 7)
+
+- Décisions du cadrage du lot 7 (4 décembre 2026) : un **externe** est une personne de l'entourage de la chorale qui n'en est
+  pas membre (famille d'un membre, invité, musicien), **sans compte, ni mot de passe, ni pupitre**. Mot « Externe » ; **nom et
+  type** (Famille, Invité, Musicien) obligatoires ; **prénom, membre de rattachement et téléphone** facultatifs ; pas d'adresse
+  mail. Gérés par qui gère les membres ; listés dans l'onglet Membres et sur la fiche du membre de rattachement ; choisis dans
+  les inscriptions et les présences au lot 8.
+- **Modèle** (migration `2026_12_04_000005`) : `externals` (`External`) : `last_name` et `first_name` (100 caractères, comme
+  le nom et un prénom d'un compte), `type` (`App\Enums\ExternalType` : `family`, `guest`, `musician`), `member_id` (clé
+  étrangère vers `users`, `nullOnDelete`, indexée : un compte supprimé laisse ses externes, sans rattachement), `phone` (30
+  caractères, texte libre comme le téléphone d'une fiche). `User::externals()`. Aucun externe n'est créé d'office.
+- **Routes** (`ExternalController`, `ExternalPolicy` : droit « gérer les membres », `UserRightsService`, pour les quatre ;
+  contrôlé sur la route avec la classe, 403 avant tout 404 ; `{external}` limité à 18 chiffres) :
+  - `GET /api/externals?search=&type=&page=` (`ListExternalsAction`) : 20 par page, par nom puis prénom sans casse ni accents
+    (`ExternalSortKey`) ; recherche de tous les mots dans le nom et le prénom (sans casse ni accents, 100 caractères au plus) ;
+    filtre `type`. Tri, recherche et pagination en PHP, comme la liste des membres. `meta.externals_count` (tous les externes)
+    et `meta.type_counts` (`[{type, count}]`, dans l'ordre Famille, Invité, Musicien, sans tenir compte de la recherche ni du
+    filtre). `page` bornée par `ValidatesPage` (`ListPageTest` : huit routes) ;
+  - `POST /api/externals` (201), `PUT /api/externals/{external}` (fiche complète : un champ facultatif absent ou vide est
+    effacé) et `DELETE /api/externals/{external}` (204). Corps : `last_name`, `first_name`, `type`, `member_id` (identifiant du
+    compte, comme les membres d'une commission), `phone` ; une autre clé (`mail`, `password`, `voice_group`) est ignorée.
+    Messages en français (« Le nom est obligatoire. », « Le type doit être Famille, Invité ou Musicien. »…). Un externe inconnu
+    donne un 404 avant la validation (lu par la requête). Modification et suppression verrouillent l'externe
+    (`ExternalRepository::findByIdForUpdate`).
+- **Membre de rattachement** : un membre de la liste de saisie des présences (actif ou en attente, jamais le compte
+  administrateur originel), comme les membres d'une commission ; sinon 422 sur `member_id` (« Le membre de rattachement
+  n'existe pas ou ne fait pas partie de la chorale. »). Contrôlé dans la transaction qui écrit l'externe, compte verrouillé en
+  partage (`ExternalMemberService`, `MemberRepository::lockAttendeeForShare`, `FOR SHARE`) : un compte supprimé entre la
+  validation et l'écriture donne ce 422 plutôt qu'une erreur 500 sur la clé étrangère. La modification verrouille le membre
+  avant l'externe : la suppression d'un compte verrouille le compte puis efface le rattachement de ses externes, et dans
+  l'ordre inverse les deux s'attendraient l'une l'autre (aucune route ne supprime de compte aujourd'hui).
+- **Réponses** : `ExternalResource` (`id`, `last_name`, `first_name`, `type`, `phone`, `member` : `{id, uuid, first_name,
+  last_name}` ou null) ; la fiche d'un membre (`UserResource`, `UserRepository::findRecordById` : lecture, modification, voix,
+  ajout) ajoute `externals` (`[{id, last_name, first_name, type, phone}]`, par nom puis prénom).
+- Requêtes Bruno `externals/*` (liste, ajout qui range `externalId`, modification, suppression) ; `members/show` teste
+  `commissions` et `externals`.
+- **Vérifié** (branche `feature/kan-115-externes`) :
+  - tests : `ExternalsTest` (33 : liste triée au format exact, pagination, recherche sans casse ni accents, filtre et
+    `type_counts`, trois paramètres invalides, requêtes constantes, droits (admin et bureau ; membre refusé sur les quatre
+    routes, identifiant inconnu compris ; membre qui a « gérer les membres » par une commission), invité et compte en attente,
+    ajout minimal et complet, clés ignorées sans compte créé, treize saisies invalides à l'ajout et à la modification, membre
+    de rattachement inconnu ou compte originel refusés et compte en attente accepté, modification qui remplace et efface,
+    404, suppression, fiche du membre, compte supprimé qui laisse l'externe, verrous et leur ordre sous PostgreSQL : la
+    modification verrouille le membre avant l'externe, dans l'ordre de la suppression d'un compte), `ListPageTest` ;
+  - suite complète sous SQLite (1879 réussis, 17 ignorés : verrous de PostgreSQL) et sous PostgreSQL (1896 réussis),
+    `vendor/bin/pint --test` ;
+  - base de dev : migration jouée ; appels réels par jetons de test (bureau, membre ; supprimés ensuite, externes d'essai
+    supprimés) : liste 200 pour le bureau, 403 pour le membre sur les quatre routes ; ajout complet (201, membre de
+    rattachement avec son UUID, `mail` ignoré), ajout minimal (nom nettoyé, prénom null) ; type « membre » et membre inconnu
+    refusés (422, messages en français) ; fiche du membre avec son externe ; recherche « ZAFY elie », filtre `musician` et
+    `type_counts` ; modification qui efface prénom, téléphone et rattachement ; suppression 204 puis 404.
 - **Non vérifié** : la préprod Railway (après la fusion).
 
 ### Vocabulaire du répertoire (KAN-94, lot 5)
