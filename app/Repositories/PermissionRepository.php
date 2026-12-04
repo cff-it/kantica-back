@@ -6,15 +6,20 @@ use App\Enums\PermissionName;
 use App\Enums\RoleName;
 use App\Models\Commission;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Spatie\Permission\Exceptions\PermissionDoesNotExist;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 /**
  * Droits (KAN-114) : permissions Spatie données aux rôles (`role_has_permissions`) et aux commissions
  * (`model_has_permissions`). Ceux d'un compte sont relus en base à chaque appel, sans cache sur le compte : un droit
- * retiré, ou une commission quittée, compte dès la requête suivante.
+ * retiré, ou une commission quittée, compte dès la requête suivante. Les permissions elles-mêmes sont lues en base et non
+ * dans le cache de Spatie (revue de la PR) : un cache périmé, juste après la création d'un droit, ferait sinon tenter une
+ * seconde création (index unique) ou refuser un droit qui existe (500).
  */
 class PermissionRepository
 {
@@ -22,7 +27,8 @@ class PermissionRepository
     public const string GUARD = 'web';
 
     /**
-     * Noms des droits d'un compte : ceux de son rôle et ceux de ses commissions, sans doublon.
+     * Noms des droits d'un compte : ceux de son rôle et ceux de ses commissions, sans doublon. Un ancien compte à plusieurs
+     * rôles n'a que les droits du plus élevé, celui qu'affichent l'écran des rôles et sa fiche (revue de la PR).
      *
      * @return list<string>
      */
@@ -70,7 +76,7 @@ class PermissionRepository
      */
     public function syncRole(Role $role, array $names): void
     {
-        $role->syncPermissions($names);
+        $role->syncPermissions($this->stored($names));
     }
 
     /**
@@ -80,7 +86,7 @@ class PermissionRepository
      */
     public function syncCommission(Commission $commission, array $names): void
     {
-        $commission->syncPermissions($names);
+        $commission->syncPermissions($this->stored($names));
     }
 
     /**
@@ -90,9 +96,15 @@ class PermissionRepository
      */
     public function findOrCreate(PermissionName $right): array
     {
-        $permission = Permission::findOrCreate($right->value, self::GUARD);
+        $permission = Permission::query()->firstOrCreate(['name' => $right->value, 'guard_name' => self::GUARD,]);
 
         return [$permission, $permission->wasRecentlyCreated,];
+    }
+
+    // Vide le cache des permissions de Spatie : à appeler hors transaction, une fois les changements validés
+    public function forgetCache(): void
+    {
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 
     public function giveToRole(RoleName $role, Permission $permission): void
@@ -100,13 +112,34 @@ class PermissionRepository
         $this->findRole($role)->givePermissionTo($permission);
     }
 
-    // Permissions d'un compte : par son rôle, ou par l'une de ses commissions
+    /**
+     * Permissions des noms donnés (noms connus de PermissionName), lues en base.
+     *
+     * @param  list<string>  $names
+     * @return Collection<int, Permission>
+     */
+    private function stored(array $names): Collection
+    {
+        $permissions = Permission::query()->where('guard_name', self::GUARD)->whereIn('name', $names)->get();
+
+        foreach ($names as $name) {
+            if (!$permissions->contains('name', $name)) {
+                throw PermissionDoesNotExist::create($name, self::GUARD);
+            }
+        }
+
+        return $permissions;
+    }
+
+    // Permissions d'un compte : par son rôle (le plus élevé), ou par l'une de ses commissions
     private function forUser(User $user): Builder
     {
+        $role = RoleName::highestOf($user->getRoleNames());
+
         $viaRole = DB::table('role_has_permissions')
-            ->join('model_has_roles', 'model_has_roles.role_id', '=', 'role_has_permissions.role_id')
-            ->where('model_has_roles.model_type', $user->getMorphClass())
-            ->where('model_has_roles.model_id', $user->id)
+            ->join('roles', 'roles.id', '=', 'role_has_permissions.role_id')
+            ->whereIn('roles.name', $role === null ? [] : [$role->value,])
+            ->where('roles.guard_name', self::GUARD)
             ->select('role_has_permissions.permission_id');
 
         $viaCommissions = DB::table('model_has_permissions')

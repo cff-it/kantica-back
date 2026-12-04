@@ -7,8 +7,10 @@ use App\Actions\Deploy\SyncRolesAction;
 use App\Enums\PermissionName;
 use App\Enums\RoleName;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
 // Étape « Droits » de `app:deploy` (KAN-114) : les huit droits existent, et un droit reçoit ses rôles de départ à sa création
@@ -71,6 +73,29 @@ class SyncPermissionsTest extends TestCase
         $this->assertSame(['edit_masses',], $this->rightsOf(RoleName::Member));
         $this->assertContains('edit_masses', $this->rightsOf(RoleName::Bureau));
         $this->assertNotContains('track_dues', $this->rightsOf(RoleName::Bureau));
+    }
+
+    // Un cache de Spatie périmé ne fait pas échouer l'étape (revue de la PR) : un droit déjà en base mais absent du cache (rempli
+    // par l'ancien conteneur pendant le déploiement précédent) n'est pas recréé, ce que refuserait l'index unique. Le cache est
+    // vidé à la fin : il rend les huit droits
+    public function test_a_stale_permission_cache_does_not_break_the_step(): void
+    {
+        app(SyncRolesAction::class)();
+        app(SyncPermissionsAction::class)();
+        Permission::findByName(PermissionName::TrackDues->value, 'web')->delete();
+        $registrar = app(PermissionRegistrar::class);
+        $this->assertNotContains('track_dues', $registrar->getPermissions()->pluck('name'));
+        DB::table('permissions')->insert([
+            'name'       => PermissionName::TrackDues->value,
+            'guard_name' => 'web',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->assertSame(0, app(SyncPermissionsAction::class)());
+
+        $this->assertSame(count(PermissionName::cases()), Permission::count());
+        $this->assertEqualsCanonicalizing(PermissionName::values(), $registrar->getPermissions()->pluck('name')->all());
     }
 
     /**

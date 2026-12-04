@@ -360,7 +360,8 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
         // et prendrait « attendance-overview » pour un identifiant
         Route::get('/attendance-overview', [EventController::class, 'attendanceOverview'])
             ->can('manageAttendances', Event::class);
-        Route::get('/{event}', [EventController::class, 'show']);
+        // `{event}` limité à 18 chiffres, comme les routes suivantes : `/api/events/abc` donnait une 500 (revue de la PR)
+        Route::get('/{event}', [EventController::class, 'show'])->where('event', '[0-9]{1,18}');
         // Inscription et pointage d'un membre : sans contrôle avant KAN-114, réservés jusqu'au lot 8 aux droits « gérer les
         // événements » et « saisir les présences » (décision du cadrage du lot 7)
         Route::post('/{event}/subscribe', [EventController::class, 'subscribe'])

@@ -221,6 +221,57 @@ class UserRightsTest extends TestCase
         $this->getJson('/api/me')->assertJsonPath('data.rights', ['edit_masses',]);
     }
 
+    // Un ancien compte à plusieurs rôles n'a que les droits du plus élevé, celui qu'affichent l'écran des rôles et sa fiche
+    // (revue de la PR) : ici le bureau, sans « modifier les messes », que le rôle Membre a
+    public function test_an_account_with_several_roles_has_the_rights_of_its_highest_role(): void
+    {
+        $account = $this->member('Rakoto', 'Fara', null);
+        $account->assignRole(RoleName::Bureau->value);
+        $this->roleRights(RoleName::Bureau, [PermissionName::ManageMembers,]);
+        Sanctum::actingAs($account->fresh());
+
+        $this->getJson('/api/me')->assertOk()->assertJsonPath('data.rights', ['manage_members',]);
+        $this->getJson('/api/members')->assertOk();
+        $this->postJson('/api/masses', [
+            'date'            => '2026-12-13',
+            'liturgical_name' => '3e dimanche de l\'Avent',
+            'prayer_cycle'    => 'A',
+        ])->assertForbidden();
+    }
+
+    // Droits des rôles : lus et réglés par l'admin seul. `admin` (tous les droits, toujours) ne se règle pas, un autre nom non
+    // plus (404) ; la liste est complète, dans l'ordre des droits, sans doublon ni nom inconnu
+    public function test_only_the_admin_reads_and_sets_the_rights_of_the_roles(): void
+    {
+        Sanctum::actingAs($this->userWithRole(RoleName::Admin));
+        $this->getJson('/api/roles')->assertOk()->assertExactJson(['data' => [
+            ['name' => 'admin', 'rights' => PermissionName::values(), 'editable' => false,],
+            [
+                'name'     => 'bureau',
+                'rights'   => ['edit_masses', 'configure_masses', 'manage_members', 'manage_events', 'record_attendances', 'track_dues',],
+                'editable' => true,
+            ],
+            ['name' => 'membre', 'rights' => ['edit_masses',], 'editable' => true,],
+        ],]);
+        $this->putJson('/api/roles/admin/rights', ['rights' => [],])->assertNotFound();
+        $this->putJson('/api/roles/externe/rights', ['rights' => [],])->assertNotFound();
+        $this->putJson('/api/roles/membre/rights', ['rights' => ['voler',],])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('rights.0');
+        $this->putJson('/api/roles/membre/rights', ['rights' => ['edit_masses', 'edit_masses',],])->assertUnprocessable();
+        $this->putJson('/api/roles/membre/rights', [])->assertUnprocessable()->assertJsonValidationErrors('rights');
+        $this->putJson('/api/roles/membre/rights', ['rights' => ['edit_masses', 'upload_scores',],])
+            ->assertOk()
+            ->assertJsonPath('data.rights', ['upload_scores', 'edit_masses',]);
+        $this->putJson('/api/roles/membre/rights', ['rights' => [],])->assertOk()->assertJsonPath('data.rights', []);
+
+        foreach ([RoleName::Bureau, RoleName::Member,] as $role) {
+            Sanctum::actingAs($this->userWithRole($role));
+            $this->getJson('/api/roles')->assertForbidden();
+            $this->putJson('/api/roles/bureau/rights', ['rights' => [],])->assertForbidden();
+        }
+    }
+
     // Un rôle changé change les droits du compte dès la requête suivante
     public function test_changing_the_role_of_an_account_changes_its_rights(): void
     {
@@ -258,11 +309,14 @@ class UserRightsTest extends TestCase
         $this->assertNotSame(403, $this->postJson("/api/events/{$event->id}/check-in", [])->status());
     }
 
-    // Un identifiant d'événement non numérique ou trop grand donne un 404 sur ces routes, comme sur la saisie des présences
+    // Un identifiant d'événement non numérique ou trop grand donne un 404 sur ces routes, comme sur la saisie des présences ;
+    // la fiche d'un événement aussi (revue de la PR : `/api/events/abc` donnait une 500)
     public function test_the_event_routes_limit_the_identifier(): void
     {
         Sanctum::actingAs($this->userWithRole(RoleName::Admin));
 
+        $this->getJson('/api/events/abc')->assertNotFound();
+        $this->getJson('/api/events/99999999999999999999')->assertNotFound();
         $this->postJson('/api/events/abc/subscribe', [])->assertNotFound();
         $this->postJson('/api/events/99999999999999999999/check-in', [])->assertNotFound();
         $this->getJson('/api/events/abc/payments')->assertNotFound();

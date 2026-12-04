@@ -293,7 +293,11 @@ public function toDTO(): CheckInDTO
   et les partitions. Ils reproduisent le fonctionnement d'avant. Étape « Droits » de `app:deploy` (`SyncPermissionsAction`,
   après « Rôles », aussi dans `RoleSeeder`) : crée les droits manquants, et un droit ne reçoit ses rôles de départ **qu'à sa
   création** (dans la même transaction) : un droit retiré par l'admin n'est jamais redonné au déploiement suivant. Un droit
-  ajouté par une version future arrivera de même avec ses rôles de départ.
+  ajouté par une version future arrivera de même avec ses rôles de départ. Les permissions sont lues en base, jamais dans
+  le cache de Spatie (`firstOrCreate`, `PermissionRepository::stored` pour les changements de droits), et ce cache est vidé
+  une fois les transactions de l'étape validées (revue de la PR) : rempli de nouveau pendant le déploiement par une requête
+  de l'ancien conteneur, il aurait gardé 24 heures une liste sans le dernier droit créé (seconde création tentée, ou droit
+  existant refusé par une 500).
 - **Modèle** (migration `2026_12_04_000003`) : `commissions` (`Commission`, nom unique de 50 caractères, sans responsable,
   aucune créée d'office), `commission_user` (un compte dans 0, 1 ou plusieurs commissions ; clés étrangères en cascade). Les
   droits d'un rôle sont dans `role_has_permissions`, ceux d'une commission dans `model_has_permissions` (type
@@ -302,7 +306,8 @@ public function toDTO(): CheckInDTO
 - **Contrôle** : `App\Services\UserRightsService` (`has`, `of`) remplace les rôles dans les Policies (`SongPolicy`, dont
   `manageScores` pour les partitions, `SongCategoryPolicy`, `LibrettoPolicy`, `MassSettingPolicy`, `MassPolicy`,
   `MassPartTypePolicy`, `ChoirSettingPolicy`, `MemberProfilePolicy`, `EventPolicy`, `UserPolicy`). Les droits d'un compte se
-  lisent en **une requête** (`PermissionRepository::namesForUser` : par le rôle ou par une commission), puis sont gardés pour
+  lisent en **une requête** (`PermissionRepository::namesForUser` : par le rôle ou par une commission ; un ancien compte à
+  plusieurs rôles n'a que les droits du plus élevé, celui qu'affichent « Gestion des rôles » et sa fiche, revue de la PR), puis sont gardés pour
   cette instance du compte (`WeakMap`, service enregistré en `scoped`) : une réponse qui contrôle un droit par ligne
   (partitions de chaque chant d'une messe composée, coordonnées de chaque ligne de la liste des membres) ne relit rien.
   Chaque requête HTTP charge son compte à neuf : un droit retiré compte dès la requête suivante. `forget()` vide cette
@@ -316,7 +321,8 @@ public function toDTO(): CheckInDTO
   partitions » ; l'inscription (`POST /api/events/{event}/subscribe`), le pointage (`POST /api/events/{event}/check-in`) et
   les cotisations (`/api/events/{event}/payments`), ouverts jusqu'ici à tout compte validé, sont réservés aux droits « gérer
   les événements », « saisir les présences » et « suivre les cotisations » jusqu'au lot 8 (`{event}` limité à 18 chiffres
-  sur ces routes, 403 avant tout 404). La liste des membres (`GET /api/members`) s'ouvre aussi au droit « régler les
+  sur ces routes, 403 avant tout 404 ; de même sur `GET /api/events/{event}`, où `/api/events/abc` donnait une 500, revue de
+  la PR). La liste des membres (`GET /api/members`) s'ouvre aussi au droit « régler les
   messes », qui y choisit les animateurs d'une messe (KAN-26), **sans les coordonnées** (`phone` et `contact_mail` absents,
   `MemberProfilePolicy::viewContacts`) ; fiches, export et import restent à « gérer les membres ».
 - **Routes** (porte `manage-rights`, `RightsPolicy` : admin seulement, même un compte qui a les huit droits reçoit un 403) :
@@ -349,9 +355,11 @@ public function toDTO(): CheckInDTO
     une commission et par un rôle, les autres droits ne l'ouvrent pas, l'admin les a tous ; `rights` de `/api/me` ; cumul ;
     départ ou suppression d'une commission ; droit retiré d'un rôle ; changement de rôle ; routes auparavant ouvertes ;
     liste des membres sans coordonnées pour « régler les messes » ; commissions de la fiche ; droits lus une fois par
-    requête), `SyncPermissionsTest` (droits de départ, droit retiré jamais redonné, droit manquant recréé),
-    `CommissionsMigrationTest` (aucune commission créée, `down()` puis `up()`) ;
-  - suite complète : 1796 tests sous SQLite (15 sautés : verrous de PostgreSQL), 1811 sous PostgreSQL ;
+    requête ; compte à plusieurs rôles limité aux droits du plus élevé ; `GET` et `PUT /api/roles` : réponse exacte, ordre
+    des droits, 404 pour `admin` et un autre nom, 422, 403 pour le bureau et le membre ; `/api/events/abc` et un numéro de
+    20 chiffres en 404), `SyncPermissionsTest` (droits de départ, droit retiré jamais redonné, droit manquant recréé, cache
+    de Spatie périmé pendant l'étape), `CommissionsMigrationTest` (aucune commission créée, `down()` puis `up()`) ;
+  - suite complète après la revue : 1799 tests sous SQLite (15 sautés : verrous de PostgreSQL), 1814 sous PostgreSQL ;
     `vendor/bin/pint --test` ;
   - base de dev : migration et `app:deploy` (« Droits » : 8 créés) ; appels réels par jetons de test (admin, bureau,
     membre) : `/api/me` (les 8 droits, les 6 du bureau, `edit_masses`), `/api/roles`, 403 des commissions pour le bureau et
