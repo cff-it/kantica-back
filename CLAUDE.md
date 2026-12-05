@@ -2044,7 +2044,9 @@ public function toDTO(): CheckInDTO
     `place_id` (un lieu de la liste), `manager_id` (un membre de la liste de saisie des présences : 422 « Le responsable
     doit être un membre de la chorale. » ; à la modification, le responsable actuel reste accepté). À la création, sans
     `manager_id`, le responsable est le créateur s'il est membre de la chorale (jamais le compte administrateur originel) ;
-    `null` : sans responsable. La modification est complète (un champ facultatif absent est effacé) et ne touche ni la
+    `null` : sans responsable. `GET /api/me` le dit au front par `choir_member` (`MemberRepository::isAttendee`, une
+    requête : faux pour le compte administrateur originel), qui ne propose le créateur en responsable que dans ce cas
+    (relecture de la PR du front). La modification est complète (un champ facultatif absent est effacé) et ne touche ni la
     saisie des présences ni l'annulation. Réponse : la fiche. `type`, `location`, `need_payment` et `payment_amount` ne
     sont plus lus. Pour choisir le responsable, la liste des membres (`GET /api/members`) s'ouvre aussi au droit « gérer
     les événements », sans les coordonnées, comme au droit « régler les messes » (`MemberProfilePolicy::viewAny`) ;

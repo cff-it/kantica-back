@@ -147,6 +147,23 @@ class CreateEventTest extends TestCase
         $this->postJson('/api/events', $this->payload(['manager_id' => $technical->id,]))
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['manager_id' => 'Le responsable doit être un membre de la chorale.',]);
+        // Le formulaire le sait par `GET /api/me` et ne le propose pas en responsable
+        $this->getJson('/api/me')->assertOk()->assertJsonPath('data.choir_member', false);
+    }
+
+    // Tout autre compte qui se connecte est un choriste, en attente compris (il est dans la liste de saisie des présences)
+    public function test_the_current_user_says_whether_it_is_a_choir_member(): void
+    {
+        config()->set('kantica.super_admin.mail', 'technique@kantica.test');
+
+        foreach ([$this->userWithRole(RoleName::Admin), $this->userWithRole(RoleName::Member),] as $user) {
+            Sanctum::actingAs($user);
+
+            $this->getJson('/api/me')->assertOk()->assertJsonPath('data.choir_member', true);
+        }
+
+        Sanctum::actingAs(User::factory()->create(['status' => UserStatus::Pending->value,]));
+        $this->getJson('/api/me')->assertOk()->assertJsonPath('data.choir_member', true);
     }
 
     public function test_a_member_or_an_account_without_role_cannot_create_an_event(): void

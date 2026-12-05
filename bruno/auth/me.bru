@@ -21,6 +21,7 @@ tests {
     expect(res.body.data).to.have.property("email_verified");
     expect(res.body.data.profile).to.have.property("completed");
     expect(res.body.data.rights).to.be.an("array");
+    expect(res.body.data.choir_member).to.be.a("boolean");
   });
 }
 
@@ -28,4 +29,6 @@ docs {
   Utilisateur connecté : rôles, `status` (pending / active), `email_verified`, fiche (`profile`) et `rights` (KAN-114 : noms
   de ses droits, ceux de son rôle et de ses commissions, dans l'ordre des droits ; tous pour l'admin). Sert au routage du
   front, qui montre ou masque ses boutons et ses écrans d'après `rights`. Accessible aux comptes en attente.
+  `choir_member` (KAN-117) : faux pour le compte administrateur originel, qui n'est pas un choriste (le formulaire d'un
+  événement ne le propose pas en responsable).
 }

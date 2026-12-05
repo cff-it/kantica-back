@@ -68,6 +68,13 @@ class MemberRepository
         return User::query()->whereIn('id', $ids)->with('firstnames')->get();
     }
 
+    // Compte d'un choriste : actif ou en attente, et pas le compte administrateur originel, comme la liste de saisie des
+    // présences. `choir_member` de `GET /api/me` (KAN-117 : seul un choriste devient responsable de ce qu'il crée)
+    public function isAttendee(int $userId): bool
+    {
+        return $this->attendees()->whereKey($userId)->exists();
+    }
+
     // Membres actifs et comptes en attente (la maquette de la saisie en montre un : réponse du ticket KAN-12)
     private function attendees(): Builder
     {
