@@ -7,6 +7,8 @@ use App\Actions\Mass\KeepMassSlideAction;
 use App\Actions\Mass\RefreshMassSlideAction;
 use App\Actions\Mass\ResetMassSlidesAction;
 use App\Actions\Mass\ShowMassSlidesAction;
+use App\Actions\Mass\UpdateMassSlideAction;
+use App\Http\Requests\Mass\UpdateMassSlideRequest;
 use App\Http\Resources\MassSlideResource;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
@@ -22,6 +24,12 @@ class MassSlideController extends Controller
     public function reset(int $mass, ResetMassSlidesAction $action): AnonymousResourceCollection
     {
         return MassSlideResource::collection($action($mass)->states);
+    }
+
+    // Contenu enregistré depuis l'éditeur (KAN-125)
+    public function update(UpdateMassSlideRequest $request, UpdateMassSlideAction $action): AnonymousResourceCollection
+    {
+        return MassSlideResource::collection($action($request->toDTO())->states);
     }
 
     public function refresh(int $mass, string $slide, RefreshMassSlideAction $action): AnonymousResourceCollection

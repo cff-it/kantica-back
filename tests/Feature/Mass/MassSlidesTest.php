@@ -532,6 +532,7 @@ class MassSlidesTest extends TestCase
 
         $this->getJson($this->url('/slides'))->assertForbidden();
         $this->postJson($this->url('/slides/reset'))->assertForbidden();
+        $this->putJson($this->url('/slides/'.self::UNKNOWN_UUID), ['objects' => [],])->assertForbidden();
         $this->postJson($this->url('/slides/'.self::UNKNOWN_UUID.'/refresh'))->assertForbidden();
         $this->postJson($this->url('/slides/'.self::UNKNOWN_UUID.'/keep'))->assertForbidden();
         $this->deleteJson($this->url('/slides/'.self::UNKNOWN_UUID))->assertForbidden();

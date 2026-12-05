@@ -92,6 +92,37 @@ final class SlideTemplate
     }
 
     /**
+     * Forme enregistrée d'une liste de zones de texte (KAN-125 : objets reçus de l'éditeur, validés par
+     * UpdateMassSlideRequest) : les clés du gabarit dans son ordre, rien d'autre ; un texte vide (`null`) devient « », ses fins
+     * de ligne « \n » ; la couleur en minuscules ; un nombre entier reste entier (JSON ne distingue pas `1.0` de `1`). Deux
+     * listes de même contenu ont la même forme : une diapositive générée qui revient à son gabarit n'est plus retouchée
+     *
+     * @param  list<array<string, mixed>>  $objects
+     * @return list<array<string, mixed>>
+     */
+    public static function normalize(array $objects): array
+    {
+        return array_map(fn (array $object) => [
+            'id'             => (string) $object['id'],
+            'type'           => 'text',
+            'x'              => self::number($object['x']),
+            'y'              => self::number($object['y']),
+            'width'          => self::number($object['width']),
+            'height'         => self::number($object['height']),
+            'text'           => preg_replace('/\r\n?/', "\n", (string) ($object['text'] ?? '')),
+            'font'           => (string) $object['font'],
+            'size'           => self::number($object['size']),
+            'bold'           => $object['bold'] === true,
+            'italic'         => $object['italic'] === true,
+            'color'          => strtolower((string) $object['color']),
+            'align'          => (string) $object['align'],
+            'uppercase'      => $object['uppercase'] === true,
+            'letter_spacing' => self::number($object['letter_spacing']),
+            'line_height'    => self::number($object['line_height']),
+        ], array_values($objects));
+    }
+
+    /**
      * Un objet tient dans la diapositive : il commence dans le cadre, ne déborde ni à droite ni en bas, et mesure au moins un
      * pixel dans chaque sens
      *
@@ -108,5 +139,11 @@ final class SlideTemplate
         return $object['x'] >= 0 && $object['y'] >= 0 && $object['width'] >= 1 && $object['height'] >= 1
             && $object['x'] + $object['width'] <= self::WIDTH
             && $object['y'] + $object['height'] <= self::HEIGHT;
+    }
+
+    // `1.0` devient `1` ; un nombre à virgule reste tel quel
+    private static function number(int|float $value): int|float
+    {
+        return is_float($value) && floor($value) === $value && abs($value) < 2 ** 53 ? (int) $value : $value;
     }
 }
