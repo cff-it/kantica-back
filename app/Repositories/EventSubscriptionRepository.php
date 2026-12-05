@@ -110,6 +110,45 @@ class EventSubscriptionRepository
         return $subscription;
     }
 
+    /**
+     * Invités de l'inscription, lus à neuf, par nom puis prénom (historique, KAN-123).
+     *
+     * @return Collection<int, External>
+     */
+    public function guestsOf(EventSubscription $subscription): Collection
+    {
+        return $subscription->guests()->get()->sortBy(fn (External $external) => ExternalSortKey::of($external))->values();
+    }
+
+    /**
+     * Inscriptions qui ont l'externe parmi leurs invités, avec le membre (prénoms), par événement (historique de la
+     * suppression d'un externe, KAN-123).
+     *
+     * @return Collection<int, EventSubscription>
+     */
+    public function hostingExternal(int $externalId): Collection
+    {
+        return EventSubscription::query()
+            ->whereHas('guests', fn (Builder $guests) => $guests->where('externals.id', $externalId))
+            ->with('user.firstnames')
+            ->orderBy('event_id')
+            ->get();
+    }
+
+    /**
+     * Événements où l'externe est invité (suppression d'un externe, KAN-123).
+     *
+     * @return list<int>
+     */
+    public function eventIdsHostingExternal(int $externalId): array
+    {
+        return EventSubscriptionGuest::query()
+            ->where('external_id', $externalId)
+            ->pluck('event_id')
+            ->map(intval(...))
+            ->all();
+    }
+
     // « Annuler mon inscription » : la ligne reste, avec le message ; ses invités sont libérés (ils ne sont plus attendus)
     public function cancel(EventSubscription $subscription, string $message, Carbon $now): void
     {

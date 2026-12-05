@@ -2,8 +2,8 @@
 
 namespace App\Support;
 
-// Montant en ariary pour un message (KAN-120) : « 12 500 Ar », chiffres groupés par trois (espace fine insécable, comme
-// `Intl.NumberFormat('fr-FR')` du front), espace insécable avant l'unité
+// Montant en ariary pour un message (KAN-120) : « 12 500 Ar », chiffres groupés par trois (espace fine insécable), espace
+// insécable avant l'unité ; même écriture que `formatAriary` du front (`src/lib/ariary.ts`)
 final class Ariary
 {
     public static function format(int $amount): string

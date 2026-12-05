@@ -42,7 +42,7 @@ class ExternalController extends Controller
 
     public function destroy(DeleteExternalRequest $request, int $external, DeleteExternalAction $action): JsonResponse
     {
-        $action($external);
+        $action($external, (int) $request->user()->id);
 
         return response()->json(null, 204);
     }

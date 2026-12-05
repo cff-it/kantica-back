@@ -190,7 +190,7 @@ public function toDTO(): CheckInDTO
 | **Compte** | `RegisterUserAction` (`POST /api/register`), `LoginAction` et `LogoutAction` (`POST /api/auth/login` et `/api/auth/logout`), `VerifyEmailAction` et `ResendEmailVerificationAction` (vérification de l'adresse), `SendPasswordResetLinkAction` et `ResetPasswordAction` (`POST /api/password/forgot` et `/api/password/reset`, KAN-85 : mot de passe oublié) |
 | **Préférences** | `ShowPreferencesAction`, `UpdatePreferencesAction` (`GET` et `PATCH /api/me/preferences`, KAN-103 : informations de la liste du répertoire, thème, taille du texte des paroles) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : pupitre seul, 422 sans fiche, type de voix effacé si le pupitre change ; KAN-116 : `type`), `ValidateMemberAction` (`POST /api/members/{member}/validate`) ; `{member}` et `{user}` sont l'UUID du compte, rôle « Bureau » au lieu de « Secrétaire » (KAN-113) ; commissions et droits (KAN-114) : `ListCommissionsAction`, `CreateCommissionAction`, `UpdateCommissionAction`, `DeleteCommissionAction`, `SetCommissionMembersAction`, `SetCommissionRightsAction` (`/api/commissions`), `ListRoleRightsAction`, `SetRoleRightsAction` (`/api/roles`), `ShowCurrentUserAction` (`GET /api/me` avec `rights`) ; types de voix de chaque pupitre (KAN-116) : `ListVoiceTypesAction`, `CreateVoiceTypeAction`, `UpdateVoiceTypeAction`, `DeleteVoiceTypeAction` (`/api/voice-types`) ; externes (KAN-115 : famille, invités, musiciens, sans compte) : `ListExternalsAction`, `CreateExternalAction`, `UpdateExternalAction`, `DeleteExternalAction` (`/api/externals`) |
-| **Événements** | `ListEventsAction` (`GET /api/events?period=upcoming\|past&type=&page=`, KAN-118 : « À venir » et « Passés »), `GetEventAction` (`GET /api/events/{event}`, KAN-118 : fiche pour tout membre), `CreateEventAction` (`POST /api/events`, KAN-12 ; KAN-117 : type et lieu en table, responsable), `UpdateEventAction`, `SetEventCancellationAction` et `DeleteEventAction` (`PUT /api/events/{event}`, `PUT …/cancellation`, `DELETE /api/events/{event}`, KAN-117), `ListEventTypesAction` et `SaveEventTypesAction` (`GET` et `PUT /api/event-types`, KAN-117), `ListPlacesAction`, `SavePlaceAction`, `DeletePlaceAction` (`/api/places`, KAN-117) ; `{event}` est l'UUID de l'événement depuis KAN-117, inscriptions (KAN-119) : `SaveOwnSubscriptionAction`, `CancelOwnSubscriptionAction` (`PUT /api/events/{event}/subscription` et `…/subscription/cancellation`), `ListEventSubscriptionsAction` (`GET /api/events/{event}/subscriptions`), `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté) |
+| **Événements** | `ListEventsAction` (`GET /api/events?period=upcoming\|past&type=&page=`, KAN-118 : « À venir » et « Passés »), `GetEventAction` (`GET /api/events/{event}`, KAN-118 : fiche pour tout membre), `CreateEventAction` (`POST /api/events`, KAN-12 ; KAN-117 : type et lieu en table, responsable), `UpdateEventAction`, `SetEventCancellationAction` et `DeleteEventAction` (`PUT /api/events/{event}`, `PUT …/cancellation`, `DELETE /api/events/{event}`, KAN-117), `ListEventTypesAction` et `SaveEventTypesAction` (`GET` et `PUT /api/event-types`, KAN-117), `ListPlacesAction`, `SavePlaceAction`, `DeletePlaceAction` (`/api/places`, KAN-117) ; `{event}` est l'UUID de l'événement depuis KAN-117, inscriptions (KAN-119) : `SaveOwnSubscriptionAction`, `CancelOwnSubscriptionAction` (`PUT /api/events/{event}/subscription` et `…/subscription/cancellation`), `ListEventSubscriptionsAction` (`GET /api/events/{event}/subscriptions`), `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté), `ListEventHistoryAction` (`GET /api/events/{event}/history`, KAN-123 : historique des modifications, écrit par `EventHistoryService`) |
 | **Classements** | `GetAttendanceRankingAction` (`GET /api/rankings/attendance`, KAN-3 et KAN-122 : Top 7 de la présence aux répétitions depuis janvier 2023), `GetAnimationRankingAction` (`GET /api/rankings/animation`, KAN-26 : Top 3 de l'animation), `BuildRankingAction` (rangs et départage, commun aux classements), `SetMassAnimatorsAction` (`PUT /api/masses/{mass}/animators`, KAN-26 : animateurs d'une messe) |
 | **Cotisations** | `ListEventDuesAction`, `RecordDuesPaymentAction`, `CancelDuesPaymentAction` (`GET /api/events/{event}/dues`, `POST …/dues/payments`, `PUT …/dues/payments/{payment}/cancellation`, KAN-120 : tableau des cotisations d'un événement, paiements annulés sans être effacés), `ListMyDuesAction` (`GET /api/me/dues`, KAN-120 : « Mes cotisations ») ; remplacent `CreateEventPayment` et `RecordUserPayment` |
 
@@ -2445,7 +2445,7 @@ public function toDTO(): CheckInDTO
   - reste : dû moins payé (0 au moins) ; trop-perçu : payé moins dû (à rendre), dès qu'une annulation ou des invités retirés
     font baisser le dû ;
   - montants en ariary, entiers ; dans les messages, `App\Support\Ariary::format` (« 12 500 Ar » : espace fine insécable
-    entre les milliers, comme `Intl.NumberFormat('fr-FR')` du front, et espace insécable avant l'unité).
+    entre les milliers et espace insécable avant l'unité, comme `formatAriary` du front, `src/lib/ariary.ts`).
 - **Formulaire de l'événement** (`EventRequest`, `EventDTO::subscriptionAttributes`) :
   - `dues_amount` : entier de 1 à 10 000 000, ou null ;
   - il demande `subscriptions_enabled: true` dans la même requête (422 « Une cotisation demande des inscriptions : activez
@@ -2515,6 +2515,79 @@ public function toDTO(): CheckInDTO
     - avec le paiement, retrait de la cotisation et fermeture des inscriptions refusés (422) ; montant passé à 12 000 ;
     - annulation (date et auteur, payé à 0), seconde annulation sans effet, paiement inconnu en 404 ;
     - cotisation retirée une fois le paiement annulé ; `can.delete` reste faux (le paiement annulé reste).
+- **Vérifié en préprod** (5 décembre 2026, après la fusion) : `/version.txt` = `3cd9f95`, CI et déploiement verts ; migration
+  `2026_12_05_950001_replace_event_payments_with_dues` jouée au démarrage à 16 h 21 UTC (journal du déploiement) ;
+  `GET /api/me/dues` et `GET /api/events/{uuid}/dues` en 401 sans jeton (routes présentes), une route inconnue en 404.
+- **Non vérifié** : en préprod, des appels avec un compte (aucune cotisation ni aucun paiement saisis).
+
+### Historique des modifications d'un événement (KAN-123, lot 8)
+
+- Décision du cadrage du lot 8 (Q28, 5 décembre 2026) : un **journal** des inscriptions, des paiements de cotisation et des
+  présences de l'événement : **qui, quand, quoi**, avec l'ancienne et la nouvelle valeur. Lecteurs : le responsable de
+  l'événement et le droit « gérer les événements » ; les lignes des paiements demandent en plus « suivre les cotisations ».
+  Affiché replié en bas de la fiche (« Historique des modifications »), du plus récent au plus ancien. **Personne ne peut le
+  modifier** ; une inscription annulée y reste visible.
+- **Modèle** (migration `2026_12_05_970001`) : `event_history_entries` (`EventHistoryEntry`, sans `updated_at`) : `event_id`
+  (cascade : l'historique part avec l'événement), `type` (`App\Enums\EventHistoryType`), `author_id` (`nullOnDelete`) et
+  `author_name`, `subject_name` (la personne concernée ; null pour les présences), `lines` (JSON, liste de `{label, old, new}` :
+  `old` à null pour une valeur qui n'existait pas avant), `created_at` ; index (`event_id`, `created_at`, `id`) et
+  `author_id`. **Textes figés à l'écriture** : noms (« Prénoms Nom » ; « Nom non renseigné », « Compte inconnu »), montants
+  (`Ariary::format`), jours (« 1er décembre 2026 ») : un compte renommé ou supprimé, un externe supprimé, ne changent rien à
+  ce qui est écrit.
+- **Types** : `subscription_created`, `subscription_updated`, `subscription_cancelled`, `subscription_resumed` (inscription
+  reprise après une annulation), `payment_recorded`, `payment_cancelled`, `attendances_recorded` (première saisie),
+  `attendances_corrected`, `external_deleted` (un externe supprimé quitte les invités et les présents de l'événement).
+- **Écriture** (`App\Services\EventHistoryService`) : par les actions qui changent, dans leur transaction, après le
+  changement ; aucune route n'écrit dans l'historique.
+  - Inscription (`SaveOwnSubscriptionAction`, `CancelOwnSubscriptionAction`, KAN-119) : l'inscription est relue avant le
+    changement (`subscriptionState`, `SubscriptionStateDTO`). Création ou reprise : « Motif », « Message », « Invités », ceux
+    qui sont remplis. Modification : seulement ce qui change, « Sans motif », « Sans message » ou « Aucun invité » pour une
+    valeur absente ; une modification qui ne change rien n'écrit rien (invités comparés par identifiants, dans n'importe quel
+    ordre). Annulation : « Message d'annulation », et les invités libérés (« Invités : Aina Andry → Aucun invité »).
+  - Paiement (`RecordDuesPaymentAction`, `CancelDuesPaymentAction`, KAN-120) : « Montant », « Date du paiement »,
+    « Commentaire » s'il y en a un. Annulation : « Paiement de 5 000 Ar du 1er décembre 2026 : Enregistré → Annulé », une
+    fois (la seconde annulation, sans effet, n'écrit rien). Personne concernée : l'inscrit ; auteur : qui saisit.
+  - Présences (`RecordAttendancesAction`, KAN-12 et KAN-121, qui reçoit l'auteur par `RecordAttendancesDTO::recordedBy`) : une
+    ligne par personne qui change, membres par nom puis prénom, puis externes (« Feno Rabe (externe) »). Première saisie :
+    « Présent » pour chaque présent, écrite même à 0 présent (elle fait passer l'événement en « Déjà saisis ») ; correction :
+    « Absent → Présent » ou « Présent → Absent », écrite seulement si quelqu'un change.
+  - Suppression d'un externe (`DeleteExternalAction`, KAN-115, qui reçoit l'auteur) : avant la suppression, une ligne par
+    événement où il figurait, à son nom : « Invités de Malala Nirina : Aina Andry, Feno Rabe → Aina Andry », « Présence :
+    Enregistrée → Retirée » (`EventSubscriptionRepository::hostingExternal`, `EventRepository::eventIdsWithExternalPresent`).
+    **Ordre des verrous** : ces événements sont verrouillés d'abord (`EventHistoryService::lockEventsOfExternal`,
+    `EventRepository::lockManyForUpdate`, par identifiant croissant), puis l'externe. Une inscription et une saisie des
+    présences verrouillent l'événement puis les externes qu'elles citent ; écrire dans l'historique d'un événement (clé
+    étrangère, `FOR KEY SHARE` sous PostgreSQL) en tenant déjà l'externe mettrait les deux en impasse. Reste possible : un
+    événement où l'externe arrive entre la lecture de ses événements et son verrou reçoit sa ligne sans avoir été verrouillé
+    d'abord ; une impasse n'y survient que si une autre écriture tient cet événement en attendant l'externe au même instant
+    (PostgreSQL annule alors l'une des deux, sans rien écrire).
+  - Hors historique : les changements de l'événement lui-même (titre, dates, cotisation, annulation : KAN-117), que la
+    décision Q28 ne couvre pas.
+- **Lecture** : `GET /api/events/{event}/history?page=` (`EventHistoryController`, `ListEventHistoryAction`,
+  `ListEventHistoryRequest`, `EventHistoryEntryResource`) : 20 lignes par page, de la plus récente à la plus ancienne (dans
+  une même seconde, la dernière écrite d'abord) ; `page` bornée par `ValidatesPage` (`ListPageTest` : dix routes). Ligne :
+  `id`, `type`, `created_at`, `author`, `subject`, `lines`. La route contrôle la lecture des événements avec la classe (403
+  avant tout 404) ; la requête lit l'événement (404) et appelle `EventPolicy::viewHistory` avec lui (responsable ou droit
+  « gérer les événements », comme la liste des inscrits). Sans le droit « suivre les cotisations » (`trackDues`), les lignes
+  des paiements sont écartées en SQL, pagination et total compris. Aucune autre méthode (405).
+- **Fiche d'un événement** (`EventDetailResource`) : `can.view_history`.
+- Requête Bruno `events/history` (seq 18 ; `cancellation`, `types-save`, `delete` et `places-delete` passent en 19 à 22).
+- **Vérifié** (branche `feature/kan-123-historique`) :
+  - tests : `EventHistoryTest` (32 : inscription créée avec motif, message et invités, inscription nue, modification réduite
+    à ce qui change, motif et message retirés, modification sans changement (invités dans un autre ordre compris),
+    inscription annulée restée visible, reprise après une annulation ; paiement avec montant, jour et commentaire,
+    annulation écrite une fois ; première saisie des présences (membres et externe), première saisie à 0 présent,
+    correction, correction sans changement ; suppression d'un externe dans chaque événement, seul invité retiré, externe
+    présent nulle part, ses événements verrouillés avant lui (sous PostgreSQL) ; ordre et format exact d'une ligne, 20 par page, seul l'événement demandé ; six lecteurs (bureau,
+    admin, responsable, commission « gérer les événements », membre et compte sans rôle refusés), invité et compte en
+    attente, lignes des paiements selon « suivre les cotisations », 404, 405 pour les quatre méthodes d'écriture, noms figés
+    (membre renommé, auteur supprimé), `can.view_history`), `EventDetailTest`, `ListPageTest` ;
+  - suite complète sous SQLite (2269 réussis, 26 ignorés : verrous de PostgreSQL) et sous PostgreSQL (2295 réussis),
+    `vendor/bin/pint --test` ;
+  - base de dev : migration jouée ; appels réels par jetons d'essai (admin, membre) sur un concert d'essai : paiement
+    enregistré puis annulé depuis l'écran (deux lignes, montant et jour), message de l'inscription modifié par le membre (une
+    ligne « Message : Sans message → … »), même inscription renvoyée (rien d'écrit) ; historique 200 pour l'admin, 403 pour
+    le membre ; `can.view_history` vrai pour l'admin, faux pour le membre.
 - **Non vérifié** : la préprod (après la fusion).
 
 ### Animateurs d'une messe et Top 3 de l'animation (KAN-26)

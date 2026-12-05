@@ -7,6 +7,7 @@ use App\Models\Event;
 use App\Repositories\EventDuesRepository;
 use App\Repositories\EventRepository;
 use App\Repositories\EventSubscriptionRepository;
+use App\Services\EventHistoryService;
 use App\Support\Ariary;
 use App\Support\DuesSituation;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +18,7 @@ use Illuminate\Validation\ValidationException;
  * cours) d'un événement non annulé qui demande une cotisation, jamais au-delà de ce qu'il lui reste à payer (dû de
  * l'inscrit et de ses invités, moins ses paiements non annulés). L'événement est verrouillé le temps de l'écriture, comme
  * pour les inscriptions : un paiement et une inscription modifiée (invités ajoutés ou retirés), ou deux paiements, passent
- * l'un après l'autre, et le reste à payer est lu à jour.
+ * l'un après l'autre, et le reste à payer est lu à jour. Le paiement est écrit dans l'historique de l'événement (KAN-123).
  */
 readonly class RecordDuesPaymentAction
 {
@@ -25,6 +26,7 @@ readonly class RecordDuesPaymentAction
         private EventRepository $events,
         private EventSubscriptionRepository $subscriptions,
         private EventDuesRepository $dues,
+        private EventHistoryService $history,
     ) {}
 
     public function __invoke(DuesPaymentDTO $dto): void
@@ -49,7 +51,7 @@ readonly class RecordDuesPaymentAction
             );
             $this->ensureWithinRemaining($dto->amount, $situation->remaining());
 
-            $this->dues->create([
+            $payment = $this->dues->create([
                 'event_id'    => $event->id,
                 'user_id'     => $dto->memberId,
                 'amount'      => $dto->amount,
@@ -57,6 +59,7 @@ readonly class RecordDuesPaymentAction
                 'comment'     => $dto->comment,
                 'recorded_by' => $dto->recordedBy,
             ]);
+            $this->history->recordPaymentRecorded($payment, $dto->recordedBy);
         });
     }
 
