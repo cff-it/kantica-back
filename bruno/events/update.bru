@@ -1,0 +1,44 @@
+meta {
+  name: update
+  type: http
+  seq: 8
+}
+
+put {
+  url: {{baseUrl}}/events/{{eventUuid}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "event_type_id": {{rehearsalTypeId}},
+    "name": "Répétition générale",
+    "date_start": "2026-12-05 17:00:00",
+    "date_end": "2026-12-05 20:00:00",
+    "place_id": {{placeId}}
+  }
+}
+
+tests {
+  test("événement modifié, responsable effacé", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.name).to.equal("Répétition générale");
+    expect(res.body.data.manager).to.equal(null);
+  });
+}
+
+docs {
+  Modification d'un événement (KAN-117), droit « gérer les événements » : mêmes champs que `create`, modification complète
+  (un champ facultatif absent est effacé : ici le responsable). Un type masqué depuis reste accepté pour l'événement qui le
+  porte, comme son responsable actuel. La saisie des présences et l'annulation ne changent pas (elles ont leurs routes).
+  UUID inconnu : 404, avant la validation.
+}

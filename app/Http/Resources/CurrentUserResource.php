@@ -20,6 +20,9 @@ class CurrentUserResource extends JsonResource
         return [
             ...UserResource::make($this->resource->user)->resolve($request),
             'rights' => $this->resource->rights,
+            // Compte d'un choriste (KAN-117) : faux pour le compte administrateur originel. Seul un choriste devient
+            // responsable d'un événement qu'il crée : le formulaire ne propose le créateur que dans ce cas
+            'choir_member' => $this->resource->choirMember,
         ];
     }
 }

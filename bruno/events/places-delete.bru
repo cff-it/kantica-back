@@ -1,0 +1,33 @@
+meta {
+  name: places-delete
+  type: http
+  seq: 15
+}
+
+delete {
+  url: {{baseUrl}}/places/{{placeId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("lieu supprimé, ou refusé s'il sert à un événement", function () {
+    expect([204, 422]).to.include(res.status);
+    if (res.status === 422) {
+      expect(res.body.errors.place[0]).to.equal("Ce lieu sert à des événements : il ne se supprime pas.");
+    }
+  });
+}
+
+docs {
+  Suppression d'un lieu (KAN-117), droit « gérer les événements » : 204 s'il ne sert à aucun événement, 422 sinon (même un
+  événement passé ou annulé). Tant que l'événement de `create` existe, le lieu d'essai sert : 422.
+}

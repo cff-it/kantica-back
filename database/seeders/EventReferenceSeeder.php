@@ -2,9 +2,11 @@
 
 namespace Database\Seeders;
 
-use App\Enums\EventType;
+use App\Enums\EventTypeCode;
 use App\Models\Event;
+use App\Models\Place;
 use App\Repositories\EventRepository;
+use App\Repositories\EventTypeRepository;
 use App\Repositories\MemberRepository;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
@@ -21,21 +23,22 @@ use Illuminate\Database\Seeder;
 class EventReferenceSeeder extends Seeder
 {
     /**
-     * @var list<array{0: string, 1: EventType, 2: int, 3: string, 4: string|null, 5: bool}> intitulé, type, jours par
-     *                                                                                       rapport à aujourd'hui, heure (fuseau de la chorale), lieu, saisie faite
+     * Intitulé, type, jours par rapport à aujourd'hui, heure (fuseau de la chorale), lieu, saisie faite.
+     *
+     * @var list<array{0: string, 1: EventTypeCode, 2: int, 3: string, 4: string|null, 5: bool}>
      */
     private const array EVENTS = [
-        ['Répétition du jeudi (démo)', EventType::Repetition, -21, '17:00', 'Salle paroissiale', true,],
-        ['Messe dominicale (démo)', EventType::Mass, -14, '09:00', 'Cathédrale d\'Andohalo', true,],
-        ['Répétition générale (démo)', EventType::Repetition, -7, '17:00', 'Salle paroissiale', false,],
-        ['Messe de l\'Avent (démo)', EventType::Mass, -2, '18:00', 'Cathédrale d\'Andohalo', false,],
-        ['Répétition du jour (démo)', EventType::Repetition, 0, '17:00', 'Salle paroissiale', false,],
-        ['Messe de Noël (démo)', EventType::Mass, 3, '18:00', 'Cathédrale d\'Andohalo', false,],
-        ['Concert de l\'Épiphanie (démo)', EventType::Concert, 10, '16:00', null, false,],
-        ['Répétition de rentrée (démo)', EventType::Repetition, 24, '17:00', 'Salle paroissiale', false,],
+        ['Répétition du jeudi (démo)', EventTypeCode::Repetition, -21, '17:00', 'Salle paroissiale', true,],
+        ['Messe dominicale (démo)', EventTypeCode::Mass, -14, '09:00', 'Cathédrale d\'Andohalo', true,],
+        ['Répétition générale (démo)', EventTypeCode::Repetition, -7, '17:00', 'Salle paroissiale', false,],
+        ['Messe de l\'Avent (démo)', EventTypeCode::Mass, -2, '18:00', 'Cathédrale d\'Andohalo', false,],
+        ['Répétition du jour (démo)', EventTypeCode::Repetition, 0, '17:00', 'Salle paroissiale', false,],
+        ['Messe de Noël (démo)', EventTypeCode::Mass, 3, '18:00', 'Cathédrale d\'Andohalo', false,],
+        ['Concert de l\'Épiphanie (démo)', EventTypeCode::Concert, 10, '16:00', null, false,],
+        ['Répétition de rentrée (démo)', EventTypeCode::Repetition, 24, '17:00', 'Salle paroissiale', false,],
     ];
 
-    public function run(EventRepository $events, MemberRepository $members): void
+    public function run(EventRepository $events, EventTypeRepository $types, MemberRepository $members): void
     {
         $created = 0;
         $attendeeIds = $members->attendeeIds();
@@ -48,10 +51,12 @@ class EventReferenceSeeder extends Seeder
                 ->setTime((int) $hour, (int) $minute)
                 ->setTimezone(config('app.timezone'));
 
-            $event = Event::firstOrCreate(
-                ['name' => $name,],
-                ['type' => $type, 'date_start' => $dateStart, 'location' => $location,],
-            );
+            // Lieux de la liste (KAN-117), créés au besoin
+            $event = Event::firstOrCreate(['name' => $name,], [
+                'event_type_id' => $types->idForCode($type),
+                'date_start'    => $dateStart,
+                'place_id'      => $location === null ? null : Place::query()->firstOrCreate(['name' => $location,])->id,
+            ]);
 
             if (!$event->wasRecentlyCreated) {
                 continue;

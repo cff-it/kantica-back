@@ -15,7 +15,8 @@ class CheckInRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'user_id' => ['required', 'integer', 'exists:users,id'],
+            // `bail` et la borne avant `exists` : sous PostgreSQL, une valeur hors de `bigint` finirait en erreur 500
+            'user_id' => ['required', 'bail', 'integer', 'min:1', 'max:999999999999999999', 'exists:users,id',],
         ];
     }
 

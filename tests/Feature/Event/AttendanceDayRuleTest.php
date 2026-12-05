@@ -40,7 +40,7 @@ class AttendanceDayRuleTest extends TestCase
         $this->travelTo(Carbon::parse('2026-11-28 10:00:00', 'UTC'));
         $event = $this->event('2026-11-29 14:00:00');
 
-        $this->getJson("/api/events/{$event->id}/attendances")
+        $this->getJson("/api/events/{$event->uuid}/attendances")
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['event' => self::MESSAGE,])
             ->assertJsonPath('message', self::MESSAGE);
@@ -52,7 +52,7 @@ class AttendanceDayRuleTest extends TestCase
         $hanta = $this->member('Rasoanaivo', 'Hanta');
         $event = $this->event('2026-11-29 14:00:00');
 
-        $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => [$hanta->id,],])
+        $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [$hanta->id,],])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['event' => self::MESSAGE,]);
 
@@ -66,8 +66,8 @@ class AttendanceDayRuleTest extends TestCase
         $hanta = $this->member('Rasoanaivo', 'Hanta');
         $event = $this->event('2026-11-28 14:00:00');
 
-        $this->getJson("/api/events/{$event->id}/attendances")->assertOk();
-        $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => [$hanta->id,],])
+        $this->getJson("/api/events/{$event->uuid}/attendances")->assertOk();
+        $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [$hanta->id,],])
             ->assertOk()
             ->assertJsonPath('data.present_count', 1);
     }
@@ -78,7 +78,7 @@ class AttendanceDayRuleTest extends TestCase
         $this->travelTo(Carbon::parse('2026-11-28 05:00:00', 'UTC'));
         $event = $this->event('2026-11-28 15:00:00');
 
-        $this->getJson("/api/events/{$event->id}/attendances")->assertOk();
+        $this->getJson("/api/events/{$event->uuid}/attendances")->assertOk();
     }
 
     // La journée de la chorale finit à 23 h 59 min 59 s à Antananarivo, soit 20 h 59 min 59 s UTC
@@ -88,8 +88,8 @@ class AttendanceDayRuleTest extends TestCase
         $lastSecond = $this->event('2026-11-28 20:59:59');
         $midnight = $this->event('2026-11-28 21:00:00');
 
-        $this->getJson("/api/events/{$lastSecond->id}/attendances")->assertOk();
-        $this->getJson("/api/events/{$midnight->id}/attendances")->assertUnprocessable();
+        $this->getJson("/api/events/{$lastSecond->uuid}/attendances")->assertOk();
+        $this->getJson("/api/events/{$midnight->uuid}/attendances")->assertUnprocessable();
     }
 
     // Le jour est celui de la chorale : à 22 h UTC il est déjà 1 h le lendemain à Antananarivo. Un événement du lendemain
@@ -100,10 +100,10 @@ class AttendanceDayRuleTest extends TestCase
         $sameDayLocally = $this->event('2026-11-29 12:00:00');
         $nextDayLocally = $this->event('2026-11-29 21:00:00');
 
-        $this->getJson("/api/events/{$sameDayLocally->id}/attendances")->assertOk();
-        $this->putJson("/api/events/{$sameDayLocally->id}/attendances", ['present_member_ids' => [],])->assertOk();
-        $this->getJson("/api/events/{$nextDayLocally->id}/attendances")->assertUnprocessable();
-        $this->putJson("/api/events/{$nextDayLocally->id}/attendances", ['present_member_ids' => [],])->assertUnprocessable();
+        $this->getJson("/api/events/{$sameDayLocally->uuid}/attendances")->assertOk();
+        $this->putJson("/api/events/{$sameDayLocally->uuid}/attendances", ['present_member_ids' => [],])->assertOk();
+        $this->getJson("/api/events/{$nextDayLocally->uuid}/attendances")->assertUnprocessable();
+        $this->putJson("/api/events/{$nextDayLocally->uuid}/attendances", ['present_member_ids' => [],])->assertUnprocessable();
     }
 
     public function test_the_timezone_of_the_choir_is_configurable(): void
@@ -112,7 +112,7 @@ class AttendanceDayRuleTest extends TestCase
         $this->travelTo(Carbon::parse('2026-11-28 22:00:00', 'UTC'));
         $event = $this->event('2026-11-29 12:00:00');
 
-        $this->getJson("/api/events/{$event->id}/attendances")->assertUnprocessable();
+        $this->getJson("/api/events/{$event->uuid}/attendances")->assertUnprocessable();
     }
 
     public function test_a_past_event_can_still_be_read_corrected_and_recorded_again(): void
@@ -122,9 +122,9 @@ class AttendanceDayRuleTest extends TestCase
         $tiana = $this->member('Andria', 'Tiana');
         $event = $this->event('2026-10-24 14:00:00');
 
-        $this->getJson("/api/events/{$event->id}/attendances")->assertOk();
-        $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => [$hanta->id,],])->assertOk();
-        $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => [$tiana->id,],])->assertOk();
+        $this->getJson("/api/events/{$event->uuid}/attendances")->assertOk();
+        $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [$hanta->id,],])->assertOk();
+        $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [$tiana->id,],])->assertOk();
 
         $this->assertSame([$tiana->id,], EventCheck::where('event_id', $event->id)->pluck('user_id')->all());
     }
@@ -135,11 +135,11 @@ class AttendanceDayRuleTest extends TestCase
         $this->travelTo(Carbon::parse('2026-11-28 10:00:00', 'UTC'));
         $future = $this->event('2026-12-24 14:00:00');
 
-        $this->getJson('/api/events/9999/attendances')->assertNotFound();
+        $this->getJson('/api/events/9b2d5b8e-1c3f-4d5a-8e6f-000000009999/attendances')->assertNotFound();
 
         Sanctum::actingAs($this->userWithRole(RoleName::Member));
-        $this->getJson("/api/events/{$future->id}/attendances")->assertForbidden();
-        $this->putJson("/api/events/{$future->id}/attendances", ['present_member_ids' => [],])->assertForbidden();
+        $this->getJson("/api/events/{$future->uuid}/attendances")->assertForbidden();
+        $this->putJson("/api/events/{$future->uuid}/attendances", ['present_member_ids' => [],])->assertForbidden();
     }
 
     // ── attendances_recorded_at ─────────────────────────────────────────────
@@ -151,7 +151,7 @@ class AttendanceDayRuleTest extends TestCase
         $event = $this->event('2026-11-28 08:00:00');
         $this->assertNull($event->attendances_recorded_at);
 
-        $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => [$hanta->id,],])->assertOk();
+        $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [$hanta->id,],])->assertOk();
 
         $this->assertTrue($event->fresh()->attendances_recorded_at->equalTo(now()));
     }
@@ -162,7 +162,7 @@ class AttendanceDayRuleTest extends TestCase
         $this->travelTo(Carbon::parse('2026-11-28 10:00:00', 'UTC'));
         $event = $this->event('2026-11-28 08:00:00');
 
-        $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => [],])->assertOk();
+        $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [],])->assertOk();
 
         $this->assertNotNull($event->fresh()->attendances_recorded_at);
         $this->assertSame(0, EventCheck::count());
@@ -173,10 +173,10 @@ class AttendanceDayRuleTest extends TestCase
         $this->travelTo(Carbon::parse('2026-11-28 10:00:00', 'UTC'));
         $hanta = $this->member('Rasoanaivo', 'Hanta');
         $event = $this->event('2026-11-28 08:00:00');
-        $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => [$hanta->id,],])->assertOk();
+        $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [$hanta->id,],])->assertOk();
 
         $this->travelTo(Carbon::parse('2026-11-28 12:30:00', 'UTC'));
-        $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => [$hanta->id,],])->assertOk();
+        $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [$hanta->id,],])->assertOk();
 
         $this->assertSame('2026-11-28 12:30:00', $event->fresh()->attendances_recorded_at->toDateTimeString());
     }
@@ -186,7 +186,7 @@ class AttendanceDayRuleTest extends TestCase
         $this->travelTo(Carbon::parse('2026-11-28 10:00:00', 'UTC'));
         $event = $this->event('2026-11-28 08:00:00');
 
-        $this->getJson("/api/events/{$event->id}/attendances")->assertOk();
+        $this->getJson("/api/events/{$event->uuid}/attendances")->assertOk();
 
         $this->assertNull($event->fresh()->attendances_recorded_at);
     }
@@ -197,9 +197,9 @@ class AttendanceDayRuleTest extends TestCase
         $hanta = $this->member('Rasoanaivo', 'Hanta');
         $event = $this->event('2026-11-28 08:00:00');
 
-        $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => [$hanta->id, 99999,],])
+        $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [$hanta->id, 99999,],])
             ->assertUnprocessable();
-        $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => 'oups',])
+        $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => 'oups',])
             ->assertUnprocessable();
 
         $this->assertNull($event->fresh()->attendances_recorded_at);
@@ -212,7 +212,7 @@ class AttendanceDayRuleTest extends TestCase
         $event = $this->event('2026-11-28 08:00:00');
         $other = $this->event('2026-11-21 08:00:00');
 
-        $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => [],])->assertOk();
+        $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [],])->assertOk();
 
         $this->assertNull($other->fresh()->attendances_recorded_at);
     }

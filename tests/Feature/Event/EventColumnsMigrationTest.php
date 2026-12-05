@@ -19,6 +19,17 @@ class EventColumnsMigrationTest extends TestCase
 
     private const string MIGRATION = 'migrations/2026_11_28_100000_add_type_location_and_attendances_recorded_at_to_events_table.php';
 
+    // KAN-117 remplace `type` et `location` par le type et le lieu en table : défaite d'abord, elle rend les colonnes que
+    // cette migration retire
+    private const string REFERENCES_MIGRATION = 'migrations/2026_12_05_100003_turn_event_type_and_location_into_references.php';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        (require database_path(self::REFERENCES_MIGRATION))->down();
+    }
+
     public function test_existing_events_get_the_other_type_and_the_ones_with_attendances_count_as_recorded(): void
     {
         $migration = require database_path(self::MIGRATION);

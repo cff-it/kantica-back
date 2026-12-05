@@ -35,8 +35,8 @@ class CheckInMemberTest extends TestCase
         $member = $this->member('Rasoanaivo', 'Hanta');
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->postJson("/api/events/{$event->id}/check-in", ['user_id' => $member->id,])->assertCreated();
-        $this->postJson("/api/events/{$event->id}/check-in", ['user_id' => $member->id,])
+        $this->postJson("/api/events/{$event->uuid}/check-in", ['user_id' => $member->id,])->assertCreated();
+        $this->postJson("/api/events/{$event->uuid}/check-in", ['user_id' => $member->id,])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['user_id',]);
 
@@ -55,7 +55,7 @@ class CheckInMemberTest extends TestCase
         ]);
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->postJson("/api/events/{$event->id}/check-in", ['user_id' => $member->id,])
+        $this->postJson("/api/events/{$event->uuid}/check-in", ['user_id' => $member->id,])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['user_id',]);
 
@@ -85,7 +85,7 @@ class CheckInMemberTest extends TestCase
         $baseLevel = DB::transactionLevel();
         DB::enableQueryLog();
 
-        $this->postJson("/api/events/{$event->id}/check-in", ['user_id' => $member->id,])->assertCreated();
+        $this->postJson("/api/events/{$event->uuid}/check-in", ['user_id' => $member->id,])->assertCreated();
 
         // Le verrou, le même que la saisie des présences, est pris dans une transaction ouverte par le pointage
         $this->assertSame([$baseLevel + 1,], $levels->getArrayCopy());
@@ -123,7 +123,7 @@ class CheckInMemberTest extends TestCase
             ]);
         });
 
-        $this->postJson("/api/events/{$event->id}/check-in", ['user_id' => $member->id,])
+        $this->postJson("/api/events/{$event->uuid}/check-in", ['user_id' => $member->id,])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['user_id',]);
     }

@@ -2,44 +2,85 @@
 
 namespace App\Models;
 
-use App\Enums\EventType;
+use App\Enums\EventStatus;
+use App\Enums\EventTypeCode;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
+ * Événement (KAN-12 ; type, lieu, responsable, annulation et UUID depuis KAN-117). Désigné par son UUID dans les adresses ;
+ * l'identifiant reste la clé des tables liées.
+ *
  * @property int $id
+ * @property string $uuid
  * @property string $name
- * @property EventType $type
+ * @property int $event_type_id
  * @property Carbon $date_start
  * @property Carbon|null $date_end
- * @property string|null $location
+ * @property int|null $place_id
+ * @property int|null $manager_id
  * @property bool $need_payment
  * @property int|null $payment_amount
  * @property Carbon|null $attendances_recorded_at
+ * @property Carbon|null $cancelled_at
  * @property Carbon $created_at
  * @property Carbon $updated_at
+ * @property-read EventType $type
+ * @property-read Place|null $place
+ * @property-read User|null $manager
  */
 class Event extends Model
 {
-    use HasFactory;
+    use HasFactory, HasUuids;
 
-    // Même défaut que la colonne `type` : un événement créé sans type est déjà un « autre » en mémoire
-    protected $attributes = ['type' => EventType::Other->value];
-
-    // `attendances_recorded_at` n'est pas modifiable en masse : seule la saisie des présences le pose
-    protected $fillable = ['name', 'type', 'date_start', 'date_end', 'location', 'need_payment', 'payment_amount'];
+    // `attendances_recorded_at` (posé par la saisie des présences) et `cancelled_at` (« Annuler l'événement ») ne sont pas
+    // modifiables en masse
+    protected $fillable = [
+        'name', 'event_type_id', 'date_start', 'date_end', 'place_id', 'manager_id', 'need_payment', 'payment_amount',
+    ];
 
     protected function casts(): array
     {
         return [
-            'type'                    => EventType::class,
             'date_start'              => 'datetime',
             'date_end'                => 'datetime',
             'need_payment'            => 'boolean',
             'attendances_recorded_at' => 'datetime',
+            'cancelled_at'            => 'datetime',
         ];
+    }
+
+    // L'UUID est généré à la création ; l'identifiant reste la clé primaire
+    public function uniqueIds(): array
+    {
+        return ['uuid',];
+    }
+
+    // Comme le défaut de l'ancienne colonne `type` (KAN-12) : un événement créé sans type est un « Événement particulier »
+    protected static function booted(): void
+    {
+        static::creating(function (Event $event) {
+            $event->event_type_id ??= EventType::query()->where('code', EventTypeCode::Other->value)->value('id');
+        });
+    }
+
+    public function type(): BelongsTo
+    {
+        return $this->belongsTo(EventType::class, 'event_type_id');
+    }
+
+    public function place(): BelongsTo
+    {
+        return $this->belongsTo(Place::class);
+    }
+
+    public function manager(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'manager_id');
     }
 
     public function subscriptions(): HasMany
@@ -55,5 +96,26 @@ class Event extends Model
     public function checks(): HasMany
     {
         return $this->hasMany(EventCheck::class);
+    }
+
+    // Fin de l'événement : sa date de fin, ou, sans elle, la fin de son jour à l'heure de la chorale
+    public function endsAt(): Carbon
+    {
+        return $this->date_end ?? $this->date_start->copy()
+            ->setTimezone(config('kantica.timezone'))
+            ->endOfDay()
+            ->setTimezone(config('app.timezone'));
+    }
+
+    public function status(?Carbon $now = null): EventStatus
+    {
+        $now ??= now();
+
+        return match (true) {
+            $this->cancelled_at !== null     => EventStatus::Cancelled,
+            $this->date_start->greaterThan($now) => EventStatus::Upcoming,
+            $this->endsAt()->lessThan($now)  => EventStatus::Finished,
+            default                          => EventStatus::Ongoing,
+        };
     }
 }

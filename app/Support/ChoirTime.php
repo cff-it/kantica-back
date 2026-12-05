@@ -17,6 +17,15 @@ final class ChoirTime
             ->setTimezone(config('app.timezone'));
     }
 
+    // Début de la journée en cours dans le fuseau de la chorale, exprimé dans le fuseau de l'application : un événement sans
+    // date de fin reste « En cours » jusqu'à la fin de son jour (KAN-117)
+    public static function startOfToday(): Carbon
+    {
+        return Carbon::now(config('kantica.timezone'))
+            ->startOfDay()
+            ->setTimezone(config('app.timezone'));
+    }
+
     // Minuit d'un jour (« 2023-01-01 ») à l'heure de la chorale, exprimé dans le fuseau de l'application : début de la
     // période des classements (KAN-3), directement comparable aux dates des événements en base
     public static function startOfDay(string $date): Carbon

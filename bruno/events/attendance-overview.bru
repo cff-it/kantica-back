@@ -1,18 +1,22 @@
 meta {
   name: attendance-overview
   type: http
-  seq: 4
+  seq: 9
 }
 
 get {
   url: {{baseUrl}}/events/attendance-overview
   body: none
-  auth: inherit
+  auth: bearer
 }
 
 params:query {
-  ~type: messe
+  ~type: {{rehearsalTypeId}}
   ~page: 1
+}
+
+auth:bearer {
+  token: {{token}}
 }
 
 headers {
@@ -33,18 +37,17 @@ tests {
 }
 
 docs {
-  Écran de choix de l'événement des présences (KAN-12). Lancer d'abord `login-secretary` (token `secretaryToken`).
-  Bureau et Admin : 403 pour un compte `membre` ou sans rôle, 401 sans token.
+  Écran de choix de l'événement des présences (KAN-12), droit « saisir les présences » (403 sinon, 401 sans token).
 
   `data.to_record` : événements passés ou du jour sans saisie, du plus récent au plus ancien (« À saisir »).
   `data.upcoming` : les 10 prochains événements après aujourd'hui, du plus proche au plus lointain (« À venir »).
   `data.recorded` : événements dont la saisie est posée (même à 0 présent), du plus récent, 20 par page (« Déjà saisis »).
-  Le jour se lit à l'heure de la chorale (Indian/Antananarivo, UTC+3).
+  Un événement annulé (KAN-117) quitte « À saisir » et « À venir ». Le jour se lit à l'heure de la chorale (UTC+3).
 
-  Chaque élément : `id`, `name`, `type`, `date_start` (UTC), `location` ; `recorded` ajoute `present_count` et `total`
-  (« 8 / 9 présents »). `meta.counts` donne le total de chaque groupe (pastilles), `meta.page`, `meta.per_page` et
-  `meta.last_page` la pagination de `recorded`.
+  Chaque élément : `id`, `uuid`, `name`, `type` (objet, voir `types`), `date_start` (UTC), `place` (objet ou `null`) ;
+  `recorded` ajoute `present_count` et `total` (« 8 / 9 présents »). `meta.counts` donne le total de chaque groupe,
+  `meta.page`, `meta.per_page` et `meta.last_page` la pagination de `recorded`.
 
-  Paramètres (désactivés par défaut) : `type` (`repetition`, `messe`, `concert`, `autre` ; sans lui, tous les types, 422 si
+  Paramètres (désactivés par défaut) : `type` (identifiant d'un type depuis KAN-117 ; sans lui, tous les types, 422 s'il est
   inconnu) filtre les trois groupes et les décomptes ; `page` (1 à 100 000) ne déplace que `recorded`.
 }

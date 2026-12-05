@@ -2,7 +2,7 @@
 
 namespace App\Repositories;
 
-use App\Enums\EventType;
+use App\Enums\EventTypeCode;
 use App\Enums\MassRoleName;
 use App\Models\EventCheck;
 use App\Models\MassRoleAssignment;
@@ -27,7 +27,8 @@ class RankingRepository
     {
         return EventCheck::query()
             ->join('events', 'events.id', '=', 'event_checks.event_id')
-            ->where('events.type', EventType::Repetition->value)
+            ->join('event_types', 'event_types.id', '=', 'events.event_type_id')
+            ->where('event_types.code', EventTypeCode::Repetition->value)
             ->whereBetween('events.date_start', [$since, $until,])
             ->whereIn('event_checks.user_id', $memberIds)
             ->groupBy('event_checks.user_id')

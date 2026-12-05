@@ -7,6 +7,7 @@ use App\Http\Controllers\ChoirSettingsController;
 use App\Http\Controllers\CommissionController;
 use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\EventController;
+use App\Http\Controllers\EventTypeController;
 use App\Http\Controllers\ExternalController;
 use App\Http\Controllers\LibrettoController;
 use App\Http\Controllers\LiturgicalDayController;
@@ -18,6 +19,7 @@ use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MemberProfileController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\PlaceController;
 use App\Http\Controllers\PreferencesController;
 use App\Http\Controllers\PublicMassController;
 use App\Http\Controllers\RankingController;
@@ -412,34 +414,51 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
     });
 
     // ── Événements ──────────────────────────────────────────────────────
+    // `{event}` est l'UUID de l'événement (KAN-117), traduit en identifiant avant le contrôleur (`Route::bind`,
+    // AppServiceProvider) ; une adresse qui n'est pas un UUID donne un 404 de route. Lecture pour tout membre (KAN-118) ;
+    // Policy appelée avec la classe : le refus 403 passe avant tout 404
     Route::prefix('events')->group(function () {
-        Route::get('/', [EventController::class, 'index']);
-        // Création (KAN-12, « Nouvel événement ») : droit « gérer les événements » (KAN-114), Policy appelée avec la classe
-        // (403 avant tout)
+        // Liste (KAN-118) : `?period=upcoming|past&type=&page=`
+        Route::get('/', [EventController::class, 'index'])->can('viewAny', Event::class);
+        // Création (KAN-12, « Nouvel événement ») : droit « gérer les événements » (KAN-114)
         Route::post('/', [EventController::class, 'store'])->can('create', Event::class);
-        // Choix de l'événement des présences (KAN-12) : à déclarer avant `/{event}`, qui n'a pas de contrainte numérique
-        // et prendrait « attendance-overview » pour un identifiant
+        // Choix de l'événement des présences (KAN-12) : à déclarer avant `/{event}`
         Route::get('/attendance-overview', [EventController::class, 'attendanceOverview'])
             ->can('manageAttendances', Event::class);
-        // `{event}` limité à 18 chiffres, comme les routes suivantes : `/api/events/abc` donnait une 500 (revue de la PR)
-        Route::get('/{event}', [EventController::class, 'show'])->where('event', '[0-9]{1,18}');
+        // Fiche (KAN-118), modification, annulation et suppression (KAN-117)
+        Route::get('/{event}', [EventController::class, 'show'])->whereUuid('event')->can('view', Event::class);
+        Route::put('/{event}', [EventController::class, 'update'])->whereUuid('event')->can('update', Event::class);
+        Route::put('/{event}/cancellation', [EventController::class, 'cancel'])
+            ->whereUuid('event')
+            ->can('update', Event::class);
+        Route::delete('/{event}', [EventController::class, 'destroy'])->whereUuid('event')->can('delete', Event::class);
         // Inscription et pointage d'un membre : sans contrôle avant KAN-114, réservés jusqu'au lot 8 aux droits « gérer les
         // événements » et « saisir les présences » (décision du cadrage du lot 7)
         Route::post('/{event}/subscribe', [EventController::class, 'subscribe'])
-            ->where('event', '[0-9]{1,18}')
+            ->whereUuid('event')
             ->can('manageRegistrations', Event::class);
         Route::post('/{event}/check-in', [EventController::class, 'checkIn'])
-            ->where('event', '[0-9]{1,18}')
+            ->whereUuid('event')
             ->can('manageAttendances', Event::class);
-        // Saisie des présences (KAN-12, US-11) : droit « saisir les présences » (KAN-114). Policy appelée avec la classe,
-        // sans événement : le refus 403 passe avant tout 404 ; `{event}` limité à 18 chiffres (sous PHP_INT_MAX), comme
-        // `{song}`
+        // Saisie des présences (KAN-12, US-11) : droit « saisir les présences » (KAN-114)
         Route::get('/{event}/attendances', [EventController::class, 'attendances'])
-            ->where('event', '[0-9]{1,18}')
+            ->whereUuid('event')
             ->can('manageAttendances', Event::class);
         Route::put('/{event}/attendances', [EventController::class, 'recordAttendances'])
-            ->where('event', '[0-9]{1,18}')
+            ->whereUuid('event')
             ->can('manageAttendances', Event::class);
+    });
+
+    // ── Types d'événements et lieux (KAN-117) ───────────────────────────
+    // Lecture pour tout membre ; écriture avec le droit « gérer les événements » (« Réglages des événements »). Les types
+    // s'enregistrent en une liste complète ; `{place}` limité à 18 chiffres, comme `{voiceType}`
+    Route::get('/event-types', [EventTypeController::class, 'index'])->can('viewAny', Event::class);
+    Route::put('/event-types', [EventTypeController::class, 'update'])->can('manageSettings', Event::class);
+    Route::prefix('places')->where(['place' => '[0-9]{1,18}',])->group(function () {
+        Route::get('/', [PlaceController::class, 'index'])->can('viewAny', Event::class);
+        Route::post('/', [PlaceController::class, 'store'])->can('manageSettings', Event::class);
+        Route::put('/{place}', [PlaceController::class, 'update'])->can('manageSettings', Event::class);
+        Route::delete('/{place}', [PlaceController::class, 'destroy'])->can('manageSettings', Event::class);
     });
 
     // ── Historique de présence (KAN-22) ─────────────────────────────────
@@ -463,7 +482,7 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
     // ── Paiements ───────────────────────────────────────────────────────
     // Cotisations d'un événement : droit « suivre les cotisations » (KAN-114 ; avant, aucun contrôle), Policy appelée avec la
     // classe (403 avant tout 404)
-    Route::prefix('events/{event}/payments')->where(['event' => '[0-9]{1,18}',])->middleware('can:trackDues,'.Event::class)->group(function () {
+    Route::prefix('events/{event}/payments')->whereUuid('event')->middleware('can:trackDues,'.Event::class)->group(function () {
         Route::get('/', [PaymentController::class, 'index']);
         Route::get('/users', [PaymentController::class, 'userPayments']);
         Route::post('/record', [PaymentController::class, 'record']);

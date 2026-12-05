@@ -1,6 +1,5 @@
 <?php
 
-use App\Enums\EventType;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +13,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('events', function (Blueprint $table) {
-            $table->string('type', 20)->default(EventType::Other->value)->after('name');
+            $table->string('type', 20)->default('autre')->after('name');
             $table->string('location', 255)->nullable()->after('date_end');
             $table->dateTime('attendances_recorded_at')->nullable()->after('payment_amount');
             $table->index(['type', 'date_start',]);

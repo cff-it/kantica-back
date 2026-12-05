@@ -2,17 +2,19 @@
 
 namespace Tests\Feature\Event;
 
-use App\Enums\EventType;
+use App\Enums\EventTypeCode;
 use App\Enums\RoleName;
 use App\Enums\UserStatus;
 use App\Models\Event;
 use App\Models\EventCheck;
 use App\Models\User;
 use Carbon\Carbon;
+use Database\Factories\EventFactory;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\VoiceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Tests\Feature\Member\Concerns\CreatesMembers;
 use Tests\TestCase;
@@ -43,12 +45,12 @@ class AttendanceOverviewTest extends TestCase
     public function test_events_are_split_in_three_groups_and_sorted(): void
     {
         $recordedOld = $this->event('2026-11-14 14:00:00', 'Répétition saisie', recorded: true);
-        $recordedRecent = $this->event('2026-11-21 14:00:00', 'Messe saisie', EventType::Mass, recorded: true);
+        $recordedRecent = $this->event('2026-11-21 14:00:00', 'Messe saisie', EventTypeCode::Mass, recorded: true);
         $past = $this->event('2026-11-21 14:00:00', 'Répétition passée');
         $todayMorning = $this->event('2026-11-28 05:00:00', 'Répétition du matin');
-        $todayLastSecond = $this->event('2026-11-28 20:59:59', 'Messe de la soirée', EventType::Mass);
-        $tomorrowMidnight = $this->event('2026-11-28 21:00:00', 'Messe de minuit', EventType::Mass);
-        $nextWeek = $this->event('2026-12-05 14:00:00', 'Concert', EventType::Concert);
+        $todayLastSecond = $this->event('2026-11-28 20:59:59', 'Messe de la soirée', EventTypeCode::Mass);
+        $tomorrowMidnight = $this->event('2026-11-28 21:00:00', 'Messe de minuit', EventTypeCode::Mass);
+        $nextWeek = $this->event('2026-12-05 14:00:00', 'Concert', EventTypeCode::Concert);
 
         $response = $this->getJson('/api/events/attendance-overview')->assertOk();
 
@@ -122,18 +124,23 @@ class AttendanceOverviewTest extends TestCase
     public function test_each_event_has_the_fields_of_the_screen(): void
     {
         $this->event('2026-11-21 14:00:00', 'Répétition passée', location: 'Salle paroissiale');
-        $this->event('2026-12-05 14:00:00', 'Concert', EventType::Concert, location: null);
+        $this->event('2026-12-05 14:00:00', 'Concert', EventTypeCode::Concert, location: null);
 
         $response = $this->getJson('/api/events/attendance-overview')->assertOk();
 
+        // Depuis KAN-117 : l'UUID de la fiche, le type (objet de la liste des types) et le lieu (objet de la liste des lieux)
         $toRecord = $response->json('data.to_record.0');
-        $this->assertSame(['id', 'name', 'type', 'date_start', 'location',], array_keys($toRecord));
+        $this->assertSame(['id', 'uuid', 'name', 'type', 'date_start', 'place',], array_keys($toRecord));
+        $this->assertTrue(Str::isUuid($toRecord['uuid']));
         $this->assertSame('Répétition passée', $toRecord['name']);
-        $this->assertSame('repetition', $toRecord['type']);
+        $this->assertSame(
+            ['id' => EventFactory::typeId(EventTypeCode::Repetition), 'name' => 'Répétition', 'color' => '#3a6fc9', 'code' => 'repetition', 'hidden' => false,],
+            $toRecord['type'],
+        );
         $this->assertSame('2026-11-21T14:00:00+00:00', $toRecord['date_start']);
-        $this->assertSame('Salle paroissiale', $toRecord['location']);
-        $this->assertNull($response->json('data.upcoming.0.location'));
-        $this->assertSame('concert', $response->json('data.upcoming.0.type'));
+        $this->assertSame('Salle paroissiale', $toRecord['place']['name']);
+        $this->assertNull($response->json('data.upcoming.0.place'));
+        $this->assertSame('concert', $response->json('data.upcoming.0.type.code'));
     }
 
     public function test_a_recorded_event_shows_its_presences_over_the_size_of_the_list(): void
@@ -171,13 +178,13 @@ class AttendanceOverviewTest extends TestCase
     public function test_the_type_filter_applies_to_every_group_and_to_the_counts(): void
     {
         $this->event('2026-11-14 14:00:00', 'Répétition saisie', recorded: true);
-        $massRecorded = $this->event('2026-11-15 14:00:00', 'Messe saisie', EventType::Mass, recorded: true);
+        $massRecorded = $this->event('2026-11-15 14:00:00', 'Messe saisie', EventTypeCode::Mass, recorded: true);
         $this->event('2026-11-21 14:00:00', 'Répétition passée');
-        $massPast = $this->event('2026-11-22 14:00:00', 'Messe passée', EventType::Mass);
-        $massNext = $this->event('2026-12-05 14:00:00', 'Messe à venir', EventType::Mass);
-        $this->event('2026-12-06 14:00:00', 'Concert', EventType::Concert);
+        $massPast = $this->event('2026-11-22 14:00:00', 'Messe passée', EventTypeCode::Mass);
+        $massNext = $this->event('2026-12-05 14:00:00', 'Messe à venir', EventTypeCode::Mass);
+        $this->event('2026-12-06 14:00:00', 'Concert', EventTypeCode::Concert);
 
-        $response = $this->getJson('/api/events/attendance-overview?type=messe')->assertOk();
+        $response = $this->getJson('/api/events/attendance-overview?type='.EventFactory::typeId(EventTypeCode::Mass))->assertOk();
 
         $this->assertSame([$massPast->id,], $response->json('data.to_record.*.id'));
         $this->assertSame([$massNext->id,], $response->json('data.upcoming.*.id'));
@@ -187,22 +194,22 @@ class AttendanceOverviewTest extends TestCase
 
     public function test_every_type_can_be_filtered(): void
     {
-        foreach (EventType::cases() as $type) {
+        foreach (EventTypeCode::cases() as $type) {
             $this->event('2026-11-21 14:00:00', 'Événement '.$type->value, $type);
         }
 
-        foreach (EventType::cases() as $type) {
-            $this->getJson('/api/events/attendance-overview?type='.$type->value)
+        foreach (EventTypeCode::cases() as $type) {
+            $this->getJson('/api/events/attendance-overview?type='.EventFactory::typeId($type))
                 ->assertOk()
                 ->assertJsonCount(1, 'data.to_record')
-                ->assertJsonPath('data.to_record.0.type', $type->value);
+                ->assertJsonPath('data.to_record.0.type.code', $type->value);
         }
     }
 
     public function test_without_type_or_with_an_empty_one_every_type_is_listed(): void
     {
         $this->event('2026-11-21 14:00:00', 'Répétition');
-        $this->event('2026-11-22 14:00:00', 'Messe', EventType::Mass);
+        $this->event('2026-11-22 14:00:00', 'Messe', EventTypeCode::Mass);
 
         $this->getJson('/api/events/attendance-overview')->assertOk()->assertJsonCount(2, 'data.to_record');
         $this->getJson('/api/events/attendance-overview?type=')->assertOk()->assertJsonCount(2, 'data.to_record');
@@ -210,10 +217,13 @@ class AttendanceOverviewTest extends TestCase
 
     public function test_an_unknown_type_is_refused(): void
     {
-        $this->getJson('/api/events/attendance-overview?type=chorale')
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['type' => 'Le type doit être l\'un de : repetition, messe, concert, autre.',]);
-        $this->getJson('/api/events/attendance-overview?type[]=messe')
+        // Le filtre est l'identifiant d'un type depuis KAN-117 : l'ancien code, un nombre inconnu ou un tableau sont refusés
+        foreach (['messe', '99999', '0',] as $type) {
+            $this->getJson('/api/events/attendance-overview?type='.$type)
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['type' => 'Ce type d\'événement n\'existe pas.',]);
+        }
+        $this->getJson('/api/events/attendance-overview?type[]=1')
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['type',]);
     }
@@ -290,7 +300,7 @@ class AttendanceOverviewTest extends TestCase
         $many = $this->overviewQueryCount();
 
         $this->assertSame($few, $many);
-        $this->assertLessThanOrEqual(5, $many);
+        $this->assertLessThanOrEqual(7, $many);
     }
 
     public function test_an_event_recorded_by_the_attendance_screen_moves_to_the_recorded_group(): void
@@ -302,7 +312,7 @@ class AttendanceOverviewTest extends TestCase
         $before = $this->getJson('/api/events/attendance-overview')->assertOk();
         $this->assertSame([$event->id,], $before->json('data.to_record.*.id'));
 
-        $this->putJson("/api/events/{$event->id}/attendances", ['present_member_ids' => [$hanta->id,],])->assertOk();
+        $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [$hanta->id,],])->assertOk();
 
         $after = $this->getJson('/api/events/attendance-overview')->assertOk();
         $this->assertSame([], $after->json('data.to_record'));
@@ -342,13 +352,13 @@ class AttendanceOverviewTest extends TestCase
     {
         $event = $this->event('2026-11-21 14:00:00', 'Répétition passée', location: 'Salle paroissiale');
 
-        $this->getJson("/api/events/{$event->id}")
+        $this->getJson("/api/events/{$event->uuid}")
             ->assertOk()
-            ->assertJsonPath('data.type', 'repetition')
-            ->assertJsonPath('data.location', 'Salle paroissiale');
-        $this->getJson('/api/events')
+            ->assertJsonPath('data.type.code', 'repetition')
+            ->assertJsonPath('data.place.name', 'Salle paroissiale');
+        $this->getJson('/api/events?period=past')
             ->assertOk()
-            ->assertJsonPath('data.0.type', 'repetition');
+            ->assertJsonPath('data.0.type.code', 'repetition');
     }
 
     // ── Aides ───────────────────────────────────────────────────────────────
@@ -356,14 +366,14 @@ class AttendanceOverviewTest extends TestCase
     private function event(
         string $dateStart,
         string $name,
-        EventType $type = EventType::Repetition,
+        EventTypeCode $type = EventTypeCode::Repetition,
         bool $recorded = false,
         ?string $location = 'Salle paroissiale',
     ): Event {
         $factory = Event::factory()->ofType($type, $name)->startingAt($dateStart);
 
         return $factory
-            ->state(['location' => $location,])
+            ->when($location !== null, fn ($factory) => $factory->at($location))
             ->when($recorded, fn ($factory) => $factory->recorded($dateStart))
             ->create();
     }

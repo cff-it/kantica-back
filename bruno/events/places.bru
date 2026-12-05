@@ -1,0 +1,32 @@
+meta {
+  name: places
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/places
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("lieux avec leur nombre d'événements", function () {
+    expect(res.status).to.equal(200);
+    res.body.data.forEach((place) => expect(place.events_count).to.be.a("number"));
+  });
+}
+
+docs {
+  Lieux des événements (KAN-117), par nom sans casse ni accents : tout compte validé qui a un rôle (403 sinon). Chaque lieu :
+  `id`, `name`, `address`, `latitude` et `longitude` (degrés décimaux, `null` sans coordonnées), `events_count` (un lieu qui
+  sert à un événement ne se supprime pas).
+}

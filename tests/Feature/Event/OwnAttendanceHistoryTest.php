@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Event;
 
-use App\Enums\EventType;
+use App\Enums\EventTypeCode;
 use App\Enums\RoleName;
 use App\Enums\UserStatus;
 use App\Http\Middleware\EnsureAccountIsActive;
@@ -10,6 +10,7 @@ use App\Models\Event;
 use App\Models\EventCheck;
 use App\Models\User;
 use Carbon\Carbon;
+use Database\Factories\EventFactory;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\VoiceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -47,7 +48,7 @@ class OwnAttendanceHistoryTest extends TestCase
     public function test_the_recorded_events_from_the_first_presence_are_listed_most_recent_first(): void
     {
         $this->event('2026-10-31 13:00:00');
-        $first = $this->event('2026-11-01 07:00:00', EventType::Mass, 'Messe dominicale');
+        $first = $this->event('2026-11-01 07:00:00', EventTypeCode::Mass, 'Messe dominicale');
         $absent = $this->event('2026-11-07 13:00:00');
         $this->event('2026-11-14 13:00:00', recorded: false);
         $present = $this->event('2026-11-21 13:00:00');
@@ -74,15 +75,22 @@ class OwnAttendanceHistoryTest extends TestCase
 
     public function test_each_line_has_the_event_and_the_status(): void
     {
-        $event = $this->event('2026-11-01 07:00:00', EventType::Mass, 'Messe dominicale');
+        $event = $this->event('2026-11-01 07:00:00', EventTypeCode::Mass, 'Messe dominicale');
         $this->markPresent($event);
 
         $this->getJson('/api/me/attendances')
             ->assertOk()
             ->assertJsonPath('data', [[
                 'id'         => $event->id,
+                'uuid'       => $event->uuid,
                 'name'       => 'Messe dominicale',
-                'type'       => 'messe',
+                'type'       => [
+                    'id'     => EventFactory::typeId(EventTypeCode::Mass),
+                    'name'   => 'Messe',
+                    'color'  => '#2e7d5b',
+                    'code'   => 'messe',
+                    'hidden' => false,
+                ],
                 'date_start' => '2026-11-01T07:00:00+00:00',
                 'present'    => true,
             ],]);
@@ -184,14 +192,14 @@ class OwnAttendanceHistoryTest extends TestCase
     public function test_the_total_counts_only_rehearsals_while_the_list_keeps_every_event(): void
     {
         $rehearsal = $this->event('2026-11-14 13:00:00');
-        $mass = $this->event('2026-11-15 07:00:00', EventType::Mass, 'Messe dominicale');
-        $concert = $this->event('2026-11-21 13:00:00', EventType::Concert, 'Concert de Noël');
+        $mass = $this->event('2026-11-15 07:00:00', EventTypeCode::Mass, 'Messe dominicale');
+        $concert = $this->event('2026-11-21 13:00:00', EventTypeCode::Concert, 'Concert de Noël');
         $this->markPresent($rehearsal, $mass, $concert);
 
         $this->getJson('/api/me/attendances')
             ->assertOk()
             ->assertJsonPath('data.*.id', [$concert->id, $mass->id, $rehearsal->id,])
-            ->assertJsonPath('data.*.type', ['concert', 'messe', 'repetition',])
+            ->assertJsonPath('data.*.type.code', ['concert', 'messe', 'repetition',])
             ->assertJsonPath('meta.summary', ['present' => 3, 'events' => 3,])
             ->assertJsonPath('meta.presences_since.total', 1);
         $this->getJson('/api/rankings/attendance')->assertOk()->assertJsonPath('data.0.total', 1);
@@ -262,7 +270,7 @@ class OwnAttendanceHistoryTest extends TestCase
 
     private function event(
         string $dateStart,
-        EventType $type = EventType::Repetition,
+        EventTypeCode $type = EventTypeCode::Repetition,
         string $name = 'Répétition',
         bool $recorded = true,
     ): Event {

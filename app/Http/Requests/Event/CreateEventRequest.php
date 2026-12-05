@@ -2,66 +2,41 @@
 
 namespace App\Http\Requests\Event;
 
-use App\DTOs\Event\CreateEventDTO;
-use App\Enums\EventType;
 use App\Models\Event;
-use App\Support\ChoirTime;
-use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 /**
- * Formulaire « Nouvel événement » (KAN-12) : type, intitulé (prérempli par le front), date et heure, lieu facultatif.
- * Une date sans décalage se lit dans le fuseau de la chorale (voir ChoirTime) ; `date_end`, `need_payment` et
- * `payment_amount` restent facultatifs (module Paiements).
+ * « Nouvel événement » (KAN-12, KAN-117) : les champs d'EventRequest. Sans `manager_id` dans la requête, le responsable est
+ * le créateur, s'il est dans la liste des membres (le compte administrateur originel n'y est pas) ; `manager_id: null`
+ * crée un événement sans responsable.
  */
-class CreateEventRequest extends FormRequest
+class CreateEventRequest extends EventRequest
 {
-    // Défense en profondeur : la route contrôle déjà le rôle (Bureau et Admin) avec la Policy
+    // Défense en profondeur : la route contrôle déjà le droit « gérer les événements » avec la Policy
     public function authorize(): bool
     {
         return $this->user()?->can('create', Event::class) ?? false;
     }
 
-    public function rules(): array
+    protected function currentTypeId(): ?int
     {
-        return [
-            'type'           => ['required', Rule::enum(EventType::class)],
-            'name'           => ['required', 'string', 'max:255'],
-            'date_start'     => ['required', 'date'],
-            'date_end'       => ['nullable', 'date', 'after:date_start'],
-            'location'       => ['nullable', 'string', 'max:255'],
-            'need_payment'   => ['boolean'],
-            'payment_amount' => ['nullable', 'integer', 'min:0'],
-        ];
+        return null;
     }
 
-    public function messages(): array
+    protected function currentManagerId(): ?int
     {
-        $types = implode(', ', array_column(EventType::cases(), 'value'));
-
-        return [
-            'type.required'       => 'Le type de l\'événement est obligatoire.',
-            'type.enum'           => 'Le type doit être l\'un de : '.$types.'.',
-            'name.required'       => 'L\'intitulé de l\'événement est obligatoire.',
-            'name.max'            => 'L\'intitulé ne doit pas dépasser 255 caractères.',
-            'date_start.required' => 'La date et l\'heure de l\'événement sont obligatoires.',
-            'date_start.date'     => 'La date et l\'heure de l\'événement ne sont pas valides.',
-            'date_end.date'       => 'La date de fin de l\'événement n\'est pas valide.',
-            'date_end.after'      => 'La fin de l\'événement doit être après son début.',
-            'location.max'        => 'Le lieu ne doit pas dépasser 255 caractères.',
-        ];
+        return null;
     }
 
-    public function toDTO(): CreateEventDTO
+    protected function managerId(): ?int
     {
-        return new CreateEventDTO(
-            name: $this->input('name'),
-            type: EventType::from($this->input('type')),
-            dateStart: ChoirTime::parse($this->input('date_start')),
-            location: $this->input('location'),
-            needPayment: $this->boolean('need_payment'),
-            dateEnd: $this->input('date_end') ? ChoirTime::parse($this->input('date_end')) : null,
-            paymentAmount: $this->input('payment_amount'),
-        );
+        if ($this->has('manager_id')) {
+            $managerId = $this->validated('manager_id');
+
+            return $managerId === null ? null : (int) $managerId;
+        }
+
+        $creatorId = (int) $this->user()->id;
+
+        return $this->isMember($creatorId) ? $creatorId : null;
     }
 }

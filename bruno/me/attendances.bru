@@ -39,9 +39,11 @@ docs {
 
   `data[]` : les événements dont les présences ont été saisies, du plus récent au plus ancien, depuis la **première
   présence** du membre (les événements d'avant ne comptent pas comme des absences) jusqu'à la fin du jour de la chorale :
-  `id`, `name`, `type`, `date_start` (UTC), `present` (« Présent » ou « Absent »). 20 par page (`page` de 1 à 100 000).
+  `id`, `uuid` (fiche de l'événement, KAN-117), `name`, `type` (objet `{id, name, color, code, hidden}` depuis KAN-117, voir
+  `events/types`), `date_start` (UTC), `present` (« Présent » ou « Absent »). 20 par page (`page` de 1 à 100 000).
 
   `meta.summary` : `present` sur `events`, les 10 derniers événements de l'historique (« 8/10 »), le même sur chaque page.
-  `meta.presences_since` : `since` (`2023-01-01`) et `total`, les présences depuis cette date (« 149 présences depuis
-  janvier 2023 »), le même compte que le Top 7 (`rankings/attendance`). Un membre sans présence a un historique vide.
+  `meta.presences_since` : `since` (`2023-01-01`) et `total`, les présences aux répétitions depuis cette date (« 149
+  répétitions depuis janvier 2023 », KAN-122), le même compte que le Top 7 (`rankings/attendance`). Un membre sans
+  présence a un historique vide.
 }
