@@ -1991,19 +1991,20 @@ public function toDTO(): CheckInDTO
 - Requêtes Bruno `masses/slides-create` (range `addedSlideUuid`), `slides-move`, `slides-restore` ; `slides-delete` et
   `slides-reset` passent en 25 et 27.
 - **Vérifié** (branche `feature/kan-126-ordre-diapositives`) :
-  - tests : `MassSlideOrderTest` (26 : diapositive vierge à la place demandée, au format exact, positions 1 à n ; au début ;
+  - tests : `MassSlideOrderTest` (27 : diapositive vierge à la place demandée, au format exact, positions 1 à n ; au début ;
     copie qui garde ses objets quand l'original suit la messe ; déplacement à l'ordre exact, gardé quand la messe change,
     texte qui suit sa source ; retour à sa place dans le programme qui le fait suivre de nouveau ; déplacement sans quitter
-    l'ordre du programme ; « Annuler » d'une suppression (retouches gardées, diapositive ajoutée comprise) ; remise refusée
+    l'ordre du programme ; déplacement d'une place qui n'écrit que les deux diapositives échangées (revue de la PR) ;
+    « Annuler » d'une suppression (retouches gardées, diapositive ajoutée comprise) ; remise refusée
     quand la source est partie, puis 404 une fois la corbeille vidée ; remise d'une retouchée « Retirée de la messe » ;
     remise d'une diapositive présente ; sept places refusées sur les trois routes, rien de changé ; derrière elle-même ;
     cinq objets refusés ; plafond de 300 ; diapositive inconnue, d'une autre messe, en corbeille ou retirée pour de bon,
     UUID mal formé ou en majuscules ; verrou sous PostgreSQL), `MassSlidesTest` (403 du droit retiré sur les neuf routes),
     `MassAddressTest` (`after` dans le corps commun), `GenerateMassPptxTest` (PPTX dans l'ordre choisi depuis les
     miniatures), `UpdateMassSlideTest` (règles des objets, désormais partagées) ;
-  - suites complètes après le rebase sur `develop` (`a431cc7`) : SQLite, 2311 réussis et 27 ignorés ; PostgreSQL
-    (`kantica_test_lot9`), 2338 réussis ; `vendor/bin/pint --test` (822 fichiers) ;
-  - appels réels (base de dev du lot 9, compte admin par jeton de test, messe de 16 diapositives) : diapositive vierge à
+  - suites complètes après le rebase sur `develop` (`a431cc7`), relancées après la revue de la PR : SQLite, 2312
+    réussis et 27 ignorés ; PostgreSQL (`kantica_test_lot9`), 2339 réussis ; `vendor/bin/pint --test` (824 fichiers) ;
+  - appels réels (base de dev du lot 9, compte membre par jeton de test, messe de 16 diapositives) : diapositive vierge à
     la 3e place (201, `added`, `objects: []`) ; copie juste derrière l'original, mêmes objets ; dernière diapositive
     déplacée en tête puis remise à la fin ; 5e supprimée puis remise derrière sa voisine, même contenu ; place inconnue,
     derrière elle-même et place absente : 422 sur `after` avec les trois messages ; diapositive inconnue : 404 ; ordre de

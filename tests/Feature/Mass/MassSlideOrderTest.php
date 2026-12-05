@@ -160,6 +160,23 @@ class MassSlideOrderTest extends TestCase
         );
     }
 
+    // Un déplacement d'une place n'écrit que les deux diapositives échangées : les autres gardent leur rang (revue de la PR)
+    public function test_moving_a_slide_by_one_place_writes_only_the_two_swapped_slides(): void
+    {
+        [$s0, $s1, $s2, $s3, $s4, $s5] = array_column($this->openSlides(), 'uuid');
+        $writes = [];
+        DB::listen(function ($query) use (&$writes) {
+            if (preg_match('/^\s*(insert|update|delete)/i', $query->sql) && str_contains($query->sql, 'mass_slides')) {
+                $writes[] = $query->sql;
+            }
+        });
+
+        $slides = $this->postJson($this->url("/slides/{$s3}/move"), ['after' => $s4,])->assertOk()->json('data');
+
+        $this->assertSame([$s0, $s1, $s2, $s4, $s3, $s5,], array_column($slides, 'uuid'));
+        $this->assertCount(2, $writes);
+    }
+
     // « Annuler » une suppression : la diapositive revient à sa place, avec son contenu et ses retouches
     public function test_a_deleted_slide_comes_back_where_it_was_with_its_retouches(): void
     {
