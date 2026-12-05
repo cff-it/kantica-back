@@ -45,8 +45,11 @@ class RecordAttendancesRequest extends FormRequest
             'present_external_ids.array'    => 'La liste des externes présents doit être une liste.',
             'present_external_ids.list'     => 'La liste des externes présents doit être une liste.',
             'present_external_ids.max'      => 'La liste ne peut pas contenir plus de 1000 externes.',
+            'present_external_ids.*.integer'  => 'Chaque identifiant d\'externe doit être un nombre entier.',
+            'present_external_ids.*.min'      => 'Chaque identifiant d\'externe doit être supérieur ou égal à 1.',
+            // Au-delà de 18 chiffres, aucun externe ne porte cet identifiant
+            'present_external_ids.*.max'      => 'Cet externe n\'existe pas : choisissez-le dans la liste des externes.',
             'present_external_ids.*.distinct' => 'Un externe ne peut être présent qu\'une fois par événement.',
-            'present_external_ids.*'        => 'Cet externe n\'existe pas : choisissez-le dans la liste des externes.',
         ];
     }
 

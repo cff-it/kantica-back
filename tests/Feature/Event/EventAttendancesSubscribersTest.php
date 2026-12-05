@@ -232,8 +232,8 @@ class EventAttendancesSubscribersTest extends TestCase
             'pas une liste'         => ['1', 'present_external_ids', 'La liste des externes présents doit être une liste.',],
             'clés nommées'          => [['a' => 1,], 'present_external_ids', 'La liste des externes présents doit être une liste.',],
             'externe en double'     => [[1, 1,], 'present_external_ids.1', 'Un externe ne peut être présent qu\'une fois par événement.',],
-            'identifiant en texte'  => [['abc',], 'present_external_ids.0', 'Cet externe n\'existe pas : choisissez-le dans la liste des externes.',],
-            'identifiant nul'       => [[0,], 'present_external_ids.0', 'Cet externe n\'existe pas : choisissez-le dans la liste des externes.',],
+            'identifiant en texte'  => [['abc',], 'present_external_ids.0', 'Chaque identifiant d\'externe doit être un nombre entier.',],
+            'identifiant nul'       => [[0,], 'present_external_ids.0', 'Chaque identifiant d\'externe doit être supérieur ou égal à 1.',],
             'identifiant trop long' => [['1000000000000000000',], 'present_external_ids.0', 'Cet externe n\'existe pas : choisissez-le dans la liste des externes.',],
         ];
     }
