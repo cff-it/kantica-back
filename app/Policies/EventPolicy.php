@@ -70,8 +70,8 @@ class EventPolicy
         return $this->rights->has($user, PermissionName::RecordAttendances);
     }
 
-    // Cotisations d'un événement (`/api/events/{event}/payments`, sans contrôle avant KAN-114) : droit « suivre les
-    // cotisations »
+    // Cotisations d'un événement (KAN-120 : tableau, enregistrement et annulation des paiements, `/api/events/{event}/dues`) :
+    // droit « suivre les cotisations » (KAN-114)
     public function trackDues(User $user): bool
     {
         return $this->rights->has($user, PermissionName::TrackDues);

@@ -7,6 +7,7 @@ use App\Http\Controllers\ChoirSettingsController;
 use App\Http\Controllers\CommissionController;
 use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\EventController;
+use App\Http\Controllers\EventDuesController;
 use App\Http\Controllers\EventSubscriptionController;
 use App\Http\Controllers\EventTypeController;
 use App\Http\Controllers\ExternalController;
@@ -18,8 +19,8 @@ use App\Http\Controllers\MassSlideController;
 use App\Http\Controllers\MassStructureController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MemberProfileController;
+use App\Http\Controllers\MyDuesController;
 use App\Http\Controllers\PasswordResetController;
-use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PlaceController;
 use App\Http\Controllers\PreferencesController;
 use App\Http\Controllers\PublicMassController;
@@ -456,6 +457,20 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
         Route::put('/{event}/attendances', [EventController::class, 'recordAttendances'])
             ->whereUuid('event')
             ->can('manageAttendances', Event::class);
+        // Cotisations (KAN-120) : droit « suivre les cotisations » (KAN-114). Le tableau, l'enregistrement d'un paiement et
+        // son annulation (un paiement erroné est annulé, jamais effacé) ; chaque réponse est le tableau à jour. `{payment}`
+        // est l'identifiant du paiement (18 chiffres au plus). Remplacent `/{event}/payments`, `/payments/users` et
+        // `/payments/record`
+        Route::get('/{event}/dues', [EventDuesController::class, 'index'])
+            ->whereUuid('event')
+            ->can('trackDues', Event::class);
+        Route::post('/{event}/dues/payments', [EventDuesController::class, 'record'])
+            ->whereUuid('event')
+            ->can('trackDues', Event::class);
+        Route::put('/{event}/dues/payments/{payment}/cancellation', [EventDuesController::class, 'cancel'])
+            ->whereUuid('event')
+            ->where('payment', '[0-9]{1,18}')
+            ->can('trackDues', Event::class);
     });
 
     // ── Types d'événements et lieux (KAN-117) ───────────────────────────
@@ -474,6 +489,11 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
     // Celui du compte connecté seulement : aucun identifiant de membre dans l'adresse. `?page=`
     Route::get('/me/attendances', [AttendanceHistoryController::class, 'index']);
 
+    // ── Cotisations du compte connecté (KAN-120) ───────────────────────
+    // « Mes cotisations » du Profil : les événements où il doit une cotisation ou a payé. Pour tout membre (un des trois
+    // rôles, comme la lecture des événements)
+    Route::get('/me/dues', [MyDuesController::class, 'index'])->can('viewAny', Event::class);
+
     // ── Préférences (KAN-103) ───────────────────────────────────────────
     // Celles du compte connecté : informations de la liste du répertoire, thème, taille du texte des paroles
     Route::get('/me/preferences', [PreferencesController::class, 'show']);
@@ -486,14 +506,5 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
         Route::get('/attendance', [RankingController::class, 'attendance']);
         // Top 3 de l'animation (KAN-26, US-14) : messes animées depuis le 1er janvier 2023
         Route::get('/animation', [RankingController::class, 'animation']);
-    });
-
-    // ── Paiements ───────────────────────────────────────────────────────
-    // Cotisations d'un événement : droit « suivre les cotisations » (KAN-114 ; avant, aucun contrôle), Policy appelée avec la
-    // classe (403 avant tout 404)
-    Route::prefix('events/{event}/payments')->whereUuid('event')->middleware('can:trackDues,'.Event::class)->group(function () {
-        Route::get('/', [PaymentController::class, 'index']);
-        Route::get('/users', [PaymentController::class, 'userPayments']);
-        Route::post('/record', [PaymentController::class, 'record']);
     });
 });

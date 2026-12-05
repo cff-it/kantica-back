@@ -344,7 +344,6 @@ class EventAttendancesSubscribersTest extends TestCase
             'event_id'      => $event->id,
             'user_id'       => $member->id,
             'subscribed_at' => now()->subDay(),
-            'has_paid'      => false,
             'cancelled_at'  => $cancelled ? now()->subHour() : null,
         ]);
 

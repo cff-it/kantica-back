@@ -9,7 +9,7 @@ use App\Enums\UserStatus;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Models\Event;
 use App\Models\EventCheck;
-use App\Models\EventPayment;
+use App\Models\EventDuesPayment;
 use App\Models\EventSubscription;
 use App\Models\Place;
 use App\Models\User;
@@ -77,7 +77,7 @@ class EventDetailTest extends TestCase
                 'status'                 => 'upcoming',
                 'cancelled_at'           => null,
                 'subscriptions_status'   => 'open',
-                'me'                     => ['present' => null, 'subscribed' => false, 'subscription' => null,],
+                'me'                     => ['present' => null, 'subscribed' => false, 'subscription' => null, 'dues' => null,],
                 'manager'                => [
                     'id'         => $manager->id,
                     'uuid'       => $manager->uuid,
@@ -87,6 +87,7 @@ class EventDetailTest extends TestCase
                 'subscriptions_enabled'  => true,
                 'subscriptions_open_at'  => null,
                 'subscriptions_close_at' => null,
+                'dues_amount'            => null,
                 'subscriptions_count'    => 1,
                 'guests_count'           => 0,
                 'attendances_recorded'   => false,
@@ -98,6 +99,7 @@ class EventDetailTest extends TestCase
                     'subscribe'           => true,
                     'cancel_subscription' => false,
                     'view_subscriptions'  => false,
+                    'track_dues'          => false,
                 ],
             ],]);
     }
@@ -131,10 +133,12 @@ class EventDetailTest extends TestCase
                 'subscribe'           => false,
                 'cancel_subscription' => false,
                 'view_subscriptions'  => true,
+                'track_dues'          => false,
             ]);
     }
 
-    // Une présence, une inscription (même annulée, KAN-119) ou un paiement : l'événement ne se supprime plus, il s'annule
+    // Une présence, une inscription (même annulée, KAN-119) ou un paiement de cotisation (KAN-120) : l'événement ne se
+    // supprime plus, il s'annule
     public function test_an_event_with_records_cannot_be_deleted(): void
     {
         $member = $this->userWithRole(RoleName::Member);
@@ -151,7 +155,7 @@ class EventDetailTest extends TestCase
             'cancellation_message' => 'Empêché',
         ]);
         $paid = Event::factory()->startingAt('2026-12-19 14:00:00')->create();
-        EventPayment::create(['event_id' => $paid->id, 'name' => 'Cotisation', 'amount' => 10000,]);
+        EventDuesPayment::create(['event_id' => $paid->id, 'user_id' => $member->id, 'amount' => 10000, 'paid_on' => '2026-12-01',]);
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
         $this->getJson("/api/events/{$unsubscribed->uuid}")->assertJsonPath('data.subscriptions_count', 0);
@@ -194,6 +198,7 @@ class EventDetailTest extends TestCase
             'subscribe'           => false,
             'cancel_subscription' => false,
             'view_subscriptions'  => true,
+            'track_dues'          => false,
         ]);
     }
 
@@ -233,7 +238,7 @@ class EventDetailTest extends TestCase
         $event = Event::factory()->startingAt('2026-12-12 14:00:00')->create();
         $subscriber = $this->member('Rakotomalala', 'Fara', null);
         EventSubscription::create(['user_id' => $subscriber->id, 'event_id' => $event->id, 'subscribed_at' => now(),]);
-        EventPayment::create(['event_id' => $event->id, 'name' => 'Cotisation', 'amount' => 10000,]);
+        EventDuesPayment::create(['event_id' => $event->id, 'user_id' => $subscriber->id, 'amount' => 10000, 'paid_on' => '2026-12-01',]);
         Sanctum::actingAs($this->userWithRole(RoleName::Admin));
 
         $response = $this->getJson("/api/events/{$event->uuid}")->assertOk();

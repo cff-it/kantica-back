@@ -1,0 +1,34 @@
+meta {
+  name: dues-cancel
+  type: http
+  seq: 17
+}
+
+put {
+  url: {{baseUrl}}/events/{{eventUuid}}/dues/payments/{{duesPaymentId}}/cancellation
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("paiement annulé, jamais effacé", function () {
+    expect(res.status).to.equal(200);
+    const payment = res.body.data.flatMap((row) => row.payments).find((item) => item.id === Number(bru.getVar("duesPaymentId")));
+    expect(payment.cancelled_at).to.be.a("string");
+    expect(payment.cancelled_by).to.be.an("object");
+  });
+}
+
+docs {
+  « Annuler ce paiement » (KAN-120), droit « suivre les cotisations » : le paiement reste, avec la date et l'auteur de
+  l'annulation, et ne compte plus. Une seconde annulation ne change rien. Permise même sur un événement annulé ou sans
+  cotisation. Paiement inconnu ou d'un autre événement : 404. Réponse : le tableau à jour, comme `dues`.
+}

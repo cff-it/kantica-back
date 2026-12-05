@@ -5,7 +5,7 @@ namespace Tests\Feature\Event;
 use App\Enums\RoleName;
 use App\Models\Event;
 use App\Models\EventCheck;
-use App\Models\EventPayment;
+use App\Models\EventDuesPayment;
 use App\Models\EventSubscription;
 use App\Models\Place;
 use App\Models\User;
@@ -52,7 +52,7 @@ class DeleteEventTest extends TestCase
         $subscribed = Event::factory()->create();
         EventSubscription::create(['user_id' => $member->id, 'event_id' => $subscribed->id, 'subscribed_at' => now(),]);
         $paid = Event::factory()->create();
-        EventPayment::create(['event_id' => $paid->id, 'name' => 'Cotisation', 'amount' => 10000,]);
+        EventDuesPayment::create(['event_id' => $paid->id, 'user_id' => $member->id, 'amount' => 10000, 'paid_on' => '2026-12-01',]);
 
         foreach ([$checked, $subscribed, $paid,] as $event) {
             $this->deleteJson("/api/events/{$event->uuid}")

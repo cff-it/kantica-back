@@ -14,7 +14,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Événement (KAN-12 ; type, lieu, responsable, annulation et UUID depuis KAN-117). Désigné par son UUID dans les adresses ;
- * l'identifiant reste la clé des tables liées.
+ * l'identifiant reste la clé des tables liées. `dues_amount` (KAN-120) : cotisation par personne, en ariary, null sans
+ * cotisation.
  *
  * @property int $id
  * @property string $uuid
@@ -24,8 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property Carbon|null $date_end
  * @property int|null $place_id
  * @property int|null $manager_id
- * @property bool $need_payment
- * @property int|null $payment_amount
+ * @property int|null $dues_amount
  * @property Carbon|null $attendances_recorded_at
  * @property Carbon|null $cancelled_at
  * @property bool $subscriptions_enabled
@@ -44,8 +44,8 @@ class Event extends Model
     // `attendances_recorded_at` (posé par la saisie des présences) et `cancelled_at` (« Annuler l'événement ») ne sont pas
     // modifiables en masse
     protected $fillable = [
-        'name', 'event_type_id', 'date_start', 'date_end', 'place_id', 'manager_id', 'need_payment', 'payment_amount',
-        'subscriptions_enabled', 'subscriptions_open_at', 'subscriptions_close_at',
+        'name', 'event_type_id', 'date_start', 'date_end', 'place_id', 'manager_id', 'dues_amount', 'subscriptions_enabled',
+        'subscriptions_open_at', 'subscriptions_close_at',
     ];
 
     protected function casts(): array
@@ -53,7 +53,7 @@ class Event extends Model
         return [
             'date_start'              => 'datetime',
             'date_end'                => 'datetime',
-            'need_payment'            => 'boolean',
+            'dues_amount'             => 'integer',
             'attendances_recorded_at' => 'datetime',
             'cancelled_at'            => 'datetime',
             'subscriptions_enabled'   => 'boolean',
@@ -108,9 +108,10 @@ class Event extends Model
         return $this->hasMany(EventExternalCheck::class);
     }
 
-    public function payments(): HasMany
+    // Paiements de la cotisation (KAN-120), annulés compris
+    public function duesPayments(): HasMany
     {
-        return $this->hasMany(EventPayment::class);
+        return $this->hasMany(EventDuesPayment::class);
     }
 
     public function checks(): HasMany
