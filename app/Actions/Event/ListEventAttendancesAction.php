@@ -13,7 +13,9 @@ use App\Repositories\MemberRepository;
  * son état présent ou non. Refusée (422) avant le jour de l'événement (règle du jour J, EnsureAttendancesOpenAction).
  *
  * Depuis KAN-121 : l'en-tête porte le type et le lieu, chaque membre dit s'il est inscrit, et les externes attendus (invités
- * des inscriptions en cours) ou déjà présents suivent, avec le membre qui invite chacun.
+ * des inscriptions en cours) ou déjà présents suivent, avec le membre qui invite chacun. Les autres externes (un musicien ou
+ * un proche venu sans invitation) ne sont pas listés, c'est voulu : l'écran les cherche par `GET /api/externals`, et
+ * l'enregistrement accepte tout externe existant.
  */
 readonly class ListEventAttendancesAction
 {

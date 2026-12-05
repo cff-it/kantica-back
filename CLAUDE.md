@@ -2392,6 +2392,15 @@ public function toDTO(): CheckInDTO
   « La vue de la saisie des présences doit être « Inscrits » ou « Toute la chorale ». » sinon) : la vue choisie par la
   personne pour les événements qui prennent des inscriptions.
 - Requêtes Bruno `events/attendances-get` et `attendances-put` documentées (`present_external_ids`).
+- **Retours de la revue** : un message par règle pour les identifiants d'externes (`integer`, `min`, `max`, `distinct`),
+  au lieu d'un repli « Cet externe n'existe pas » pour toutes ; la liste de saisie ne donne volontairement que les
+  externes attendus et présents, les autres se cherchent par `GET /api/externals` (commentaire de
+  `ListEventAttendancesAction`) ; le test de la suppression bloquée vérifie aussi que la présence de l'externe reste.
+- **Hors ticket** : `CreateEventTest` ne figeait pas l'horloge et créait un événement le 5 décembre 2026 à 17 h (heure de
+  la chorale) en attendant le statut `upcoming` : il échouait depuis ce jour-là à 14 h UTC, sur `develop` comme sur toute
+  PR. Horloge figée au 5 décembre 2026 à 11 h UTC, comme dans les autres tests des événements. Contrôle des autres dates
+  écrites en dur : suite complète sous SQLite avec l'horloge avancée au 1er mars 2027 puis au 15 janvier 2028
+  (`travelTo` ajouté le temps du contrôle à `tests/TestCase.php`, non commité) : 2183 réussis, 24 ignorés, les deux fois.
 - **Vérifié** (branche `feature/kan-121-presences-inscrits`) :
   - tests : `EventAttendancesSubscribersTest` (en-tête complet et sans lieu ni inscriptions, surnom et inscription de chaque
     membre, inscription annulée, externes invités et présents sans les autres, enregistrement, correction, clé absente,

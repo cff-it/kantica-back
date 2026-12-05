@@ -299,6 +299,7 @@ class EventAttendancesSubscribersTest extends TestCase
         $this->deleteJson("/api/events/{$event->uuid}")
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['event' => 'Cet événement a des présences, des inscriptions ou des paiements : annulez-le plutôt.',]);
+        $this->assertDatabaseHas('event_external_checks', ['event_id' => $event->id, 'external_id' => $musician->id,]);
     }
 
     public function test_deleting_an_external_removes_their_presences(): void
