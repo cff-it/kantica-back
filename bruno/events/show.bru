@@ -23,7 +23,10 @@ tests {
     expect(res.status).to.equal(200);
     expect(res.body.data.uuid).to.equal(bru.getVar("eventUuid"));
     expect(res.body.data.subscriptions_count).to.be.a("number");
-    expect(res.body.data.can).to.have.all.keys("update", "cancel", "delete", "record_attendances");
+    expect(res.body.data.can).to.have.all.keys(
+      "update", "cancel", "delete", "record_attendances", "subscribe", "cancel_subscription", "view_subscriptions",
+    );
+    expect(res.body.data.subscriptions_status).to.be.oneOf(["none", "planned", "open", "closed"]);
   });
 }
 
@@ -33,4 +36,10 @@ docs {
   peut faire (`update` et `cancel` avec le droit « gérer les événements », `delete` s'il a ce droit et que l'événement n'a ni
   présence, ni inscription, ni paiement, `record_attendances` avec le droit « saisir les présences », pour un événement non
   annulé dont le jour est arrivé). Jamais la liste des inscrits ni les cotisations. UUID inconnu : 404.
+
+  Inscriptions (KAN-119) : `subscriptions_status` (`none`, `planned`, `open`, `closed`), `subscriptions_enabled`,
+  `subscriptions_open_at` et `subscriptions_close_at` (telles que saisies : vides, tout de suite et jusqu'au début),
+  `subscriptions_count` et `guests_count` (inscriptions en cours), `me.subscribed` et `me.subscription` (l'inscription du
+  compte connecté, même annulée, ou `null`), `can.subscribe` (inscriptions ouvertes), `can.cancel_subscription` (inscription
+  en cours, événement à venir) et `can.view_subscriptions` (responsable ou droit « gérer les événements »).
 }

@@ -1,0 +1,35 @@
+meta {
+  name: subscriptions
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/events/{{eventUuid}}/subscriptions
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("liste des inscrits", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data).to.be.an("array");
+    expect(res.body.meta).to.have.all.keys("subscriptions_count", "guests_count", "cancelled_count");
+  });
+}
+
+docs {
+  Liste des inscrits d'un événement (KAN-119) : son responsable et le droit « gérer les événements » (403 pour un autre
+  membre ; fiche : `can.view_subscriptions`). Inscriptions en cours par nom puis prénom du membre, puis annulées, de la plus
+  récente à la plus ancienne. Chaque ligne : `id`, `reason`, `message`, `guests` (`id`, `last_name`, `first_name`, `type`),
+  `subscribed_at`, `cancelled_at`, `cancellation_message`, et `member` (`id`, `uuid`, `last_name`, `first_name`, `nick_name`,
+  `voice_group`, `voice`). `meta` : inscrits et invités des inscriptions en cours, annulations. UUID inconnu : 404.
+}

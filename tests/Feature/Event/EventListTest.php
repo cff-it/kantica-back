@@ -145,9 +145,10 @@ class EventListTest extends TestCase
                     'latitude'  => -18.9186,
                     'longitude' => 47.5303,
                 ],
-                'status'       => 'upcoming',
-                'cancelled_at' => null,
-                'me'           => ['present' => null,],
+                'status'               => 'upcoming',
+                'cancelled_at'         => null,
+                'subscriptions_status' => 'none',
+                'me'                   => ['present' => null, 'subscribed' => false,],
             ]);
     }
 

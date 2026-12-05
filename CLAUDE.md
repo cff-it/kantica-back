@@ -190,7 +190,7 @@ public function toDTO(): CheckInDTO
 | **Compte** | `RegisterUserAction` (`POST /api/register`), `LoginAction` et `LogoutAction` (`POST /api/auth/login` et `/api/auth/logout`), `VerifyEmailAction` et `ResendEmailVerificationAction` (vérification de l'adresse), `SendPasswordResetLinkAction` et `ResetPasswordAction` (`POST /api/password/forgot` et `/api/password/reset`, KAN-85 : mot de passe oublié) |
 | **Préférences** | `ShowPreferencesAction`, `UpdatePreferencesAction` (`GET` et `PATCH /api/me/preferences`, KAN-103 : informations de la liste du répertoire, thème, taille du texte des paroles) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : pupitre seul, 422 sans fiche, type de voix effacé si le pupitre change ; KAN-116 : `type`), `ValidateMemberAction` (`POST /api/members/{member}/validate`) ; `{member}` et `{user}` sont l'UUID du compte, rôle « Bureau » au lieu de « Secrétaire » (KAN-113) ; commissions et droits (KAN-114) : `ListCommissionsAction`, `CreateCommissionAction`, `UpdateCommissionAction`, `DeleteCommissionAction`, `SetCommissionMembersAction`, `SetCommissionRightsAction` (`/api/commissions`), `ListRoleRightsAction`, `SetRoleRightsAction` (`/api/roles`), `ShowCurrentUserAction` (`GET /api/me` avec `rights`) ; types de voix de chaque pupitre (KAN-116) : `ListVoiceTypesAction`, `CreateVoiceTypeAction`, `UpdateVoiceTypeAction`, `DeleteVoiceTypeAction` (`/api/voice-types`) ; externes (KAN-115 : famille, invités, musiciens, sans compte) : `ListExternalsAction`, `CreateExternalAction`, `UpdateExternalAction`, `DeleteExternalAction` (`/api/externals`) |
-| **Événements** | `ListEventsAction` (`GET /api/events?period=upcoming\|past&type=&page=`, KAN-118 : « À venir » et « Passés »), `GetEventAction` (`GET /api/events/{event}`, KAN-118 : fiche pour tout membre), `CreateEventAction` (`POST /api/events`, KAN-12 ; KAN-117 : type et lieu en table, responsable), `UpdateEventAction`, `SetEventCancellationAction` et `DeleteEventAction` (`PUT /api/events/{event}`, `PUT …/cancellation`, `DELETE /api/events/{event}`, KAN-117), `ListEventTypesAction` et `SaveEventTypesAction` (`GET` et `PUT /api/event-types`, KAN-117), `ListPlacesAction`, `SavePlaceAction`, `DeletePlaceAction` (`/api/places`, KAN-117) ; `{event}` est l'UUID de l'événement depuis KAN-117, `RegisterMember`, `CheckInMember`, `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté) |
+| **Événements** | `ListEventsAction` (`GET /api/events?period=upcoming\|past&type=&page=`, KAN-118 : « À venir » et « Passés »), `GetEventAction` (`GET /api/events/{event}`, KAN-118 : fiche pour tout membre), `CreateEventAction` (`POST /api/events`, KAN-12 ; KAN-117 : type et lieu en table, responsable), `UpdateEventAction`, `SetEventCancellationAction` et `DeleteEventAction` (`PUT /api/events/{event}`, `PUT …/cancellation`, `DELETE /api/events/{event}`, KAN-117), `ListEventTypesAction` et `SaveEventTypesAction` (`GET` et `PUT /api/event-types`, KAN-117), `ListPlacesAction`, `SavePlaceAction`, `DeletePlaceAction` (`/api/places`, KAN-117) ; `{event}` est l'UUID de l'événement depuis KAN-117, inscriptions (KAN-119) : `SaveOwnSubscriptionAction`, `CancelOwnSubscriptionAction` (`PUT /api/events/{event}/subscription` et `…/subscription/cancellation`), `ListEventSubscriptionsAction` (`GET /api/events/{event}/subscriptions`), `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté) |
 | **Classements** | `GetAttendanceRankingAction` (`GET /api/rankings/attendance`, KAN-3 et KAN-122 : Top 7 de la présence aux répétitions depuis janvier 2023), `GetAnimationRankingAction` (`GET /api/rankings/animation`, KAN-26 : Top 3 de l'animation), `BuildRankingAction` (rangs et départage, commun aux classements), `SetMassAnimatorsAction` (`PUT /api/masses/{mass}/animators`, KAN-26 : animateurs d'une messe) |
 | **Paiements** | `CreateEventPayment`, `RecordUserPayment` |
 
@@ -2188,6 +2188,116 @@ public function toDTO(): CheckInDTO
     supprimés (204) ; le membre lit la liste, la fiche (`can` tout faux) et les lieux, et reçoit un 403 à la création, à la
     suppression, aux types et aux lieux.
 - **Non vérifié** : la préprod (après la fusion).
+
+### Inscriptions aux événements (KAN-119, lot 8)
+
+- Décisions du cadrage du lot 8 (5 décembre 2026) : chaque événement a une **ouverture** et une **clôture** des inscriptions ;
+  la clôture vaut par défaut le début de l'événement ; une répétition n'en prend pas par défaut. Le **membre s'inscrit
+  lui-même**, avec un message et un motif facultatifs (« Invitation », « Absence possible », « Autre ») ; ses **invités** sont
+  choisis parmi les externes (un invité inconnu se signale dans le message, le bureau crée l'externe). « **Annuler mon
+  inscription** » exige un message, prend effet tout de suite et prévient le **responsable** par courriel ; on se réinscrit
+  tant que les inscriptions sont ouvertes. La liste nominative est pour le responsable et le droit « gérer les
+  événements ». Les anciennes routes `subscribe` et `check-in` (un tiers inscrit ou pointe un membre) sont retirées.
+- **Modèle** :
+  - `events` (migration `2026_12_05_200001`) : `subscriptions_enabled` (faux par défaut), `subscriptions_open_at` (vide :
+    tout de suite) et `subscriptions_close_at` (vide : au début de l'événement). Les événements existants n'en prennent pas,
+    sauf ceux qui ont déjà des inscrits (ancienne route), pour que ces inscriptions restent lisibles. `Event::subscriptionsCloseAt`
+    (la date fixée, jamais après le début, même si le début a été avancé depuis) et `Event::subscriptionsStatus`
+    (`SubscriptionsStatus` : `none` sans inscriptions ; `closed` si l'événement est annulé ou la clôture atteinte ;
+    `planned` avant l'ouverture ; `open` sinon). Une clôture tombant pile maintenant ferme ; une ouverture pile maintenant
+    ouvre ;
+  - `event_subscriptions` (migration `2026_12_05_200002`, une ligne par membre et par événement, index existant) : `reason`
+    (`SubscriptionReason` : `invitation`, `possible_absence`, `other`), `message`, `cancelled_at`, `cancellation_message`.
+    Une annulation garde la ligne (le responsable lit le message) ; une réinscription la reprend, à la date du jour, sans
+    l'annulation ;
+  - `event_subscription_guests` (`EventSubscriptionGuest`, `EventSubscription::guests()`) : l'inscription, l'externe et
+    `event_id`, qui redit l'événement pour l'**index unique** (`event_id`, `external_id`) : un externe est invité une fois
+    par événement. Clés étrangères en cascade (supprimer un externe le retire des inscriptions). Une inscription annulée
+    perd ses invités : ils ne sont plus attendus, et un autre membre peut les inviter.
+- **Réglage, dans « Nouvel événement » et « Modifier l'événement »** (`EventRequest`, `EventDTO::subscriptionAttributes`) :
+  `subscriptions_enabled` (booléen), `subscriptions_open_at`, `subscriptions_close_at` (dates, à l'heure de la chorale sans
+  décalage). Contrôles, seulement quand l'événement en prend : l'ouverture précède la clôture (« L'ouverture des
+  inscriptions doit précéder leur clôture. »), ou le début sans clôture (« … précéder le début de l'événement. ») ; la
+  clôture tombe au plus tard au début (« Les inscriptions doivent être closes au plus tard au début de l'événement. ») ;
+  messages en français pour une date illisible et un choix qui n'est pas un booléen. Sans `subscriptions_enabled` (écran
+  d'avant KAN-119), la création prend la valeur du type (non pour une répétition, oui sinon, `CreateEventAction`) et la
+  modification garde le réglage ; `false` efface les dates et **garde les inscrits** (ils se relisent si on rouvre).
+- **Routes** (`EventSubscriptionController`, `{event}` par UUID, `whereUuid`) :
+  - `PUT /api/events/{event}/subscription` (`SaveOwnSubscriptionAction`, `SaveSubscriptionRequest`,
+    `EventPolicy::subscribe` : tout membre, sur la route avec la classe) : s'inscrire, ou modifier son inscription
+    (motif, message, invités remplacés ; la date d'inscription reste). Corps facultatif : `reason`, `message` (1000
+    caractères), `guest_ids` (10 au plus, distincts, identifiants de 18 chiffres au plus). Inscriptions qui ne sont pas
+    ouvertes : 422 sur `subscription` (« Cet événement ne prend pas d'inscriptions. », « Les inscriptions à cet événement ne
+    sont pas encore ouvertes. », « … sont closes. », « Cet événement est annulé : il ne prend plus d'inscriptions. ») ;
+    invité disparu : 422 sur `guest_ids` (« Un invité choisi ne fait plus partie des externes : rechargez la liste. ») ;
+    invité d'un autre membre : « Hery Andria figure déjà parmi les invités d'un autre membre. ». Réponse : la fiche ;
+  - `PUT /api/events/{event}/subscription/cancellation` (`CancelOwnSubscriptionAction`, `CancelSubscriptionRequest`, même
+    droit) : `message` obligatoire (« Dites au responsable pourquoi vous annulez votre inscription. »), 1000 caractères.
+    Possible jusqu'au **début** de l'événement, même une fois les inscriptions closes ; refus (422 sur `subscription`) sans
+    inscription en cours, après le début (« L'événement a commencé : prévenez directement son responsable. ») ou pour un
+    événement annulé. Réponse : la fiche ;
+  - `GET /api/events/{event}/subscriptions` (`ListEventSubscriptionsAction`, `ListEventSubscriptionsRequest`) : la route
+    contrôle le rôle (`viewAny`, 403 avant tout 404 pour un compte sans rôle), puis la requête lit l'événement (404) et
+    appelle `EventPolicy::viewSubscriptions` avec lui : **responsable de l'événement ou droit « gérer les événements »**.
+    Inscriptions en cours par nom puis prénom du membre (`MemberSortKey`), puis annulées, de la plus récente à la plus
+    ancienne. Chaque ligne (`EventSubscriptionResource`) : `id`, `reason`, `message`, `guests` (`{id, last_name,
+    first_name, type}`, par nom puis prénom), `subscribed_at`, `cancelled_at`, `cancellation_message`, `member` (`{id,
+    uuid, last_name, first_name, nick_name, voice_group, voice}`, sans coordonnées). `meta` : `subscriptions_count`,
+    `guests_count` (inscriptions en cours), `cancelled_count`. Nombre de requêtes constant.
+- **Courriel au responsable** (`SubscriptionCancelledMail`, Markdown `mail.subscription-cancelled`, mis en file) : objet
+  « Annulation d'une inscription : {événement} », « {Prénom Nom} a annulé son inscription à « {événement} », le samedi 12
+  décembre 2026 à 17 h. Son message : … », bouton « Voir l'événement » vers `{KANTICA_FRONT_URL}/events/{uuid}`, pied
+  « Vous recevez ce message parce que vous êtes responsable de cet événement. ». Date à l'heure de la chorale
+  (`SubscriptionCancelledMail::formatDate` : « à 17 h », « à 17 h 30 »). Envoyé après la transaction ; aucun sans
+  responsable, ni quand le responsable annule sa propre inscription. Tant qu'aucun SMTP n'est configuré, il part dans les
+  journaux.
+- **Fiche et liste** : chaque ligne de la liste (`EventResource`) porte `subscriptions_status` et `me.subscribed`
+  (inscription en cours ; `subscribed_me`, calculée en SQL comme `present_me`). La fiche (`EventDetailResource`) ajoute
+  `subscriptions_enabled`, `subscriptions_open_at` et `subscriptions_close_at` (telles que saisies, pour le formulaire ; le
+  front affiche la clôture ou, sans elle, le début), `subscriptions_count` (inscriptions **en cours** désormais),
+  `guests_count`, `me.subscription` (`OwnSubscriptionResource` : l'inscription du compte connecté, même annulée, avec ses
+  invités, ou null ; posée par `GetEventAction`), et dans `can` : `subscribe` (droit, inscriptions ouvertes),
+  `cancel_subscription` (inscription en cours, événement à venir), `view_subscriptions`. Jamais l'inscription d'un autre.
+  `can.delete` tient compte des inscriptions annulées (elles bloquent la suppression, comme dans `DeleteEventAction`).
+- **Externes** (KAN-115) : `GET /api/externals` s'ouvre à **tout membre** (`ExternalPolicy::viewAny`), qui y cherche ses
+  invités ; `phone` et `member` n'y figurent que pour qui gère les membres (`ExternalPolicy::viewDetails`, clés absentes
+  sinon). Ajout, modification et suppression restent à « gérer les membres ».
+- **Retiré** : `POST /api/events/{event}/subscribe` et `POST /api/events/{event}/check-in` (404), avec
+  `SubscribeToEventAction`, `CheckInMemberAction`, leurs requêtes et DTO, `RegisterMemberRequest`,
+  `EventRegistrationResource` (sans route), `EventRepository::findSubscription` et `EventPolicy::manageRegistrations`. Les
+  présences se saisissent par la liste (KAN-12, KAN-121). Les sections plus anciennes qui citent l'inscription par un tiers
+  ou le pointage décrivent l'état d'avant.
+- **Verrous** : inscription et annulation verrouillent l'événement (`findForUpdate`) puis l'inscription du membre : deux
+  écritures sur un même événement (deux inscriptions qui invitent le même externe, une inscription et la fermeture des
+  inscriptions) passent l'une après l'autre ; les invités sont verrouillés en partage (`ExternalRepository::lockExistingForShare`,
+  `FOR SHARE`) : un externe supprimé entre la validation et l'écriture donne le 422 plutôt qu'une erreur 500. L'index unique
+  reste le filet.
+- Jeux de données : `EventFactory::withSubscriptions($openAt, $closeAt)` ; le script local `peupler-base-locale.php` ouvre
+  les inscriptions des événements qu'il crée, sauf les répétitions (comme l'application).
+- Requêtes Bruno `events/subscription-save`, `subscriptions`, `subscription-cancel` (après `update`, qui ouvre les
+  inscriptions) ; `create`, `update` et `show` documentent le réglage et les nouveaux champs.
+- **Vérifié** (branche `feature/kan-119-inscriptions`) :
+  - tests : `EventSubscriptionsTest` (39 : inscription complète et vide, modification, neuf fenêtres d'inscription dont les
+    bornes à la seconde et un début avancé, invité unique par événement et libéré par une annulation, invité inconnu, dix
+    corps invalides, annulation avec message et courriel au responsable, gabarit du courriel, pas de courriel sans
+    responsable ni à soi-même, annulation possible jusqu'au début, refus sans inscription, après le début et pour un
+    événement annulé, réinscription, droits des rôles, compte sans rôle, en attente et invité, événement inconnu, liste du
+    responsable (ordre, format, `meta`, sans coordonnées), liste réservée au responsable et au droit, requêtes constantes,
+    fiche sans l'inscription des autres, état des inscriptions dans la liste, verrous sous PostgreSQL),
+    `EventSubscriptionWindowTest` (14 : valeur par type, dates à l'heure de la chorale, dates ignorées sans inscriptions,
+    huit réglages invalides, clôture au début, modification qui garde, remplace ou ferme en gardant les inscrits, migration
+    qui garde les inscrits existants), `EventDetailTest`, `EventListTest`, `EventAddressTest` (anciennes routes en 404),
+    `ExternalsTest` (liste ouverte aux membres sans téléphone ni rattachement), `UserRightsTest` ;
+  - suite complète sous SQLite (2116 réussis, 23 ignorés : verrous de PostgreSQL) et sous PostgreSQL (2139 réussis)
+    après la remise sur `develop`, `vendor/bin/pint --test` ;
+  - base de dev : migrations jouées ; appels réels par jetons d'essai (admin, membre) : un concert créé sans réglage prend
+    les inscriptions, une répétition non ; le membre lit les externes sans téléphone ni rattachement, s'inscrit avec un
+    invité (`me.subscription`, comptes, `can`), reçoit un 403 sur la liste ; l'admin se voit refuser le même invité (422),
+    lit la liste ; ancienne route `subscribe` en 404 ; annulation sans message refusée, puis annulée (invités libérés,
+    `can.cancel_subscription` faux), seconde annulation refusée ; courriel lu dans `storage/logs/laravel.log` (destinataire
+    le responsable, « dimanche 27 décembre 2026 à 16 h », lien vers le front) ; l'admin reprend l'invité libéré ; liste avec
+    l'annulation et son message.
+- **Non vérifié** : la préprod (après la fusion) ; un envoi réel du courriel (aucun SMTP).
 
 ### Animateurs d'une messe et Top 3 de l'animation (KAN-26)
 

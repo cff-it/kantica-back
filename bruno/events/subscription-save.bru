@@ -1,0 +1,56 @@
+meta {
+  name: subscription-save
+  type: http
+  seq: 9
+}
+
+put {
+  url: {{baseUrl}}/events/{{eventUuid}}/subscription
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "reason": "invitation",
+    "message": "Je viens avec ma sœur.",
+    "guest_ids": []
+  }
+}
+
+tests {
+  test("inscrit, ou refusé si les inscriptions ne sont pas ouvertes", function () {
+    expect([200, 422]).to.include(res.status);
+    if (res.status === 200) {
+      expect(res.body.data.me.subscribed).to.equal(true);
+      expect(res.body.data.me.subscription.reason).to.equal("invitation");
+      expect(res.body.data.can.cancel_subscription).to.be.a("boolean");
+    } else {
+      expect(res.body.errors.subscription[0]).to.be.a("string");
+    }
+  });
+}
+
+docs {
+  « S'inscrire » et « Modifier mon inscription » (KAN-119) : le compte connecté s'inscrit lui-même ; tout compte validé qui a
+  un rôle (403 sinon). Corps, tout facultatif :
+
+  - `reason` : `invitation`, `possible_absence` (« Absence possible ») ou `other`, ou `null`
+  - `message` : 1000 caractères au plus
+  - `guest_ids` : identifiants d'externes (`externals/list`), 10 au plus, chacun une fois par événement (422 « Hery Andria
+    figure déjà parmi les invités d'un autre membre. »)
+
+  Les inscriptions doivent être ouvertes (`subscriptions_status` à `open`), sinon 422 sur `subscription` (« Cet événement ne
+  prend pas d'inscriptions. », « … pas encore ouvertes. », « … sont closes. », événement annulé). Pour une inscription réelle,
+  modifier d'abord l'événement (`update`) avec `subscriptions_enabled: true` et un début à venir. Envoyée de nouveau, la
+  requête remplace motif, message et invités ; après une annulation, l'inscription reprend vie à la date du jour. Réponse : la
+  fiche, avec `me.subscription`.
+}

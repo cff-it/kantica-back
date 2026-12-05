@@ -33,7 +33,8 @@ class EventRepository
      * Liste des événements (KAN-118), une page : « À venir » (`upcoming` : pas encore finis, donc en cours d'abord, puis du
      * plus proche au plus lointain) ou « Passés » (`past` : finis, du plus récent au plus ancien). Un événement sans date
      * de fin finit avec son jour, à l'heure de la chorale ; un événement annulé reste dans sa période. Chaque événement
-     * porte `present_me` : une présence du membre `$userId` existe.
+     * porte `present_me` (une présence du membre `$userId` existe) et `subscribed_me` (il y a une inscription en cours,
+     * KAN-119).
      */
     public function paginateForList(string $period, ?int $typeId, int $userId, int $page, int $perPage): LengthAwarePaginator
     {
@@ -45,7 +46,10 @@ class EventRepository
 
         return $this->ofType($typeId)
             ->with(['type', 'place',])
-            ->withExists(['checks as present_me' => fn (EloquentBuilder $checks) => $checks->where('user_id', $userId),])
+            ->withExists([
+                'checks as present_me'           => fn (EloquentBuilder $checks) => $checks->where('user_id', $userId),
+                'subscriptions as subscribed_me' => fn (EloquentBuilder $subscriptions) => $this->activeOf($subscriptions, $userId),
+            ])
             ->when(
                 $period === 'upcoming',
                 fn (EloquentBuilder $events) => $events->where($notFinished)->orderBy('date_start')->orderBy('id'),
@@ -57,17 +61,24 @@ class EventRepository
     }
 
     /**
-     * Fiche d'un événement (KAN-118) : type, lieu, responsable, nombre d'inscrits, la présence du membre `$userId`, et de
-     * quoi savoir s'il peut être supprimé (ni présence, ni inscription, ni paiement).
+     * Fiche d'un événement (KAN-118) : type, lieu, responsable, nombre d'inscrits et de leurs invités (inscriptions en cours,
+     * KAN-119), la présence et l'inscription du membre `$userId`, et de quoi savoir s'il peut être supprimé (ni présence, ni
+     * inscription, même annulée, ni paiement).
      */
     public function findForDetail(int $id, int $userId): Event
     {
         return Event::query()
             ->with(['type', 'place', 'manager.firstnames',])
-            ->withCount('subscriptions')
+            ->withCount([
+                'subscriptions' => fn (EloquentBuilder $subscriptions) => $subscriptions->whereNull('cancelled_at'),
+                // Une inscription annulée perd ses invités : tous ceux qui restent sont attendus
+                'subscriptionGuests',
+            ])
             ->withExists([
-                'checks as present_me' => fn (EloquentBuilder $checks) => $checks->where('user_id', $userId),
+                'checks as present_me'           => fn (EloquentBuilder $checks) => $checks->where('user_id', $userId),
+                'subscriptions as subscribed_me' => fn (EloquentBuilder $subscriptions) => $this->activeOf($subscriptions, $userId),
                 'checks as has_checks',
+                'subscriptions as has_subscriptions',
                 'payments as has_payments',
             ])
             ->findOrFail($id);
@@ -108,7 +119,8 @@ class EventRepository
     }
 
     // Verrouille la ligne de l'événement jusqu'à la fin de la transaction. Toute écriture dans `event_checks` (saisie des
-    // présences, pointage) le prend : deux écritures simultanées sur un même événement passent l'une après l'autre
+    // présences) et dans `event_subscriptions` (KAN-119) le prend : deux écritures simultanées sur un même événement passent
+    // l'une après l'autre
     public function findForUpdate(int $id): Event
     {
         return Event::lockForUpdate()->findOrFail($id);
@@ -266,11 +278,10 @@ class EventRepository
         return Event::query()->when($typeId !== null, fn (EloquentBuilder $query) => $query->where('event_type_id', $typeId));
     }
 
-    public function findSubscription(int $eventId, int $userId): ?EventSubscription
+    // Inscription en cours (non annulée) du membre `$userId` (KAN-119)
+    private function activeOf(EloquentBuilder $subscriptions, int $userId): EloquentBuilder
     {
-        return EventSubscription::where('event_id', $eventId)
-            ->where('user_id', $userId)
-            ->first();
+        return $subscriptions->where('user_id', $userId)->whereNull('cancelled_at');
     }
 
     /**

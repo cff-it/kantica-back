@@ -24,7 +24,10 @@ body:json {
     "name": "Répétition générale",
     "date_start": "2026-12-05 17:00:00",
     "date_end": "2026-12-05 20:00:00",
-    "place_id": {{placeId}}
+    "place_id": {{placeId}},
+    "subscriptions_enabled": true,
+    "subscriptions_open_at": null,
+    "subscriptions_close_at": null
   }
 }
 
@@ -40,5 +43,6 @@ docs {
   Modification d'un événement (KAN-117), droit « gérer les événements » : mêmes champs que `create`, modification complète
   (un champ facultatif absent est effacé : ici le responsable). Un type masqué depuis reste accepté pour l'événement qui le
   porte, comme son responsable actuel. La saisie des présences et l'annulation ne changent pas (elles ont leurs routes).
-  UUID inconnu : 404, avant la validation.
+  UUID inconnu : 404, avant la validation. Inscriptions (KAN-119) : sans `subscriptions_enabled`, le réglage reste ; avec
+  `false`, les dates sont effacées et les inscrits gardés.
 }
