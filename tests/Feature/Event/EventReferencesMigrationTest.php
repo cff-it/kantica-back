@@ -109,13 +109,15 @@ class EventReferencesMigrationTest extends TestCase
         $this->assertSame($listed, (int) DB::table('events')->where('id', $event)->value('place_id'));
     }
 
-    // Retour arrière : le type redevient un texte (« autre » pour un type ajouté), le lieu son nom ; les lieux restent dans la
-    // liste, et la migration rejouée rattache chaque événement au même lieu
+    // Retour arrière : le type redevient un texte, le lieu son nom ; les lieux restent dans la liste, et la migration rejouée
+    // rattache chaque événement au même lieu. Seules les quatre valeurs de l'ancien enum `EventType` sont reprises : une
+    // Récollection ou un type ajouté redeviennent « autre » (revue de la PR : sinon, le code d'avant finirait en erreur 500)
     public function test_the_migration_can_be_rolled_back_and_replayed(): void
     {
         $this->migration()->up();
         $outing = EventType::create(['name' => 'Sortie', 'color' => '#123456', 'position' => 6,]);
         $concert = Event::factory()->ofType(EventTypeCode::Concert, 'Concert de Noël')->at('Cathédrale d\'Andohalo')->create();
+        $retreat = Event::factory()->ofType(EventTypeCode::Recollection, 'Récollection de l\'Avent')->create();
         $other = Event::factory()->create(['event_type_id' => $outing->id, 'name' => 'Sortie',]);
         $placeId = $concert->place_id;
 
@@ -123,6 +125,7 @@ class EventReferencesMigrationTest extends TestCase
 
         $this->assertSame('concert', DB::table('events')->where('id', $concert->id)->value('type'));
         $this->assertSame('Cathédrale d\'Andohalo', DB::table('events')->where('id', $concert->id)->value('location'));
+        $this->assertSame('autre', DB::table('events')->where('id', $retreat->id)->value('type'));
         $this->assertSame('autre', DB::table('events')->where('id', $other->id)->value('type'));
         $this->assertNull(DB::table('events')->where('id', $other->id)->value('location'));
         $this->assertSame(1, DB::table('places')->count());

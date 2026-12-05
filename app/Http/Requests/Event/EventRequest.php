@@ -38,7 +38,7 @@ abstract class EventRequest extends FormRequest
             'event_type_id' => ['required', ...$id, $this->selectableTypeRule(),],
             'name'          => ['required', 'string', 'max:255',],
             'date_start'    => ['required', 'date',],
-            'date_end'      => ['nullable', 'date', 'after:date_start',],
+            'date_end'      => ['nullable', 'bail', 'date', $this->endsAfterStartRule(),],
             'place_id'      => ['nullable', ...$id, Rule::exists('places', 'id'),],
             'manager_id'    => ['nullable', ...$id, $this->memberRule(),],
         ];
@@ -57,7 +57,6 @@ abstract class EventRequest extends FormRequest
             'date_start.required'    => 'La date et l\'heure de début sont obligatoires.',
             'date_start.date'        => 'La date et l\'heure de début ne sont pas valides.',
             'date_end.date'          => 'La date et l\'heure de fin ne sont pas valides.',
-            'date_end.after'         => 'La fin de l\'événement doit être après son début.',
             'place_id.*'             => 'Ce lieu n\'existe pas : choisissez-en un dans la liste.',
             'manager_id.*'           => 'Le responsable doit être un membre de la chorale.',
         ];
@@ -83,6 +82,24 @@ abstract class EventRequest extends FormRequest
     protected function isMember(int $userId): bool
     {
         return in_array($userId, $this->container->make(MemberRepository::class)->attendeeIds(), true);
+    }
+
+    // La fin doit suivre le début, les deux lues comme à l'enregistrement (ChoirTime) : la règle `after` de Laravel les
+    // comparerait telles quelles, et une date sans décalage mêlée à une date en UTC passerait avec une fin avant le début
+    private function endsAfterStartRule(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            $start = $this->input('date_start');
+
+            // Début absent ou illisible : sa propre erreur suffit
+            if (!is_string($value) || !is_string($start) || strtotime($start) === false) {
+                return;
+            }
+
+            if (ChoirTime::parse($value)->lessThanOrEqualTo(ChoirTime::parse($start))) {
+                $fail('La fin de l\'événement doit être après son début.');
+            }
+        };
     }
 
     // Un type masqué n'est plus proposé pour un événement, sauf celui que l'événement porte déjà

@@ -81,10 +81,15 @@ return new class extends Migration
 
         $codes = DB::table('event_types')->pluck('code', 'id');
         $places = DB::table('places')->pluck('name', 'id');
+        // Seules valeurs de l'ancien enum `EventType` (cast de `type` du code d'avant) : une Récollection ou un type ajouté
+        // par la chorale redeviennent « autre », sinon toute lecture de l'événement finirait en erreur 500
+        $oldTypes = ['repetition', 'messe', 'concert', 'autre',];
 
-        DB::table('events')->orderBy('id')->get(['id', 'event_type_id', 'place_id',])->each(function (object $event) use ($codes, $places) {
+        DB::table('events')->orderBy('id')->get(['id', 'event_type_id', 'place_id',])->each(function (object $event) use ($codes, $places, $oldTypes) {
+            $code = $codes[$event->event_type_id] ?? null;
+
             DB::table('events')->where('id', $event->id)->update([
-                'type'     => $codes[$event->event_type_id] ?? 'autre',
+                'type'     => in_array($code, $oldTypes, true) ? $code : 'autre',
                 'location' => $event->place_id === null ? null : ($places[$event->place_id] ?? null),
             ]);
         });

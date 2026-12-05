@@ -28,10 +28,9 @@ class EventAddressTest extends TestCase
 
     private const string UNKNOWN_UUID = '0d8a1c2e-5b7f-4e3a-9c6d-2f1e0a9b8c7d';
 
-    // Routes de l'ancien modèle, remplacées dans le lot 8 : l'inscription par un tiers (KAN-119) et les cotisations
-    // (KAN-120). Elles ne lisent pas l'événement et ne répondent donc pas 404 pour un UUID inconnu
+    // Routes de l'ancien modèle, remplacées dans le lot 8 : les cotisations (KAN-120). Elles ne lisent pas l'événement et ne
+    // répondent donc pas 404 pour un UUID inconnu
     private const array REPLACED_ROUTES = [
-        'api/events/{event}/subscribe',
         'api/events/{event}/payments',
         'api/events/{event}/payments/users',
         'api/events/{event}/payments/record',
@@ -121,8 +120,30 @@ class EventAddressTest extends TestCase
             }
         }
 
-        // Fiche, modification, annulation, suppression, saisie des présences (lecture et écriture), pointage, au moins
-        $this->assertGreaterThanOrEqual(7, $calls);
+        // Fiche, modification, annulation, suppression, saisie des présences (lecture et écriture), inscription, pointage, au
+        // moins
+        $this->assertGreaterThanOrEqual(8, $calls);
+    }
+
+    // L'inscription par un tiers (route remplacée par KAN-119) lit l'événement par son UUID : 201, puis 422 pour un doublon ou
+    // un identifiant hors de `bigint` (revue de la PR : elle appelait une méthode retirée du Repository, et répondait 500)
+    public function test_subscribing_a_member_reads_the_event(): void
+    {
+        $event = Event::factory()->create();
+        $member = $this->userWithRole(RoleName::Member);
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
+
+        $this->postJson("/api/events/{$event->uuid}/subscribe", ['user_id' => $member->id,])->assertCreated();
+        $this->postJson("/api/events/{$event->uuid}/subscribe", ['user_id' => $member->id,])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['user_id' => 'Ce membre est déjà inscrit à cet événement.',]);
+        $this->postJson("/api/events/{$event->uuid}/subscribe", ['user_id' => '99999999999999999999',])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['user_id',]);
+        $this->postJson("/api/events/{$event->uuid}/check-in", ['user_id' => '99999999999999999999',])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['user_id',]);
+        $this->assertSame(1, $event->subscriptions()->count());
     }
 
     // La traduction de `{event}` ne cherche jamais une valeur qui n'est pas un UUID : sous PostgreSQL, la comparaison avec

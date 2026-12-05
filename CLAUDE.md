@@ -1998,8 +1998,11 @@ public function toDTO(): CheckInDTO
   inscription, cotisations) prennent l'UUID (`whereUuid`), traduit par `Route::bind('event')` (`AppServiceProvider`,
   `EventRepository::idForUuid`) comme pour les messes et les comptes : UUID inconnu, 0 puis 404 ; valeur qui n'est pas un
   UUID, 0 sans requête ; le numéro donne un 404. **Toute nouvelle route qui nomme `{event}` doit garder `whereUuid` et lire
-  l'événement** (`EventAddressTest` les parcourt toutes, sauf l'inscription par un tiers et les cotisations, qui ne lisent
-  pas l'événement et seront remplacées par KAN-119 et KAN-120).
+  l'événement** (`EventAddressTest` les parcourt toutes, sauf les cotisations, qui ne lisent pas l'événement et seront
+  remplacées par KAN-120). L'inscription par un tiers (`subscribe`, remplacée par KAN-119) lit l'événement
+  (`findWithoutRelations`) : la PR avait retiré `findById`, qu'elle appelait encore, et la route répondait 500 (revue de la
+  PR). Son `user_id` et celui du pointage prennent `bail` et une borne avant `exists` : sous PostgreSQL, une valeur hors de
+  `bigint` finissait en 500.
 - **Réponses existantes** : l'écran des présences (`attendance-overview`) donne `uuid`, `type` en objet et `place` (objet
   ou null) au lieu de `location` ; son filtre `?type=` prend l'identifiant d'un type ; la liste de saisie
   (`data.event.uuid`) et l'historique de présence (`uuid`, `type` en objet) portent l'UUID. Types et lieux des trois
@@ -2011,6 +2014,15 @@ public function toDTO(): CheckInDTO
   supprimé : choisissez-en un autre. ») plutôt qu'une erreur 500 sur la clé étrangère ; la suppression d'un lieu le
   verrouille (`FOR UPDATE`) avant de chercher ses événements, sa modification aussi. Le responsable n'est pas verrouillé :
   aucune route ne supprime de compte (`nullOnDelete` en filet).
+- **Fin après le début** : `date_end` est comparée à `date_start` comme les deux seront enregistrées (`ChoirTime::parse`),
+  et non par la règle `after` de Laravel, qui comparait deux textes : une date sans décalage mêlée à une date en UTC
+  laissait passer une fin avant le début (revue de la PR ; le front envoie toujours la même forme).
+- **Retour arrière de la migration** : seules les quatre valeurs de l'ancien enum `EventType` sont reprises dans `type` ;
+  une Récollection ou un type ajouté redeviennent `autre` (sinon, le code d'avant finirait en 500 en lisant l'événement,
+  revue de la PR).
+- **Non traité, relevé par la revue** : l'unicité des noms de lieux, contrôlée en PHP, ne tient pas face à deux ajouts
+  simultanés « Salle A » et « salle a » (l'index ne bloque que les noms identiques) ; pas d'index sur `events.place_id` ni
+  `events.manager_id` (négligeable aux volumes actuels).
 - Jeux de données : `EventReferenceSeeder` (types par leur code, lieux repris par leur nom) ; `EventFactory` (`ofType`,
   `startingAt`, `at` pour le lieu, `recorded`, `cancelled`). Le script local `peupler-base-locale.php` (hors des repos) est
   adapté.

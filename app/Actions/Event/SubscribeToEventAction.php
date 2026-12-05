@@ -13,7 +13,8 @@ readonly class SubscribeToEventAction
 
     public function __invoke(SubscribeToEventDTO $dto): EventSubscription
     {
-        $this->events->findById($dto->eventId);
+        // 404 pour un événement inconnu (UUID inconnu, traduit en 0 par la route)
+        $this->events->findWithoutRelations($dto->eventId);
 
         if ($this->events->findSubscription($dto->eventId, $dto->userId)) {
             throw ValidationException::withMessages([

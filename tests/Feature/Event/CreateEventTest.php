@@ -227,6 +227,23 @@ class CreateEventTest extends TestCase
             ]);
     }
 
+    // La fin et le début sont comparés comme ils seront enregistrés, à l'heure de la chorale pour une date sans décalage, et
+    // non comme deux textes (revue de la PR) : 18:00 à Antananarivo (15:00 UTC) tombe avant 16:00 UTC, et après 14:00 UTC
+    public function test_the_end_is_compared_to_the_start_as_they_are_saved(): void
+    {
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
+
+        $this->postJson('/api/events', $this->payload(['date_start' => '2026-12-10T16:00:00Z', 'date_end' => '2026-12-10 18:00',]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['date_end' => 'La fin de l\'événement doit être après son début.',]);
+        $this->assertSame(0, Event::count());
+
+        $this->postJson('/api/events', $this->payload(['date_start' => '2026-12-10 18:00', 'date_end' => '2026-12-10T17:00:00Z',]))
+            ->assertCreated()
+            ->assertJsonPath('data.date_start', '2026-12-10T15:00:00+00:00')
+            ->assertJsonPath('data.date_end', '2026-12-10T17:00:00+00:00');
+    }
+
     // Le front envoie la date et l'heure saisies : sans décalage, elles se lisent à l'heure de la chorale (UTC+3), et la
     // base garde l'heure UTC comme partout ailleurs. « Les présences se saisissent à partir du jour de l'événement » en dépend
     public function test_a_date_without_offset_is_read_in_the_choir_timezone(): void
