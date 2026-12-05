@@ -2247,7 +2247,11 @@ public function toDTO(): CheckInDTO
     numéro de l'événement en 404, écran des présences filtré par type, types enregistrés tels quels, événement puis lieu
     supprimés (204) ; le membre lit la liste, la fiche (`can` tout faux) et les lieux, et reçoit un 403 à la création, à la
     suppression, aux types et aux lieux.
-- **Non vérifié** : la préprod (après la fusion).
+- **Vérifié en préprod** (5 décembre 2026, après la fusion) : commit de la fusion (`fb98d93`) déployé, workflow « Deploy »
+  vert ; migrations `2026_12_05_100001` à `2026_12_05_100003` jouées au démarrage à 7 h 11 UTC (journal du déploiement) ;
+  à la clôture du lot, `GET /api/event-types`, `/api/places`, `/api/events` et `/api/events/{uuid}`, et
+  `PUT /api/events/{uuid}/cancellation`, en 401 sans jeton (routes présentes) ; `/api/events/abc` en 404.
+- **Non vérifié** : en préprod, des appels avec un compte (événements repris par la migration, types et lieux).
 
 ### Inscriptions aux événements (KAN-119, lot 8)
 
@@ -2357,7 +2361,11 @@ public function toDTO(): CheckInDTO
     `can.cancel_subscription` faux), seconde annulation refusée ; courriel lu dans `storage/logs/laravel.log` (destinataire
     le responsable, « dimanche 27 décembre 2026 à 16 h », lien vers le front) ; l'admin reprend l'invité libéré ; liste avec
     l'annulation et son message.
-- **Non vérifié** : la préprod (après la fusion) ; un envoi réel du courriel (aucun SMTP).
+- **Vérifié en préprod** (5 décembre 2026, après la fusion) : commit de la fusion (`8d5678f`) déployé, workflow « Deploy »
+  vert ; migrations `2026_12_05_200001` et `2026_12_05_200002` jouées au démarrage à 7 h 45 UTC (journal du
+  déploiement) ; à la clôture du lot, `PUT /api/events/{uuid}/subscription`, `PUT …/subscription/cancellation` et
+  `GET …/subscriptions` en 401 sans jeton (routes présentes).
+- **Non vérifié** : en préprod, des appels avec un compte ; un envoi réel du courriel (aucun SMTP).
 
 ### Saisie des présences sur le tableau des inscrits (KAN-121, lot 8)
 
@@ -2594,7 +2602,12 @@ public function toDTO(): CheckInDTO
     enregistré puis annulé depuis l'écran (deux lignes, montant et jour), message de l'inscription modifié par le membre (une
     ligne « Message : Sans message → … »), même inscription renvoyée (rien d'écrit) ; historique 200 pour l'admin, 403 pour
     le membre ; `can.view_history` vrai pour l'admin, faux pour le membre.
-- **Non vérifié** : la préprod (après la fusion).
+- **Vérifié en préprod** (5 décembre 2026, après la fusion) : `/version.txt` = `bd685fd`, CI et déploiement verts ; migration
+  `2026_12_05_970001_create_event_history_entries_table` jouée au démarrage à 18 h 31 UTC (journal du déploiement), sans
+  donnée de référence recréée ; `GET /api/events/{uuid}/history` en 401 sans jeton (route présente), un `POST` à la même
+  adresse en 405, une route inconnue en 404.
+- **Non vérifié** : en préprod, un historique lu avec un compte (la table part vide : rien n'est repris d'avant le
+  déploiement).
 
 ### Animateurs d'une messe et Top 3 de l'animation (KAN-26)
 
