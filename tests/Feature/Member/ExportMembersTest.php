@@ -121,6 +121,23 @@ class ExportMembersTest extends TestCase
         $this->assertSame(['Zafy', '', '', '', '', $secretary->mail,], $rows[1]);
     }
 
+    // Membre ajouté par le bureau sans email ni pupitre (correction hors ticket du 5 décembre 2026) : exporté avec des cellules
+    // vides, même quand le compte administrateur originel est défini
+    public function test_a_member_without_mail_nor_pupitre_is_exported_with_empty_cells(): void
+    {
+        config(['kantica.super_admin.mail' => 'superadmin@example.com',]);
+        $member = User::factory()->create(['last_name' => 'Andry', 'mail' => null,]);
+        $member->assignRole(RoleName::Member->value);
+        Firstname::create(['user_id' => $member->id, 'first_name' => 'Jean', 'order' => 0, 'default' => true,]);
+        UserProfile::create(['user_id' => $member->id,]);
+        $this->actingAsRole(RoleName::Bureau);
+
+        $rows = $this->csvRows(self::CSV_URL);
+
+        $this->assertSame(['Andry', 'Jean', '', '', '', '',], $rows[1]);
+        $this->assertSame(['Andry', 'Zafy',], $this->lastNames($rows));
+    }
+
     public function test_pending_accounts_are_not_exported(): void
     {
         $this->member('Andry', 'Jean', 'S');

@@ -263,6 +263,35 @@ class AssignVoiceTest extends TestCase
         $this->assertSame(0, UserProfile::where('user_id', $member->id)->count());
     }
 
+    // Membre ajouté par le bureau avec son nom et son prénom seulement : sa fiche existe, sans pupitre
+    public function test_a_pupitre_is_given_to_a_record_that_has_none(): void
+    {
+        $member = $this->member('Rakoto', 'Jean', null);
+        UserProfile::create(['user_id' => $member->id,]);
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
+
+        $this->putJson("/api/members/{$member->uuid}/voice", ['voice' => 'T',])
+            ->assertOk()
+            ->assertJsonPath('data.profile.voice_group', 'T')
+            ->assertJsonPath('data.profile.voice', null);
+
+        $this->assertDatabaseHas('user_profiles', [
+            'user_id'        => $member->id,
+            'voice_group_id' => VoiceGroup::where('abbreviation', 'T')->value('id'),
+        ]);
+
+        // Avec le type de voix, sur une autre fiche sans pupitre
+        $other = $this->member('Rabe', 'Nirina', null);
+        UserProfile::create(['user_id' => $other->id,]);
+
+        $this->putJson("/api/members/{$other->uuid}/voice", ['voice' => 'A', 'type' => 'Contralto',])
+            ->assertOk()
+            ->assertJsonPath('data.profile.voice_group', 'A')
+            ->assertJsonPath('data.profile.voice', 'Contralto');
+
+        $this->assertSame($this->voiceTypeId('A', 'Contralto'), $other->profile()->value('voice_id'));
+    }
+
     public function test_the_voice_is_validated(): void
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');

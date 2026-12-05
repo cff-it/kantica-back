@@ -41,13 +41,37 @@ trait BuildsMemberRecords
     }
 
     /**
+     * Payload de PUT /api/members/{uuid} d'une fiche vidée jusqu'aux noms : chaque clé que la modification exige (voir
+     * UpdateMemberProfileRequest) est envoyée à null, sacrements et contact d'urgence compris (bloc entier à null).
+     *
+     * @return array<string, mixed>
+     */
+    protected function emptyRecordPayload(string $lastName, string $firstName): array
+    {
+        return [
+            'last_name'         => $lastName,
+            'first_name'        => $firstName,
+            'voice_group'       => null,
+            'phone'             => null,
+            'birth_date'        => null,
+            'birth_place'       => null,
+            'address'           => null,
+            'adhesion_date'     => null,
+            'baptism'           => null,
+            'first_communion'   => null,
+            'confirmation'      => null,
+            'emergency_contact' => null,
+        ];
+    }
+
+    /**
      * Fiche attendue dans `data.profile` après l'écriture de `recordPayload()` : les dates sont écrites au format de
      * la précision connue (1998-03-12, 1998-05 ou 2008) et l'email est celui du compte.
      *
      * @param  array<string, mixed>  $overrides
      * @return array<string, mixed>
      */
-    protected function expectedRecord(string $contactMail, array $overrides = []): array
+    protected function expectedRecord(?string $contactMail, array $overrides = []): array
     {
         return [
             'last_name'                  => 'Razafy',
@@ -75,6 +99,41 @@ trait BuildsMemberRecords
                 'name'          => 'RASOANAIVO Papa, RASOANAIVO Maman',
                 'phone'         => '034 00 000 02 / 033 00 000 03',
             ],
+            ...$overrides,
+        ];
+    }
+
+    /**
+     * Fiche attendue dans `data.profile` d'un membre qui n'a que son nom et son prénom (ajouté ainsi par le bureau, ou fiche
+     * vidée) : la ligne du profil existe (`completed`), chaque bloc garde sa forme avec des champs nuls.
+     *
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    protected function emptyRecord(string $lastName, string $firstName, ?string $contactMail = null, array $overrides = []): array
+    {
+        return [
+            'last_name'                  => $lastName,
+            'first_name'                 => $firstName,
+            'voice_group'                => null,
+            'voice'                      => null,
+            'phone'                      => null,
+            'contact_mail'               => $contactMail,
+            'completed'                  => true,
+            'birth_date'                 => null,
+            'birth_place'                => null,
+            'address'                    => null,
+            'social_pseudo'              => null,
+            'region_registration_number' => null,
+            'picture_url'                => null,
+            'adhesion_date'              => null,
+            'engagement_date'            => null,
+            'engagement_place'           => null,
+            'baptism'                    => ['date' => null, 'place' => null,],
+            'first_communion'            => ['date' => null, 'place' => null,],
+            'confirmation'               => ['date' => null, 'place' => null,],
+            'marriage'                   => ['spouse' => null, 'date' => null, 'place' => null,],
+            'emergency_contact'          => ['relationships' => [], 'name' => null, 'phone' => null,],
             ...$overrides,
         ];
     }

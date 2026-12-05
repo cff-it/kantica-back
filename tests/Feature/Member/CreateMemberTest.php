@@ -364,6 +364,117 @@ class CreateMemberTest extends TestCase
         Mail::assertNothingQueued();
     }
 
+    // Correction hors ticket du 5 décembre 2026 : un membre s'ajoute avec son nom et son prénom, sans email ni invitation
+    public function test_a_member_is_added_with_the_last_name_and_the_first_name_only_without_mail_nor_invitation(): void
+    {
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
+
+        $created = $this->postJson('/api/members', ['last_name' => '  Razafy ', 'first_name' => 'Hanta Rasoa',])
+            ->assertCreated()
+            ->assertJsonPath('data.mail', null)
+            ->assertJsonPath('data.status', UserStatus::Active->value)
+            ->assertJsonPath('data.profile', $this->emptyRecord('Razafy', 'Hanta Rasoa'));
+
+        $member = User::findOrFail($created->json('data.id'));
+        $this->assertNull($member->mail);
+        $this->assertNotNull($member->email_verified_at);
+        $this->assertTrue($member->hasRole(RoleName::Member->value));
+        $this->assertSame(['Hanta', 'Rasoa',], Firstname::where('user_id', $member->id)->orderBy('order')->pluck('first_name')->all());
+
+        // La fiche existe (« Attribuer le pupitre » s'ouvre) ; aucun sacrement ni contact d'urgence sans valeur
+        $this->assertDatabaseHas('user_profiles', [
+            'user_id'        => $member->id,
+            'voice_group_id' => null,
+            'voice_id'       => null,
+            'phone'          => null,
+            'birth_date'     => null,
+        ]);
+        $this->assertNull(UserEngagement::where('user_id', $member->id)->value('adhesion_date'));
+        $this->assertSame(0, UserSacrament::where('user_id', $member->id)->count());
+        $this->assertSame(0, UserEmergencyContact::where('user_id', $member->id)->count());
+
+        Mail::assertNothingQueued();
+        Mail::assertNothingSent();
+    }
+
+    public function test_the_member_added_with_the_names_only_is_read_back_then_completed_then_emptied_again(): void
+    {
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
+
+        $uuid = $this->postJson('/api/members', ['last_name' => 'Razafy', 'first_name' => 'Hantaniaina',])
+            ->assertCreated()
+            ->json('data.uuid');
+
+        $this->getJson("/api/members/{$uuid}")
+            ->assertOk()
+            ->assertJsonPath('data.mail', null)
+            ->assertJsonPath('data.profile', $this->emptyRecord('Razafy', 'Hantaniaina'));
+
+        // La fiche se remplit plus tard, sans email : il ne se saisit qu'à l'ajout
+        $this->putJson("/api/members/{$uuid}", $this->recordPayload())
+            ->assertOk()
+            ->assertJsonPath('data.profile', $this->expectedRecord(null));
+
+        $member = User::where('uuid', $uuid)->firstOrFail();
+        $this->assertSame(3, UserSacrament::where('user_id', $member->id)->count());
+        $this->assertSame(1, UserEmergencyContact::where('user_id', $member->id)->count());
+
+        // … puis se vide de nouveau : seuls le nom et le prénom restent (la modification envoie les autres clés, à null)
+        $this->putJson("/api/members/{$uuid}", $this->emptyRecordPayload('Razafy', 'Hantaniaina'))
+            ->assertOk()
+            ->assertJsonPath('data.profile', $this->emptyRecord('Razafy', 'Hantaniaina'));
+
+        $this->assertSame(0, UserSacrament::where('user_id', $member->id)->count());
+        $this->assertSame(0, UserEmergencyContact::where('user_id', $member->id)->count());
+        $this->assertNull($member->profile()->value('voice_group_id'));
+        Mail::assertNothingQueued();
+    }
+
+    public function test_an_empty_mail_is_stored_as_null_and_several_members_can_have_no_mail(): void
+    {
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
+
+        $this->postJson('/api/members', $this->payload(['mail' => '   ',]))
+            ->assertCreated()
+            ->assertJsonPath('data.mail', null)
+            ->assertJsonPath('data.profile', $this->expectedRecord(null));
+
+        $this->postJson('/api/members', ['mail' => null, 'last_name' => 'Rabe', 'first_name' => 'Nirina',])
+            ->assertCreated()
+            ->assertJsonPath('data.mail', null);
+
+        $this->assertSame(2, User::whereNull('mail')->count());
+        Mail::assertNothingQueued();
+    }
+
+    // Un compte sans email ne peut ni se connecter ni demander un nouveau mot de passe : rien ne désigne son compte
+    public function test_a_member_without_mail_has_no_way_to_log_in(): void
+    {
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
+        $this->postJson('/api/members', ['last_name' => 'Razafy', 'first_name' => 'Hanta',])->assertCreated();
+        $this->app['auth']->forgetGuards();
+
+        $this->postJson('/api/auth/login', ['mail' => '', 'password' => 'Nimporte123',])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['mail',]);
+        $this->postJson('/api/password/forgot', ['mail' => '',])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['mail',]);
+
+        Mail::assertNothingQueued();
+    }
+
+    public function test_a_voice_type_is_refused_without_a_pupitre(): void
+    {
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
+
+        $this->postJson('/api/members', ['last_name' => 'Razafy', 'first_name' => 'Hanta', 'voice' => 'Baryton',])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['voice' => 'Choisissez d\'abord le pupitre de ce type de voix.',]);
+
+        $this->assertSame(0, User::where('last_name', 'Razafy')->count());
+    }
+
     /**
      * @param  array<string, mixed>  $overrides
      */
@@ -392,33 +503,27 @@ class CreateMemberTest extends TestCase
         $contact = ['relationships' => ['Parents',], 'name' => 'Papa', 'phone' => '034 00 000 02',];
 
         return [
-            'email manquant'             => [['mail' => null,], 'mail',],
             'email invalide'             => [['mail' => 'pas-un-email',], 'mail',],
             // 256 caractères : un de plus que la limite de 255
             'email trop long'            => [['mail' => str_repeat('a', 251).'@b.mg',], 'mail',],
             'nom manquant'               => [['last_name' => null,], 'last_name',],
+            'nom fait d\'espaces'        => [['last_name' => '   ',], 'last_name',],
             'nom trop long'              => [['last_name' => str_repeat('a', 101),], 'last_name',],
             'prénom manquant'            => [['first_name' => null,], 'first_name',],
+            'prénom vide'                => [['first_name' => '',], 'first_name',],
             'prénom trop long'           => [['first_name' => str_repeat('a', 101),], 'first_name',],
-            'pupitre manquant'           => [['voice_group' => null,], 'voice_group',],
             'pupitre inconnu'            => [['voice_group' => 'X',], 'voice_group',],
+            'type sans pupitre'          => [['voice_group' => null, 'voice' => 'Baryton',], 'voice',],
             'type hors du pupitre'       => [['voice_group' => 'A', 'voice' => 'Baryton',], 'voice',],
             'ancienne voix précise'      => [['voice_group' => 'B', 'voice' => 'B1',], 'voice',],
-            'téléphone manquant'         => [['phone' => null,], 'phone',],
             'téléphone trop long'        => [['phone' => str_repeat('0', 31),], 'phone',],
-            'naissance manquante'        => [['birth_date' => null,], 'birth_date',],
             'naissance sans jour'        => [['birth_date' => '03/1998',], 'birth_date',],
-            'lieu de naissance manquant' => [['birth_place' => null,], 'birth_place',],
-            'adresse manquante'          => [['address' => null,], 'address',],
-            'adhésion manquante'         => [['adhesion_date' => null,], 'adhesion_date',],
+            'lieu de naissance trop long' => [['birth_place' => str_repeat('a', 256),], 'birth_place',],
             'adhésion dans le futur'     => [['adhesion_date' => '2999',], 'adhesion_date',],
-            'baptême manquant'           => [['baptism' => null,], 'baptism',],
-            'date du baptême manquante'  => [['baptism' => ['date' => null, 'place' => 'Ecar',],], 'baptism.date',],
-            'lieu de la confirmation'    => [['confirmation' => ['date' => '2012', 'place' => null,],], 'confirmation.place',],
-            'contact d\'urgence manquant' => [['emergency_contact' => null,], 'emergency_contact',],
-            'liens du contact manquants' => [['emergency_contact' => [...$contact, 'relationships' => [],],], 'emergency_contact.relationships',],
+            'date du baptême illisible'  => [['baptism' => ['date' => 'jamais', 'place' => null,],], 'baptism.date',],
+            'lieu de la confirmation trop long' => [['confirmation' => ['date' => null, 'place' => str_repeat('a', 256),],], 'confirmation.place',],
             'lien avec une virgule'      => [['emergency_contact' => [...$contact, 'relationships' => ['Papa, Maman',],],], 'emergency_contact.relationships.0',],
-            'nom du contact manquant'    => [['emergency_contact' => [...$contact, 'name' => null,],], 'emergency_contact.name',],
+            'nom du contact trop long'   => [['emergency_contact' => [...$contact, 'name' => str_repeat('a', 256),],], 'emergency_contact.name',],
         ];
     }
 

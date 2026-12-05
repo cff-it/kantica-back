@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * @property int $id
  * @property int $user_id
- * @property int $voice_group_id
+ * @property int|null $voice_group_id
  * @property int|null $voice_id
  * @property string|null $address
  * @property string|null $phone

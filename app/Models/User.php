@@ -21,7 +21,7 @@ use Spatie\Permission\Traits\HasRoles;
 /**
  * @property int $id
  * @property string $uuid
- * @property string $mail
+ * @property string|null $mail null pour un membre ajouté sans adresse par le bureau : ni connexion ni mail
  * @property int|null $facebook_id
  * @property string|null $last_name
  * @property string|null $nick_name
@@ -70,20 +70,20 @@ class User extends Authenticatable implements MustVerifyEmail
         ];
     }
 
-    // Sanctum utilise `mail` comme champ d'email
-    public function getEmailForPasswordReset(): string
+    // Sanctum utilise `mail` comme champ d'email. Null pour un compte sans adresse (jamais trouvé par une adresse)
+    public function getEmailForPasswordReset(): ?string
     {
         return $this->mail;
     }
 
-    // Les notifications mail utilisent `mail` au lieu de `email`
-    public function routeNotificationForMail(): string
+    // Les notifications mail utilisent `mail` au lieu de `email`. Sans adresse (null), Laravel n'envoie rien
+    public function routeNotificationForMail(): ?string
     {
         return $this->mail;
     }
 
     // La vérification d'email utilise `mail` au lieu de `email`
-    public function getEmailForVerification(): string
+    public function getEmailForVerification(): ?string
     {
         return $this->mail;
     }

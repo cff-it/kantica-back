@@ -7,6 +7,7 @@ use App\Enums\UserStatus;
 use App\Models\Event;
 use App\Models\EventCheck;
 use App\Models\User;
+use App\Models\UserProfile;
 use App\Repositories\EventRepository;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\VoiceSeeder;
@@ -122,6 +123,30 @@ class EventAttendancesTest extends TestCase
         $this->assertSame('Rasoanaivo', $row['last_name']);
         $this->assertNull($row['voice_group']);
         $this->assertNull($row['voice']);
+    }
+
+    // Membre ajouté par le bureau sans email ni pupitre (correction hors ticket du 5 décembre 2026) : listé et pointé, même
+    // quand le compte administrateur originel est défini
+    public function test_a_member_without_mail_nor_pupitre_is_listed_and_can_be_marked_present(): void
+    {
+        config()->set('kantica.super_admin.mail', 'root@example.com');
+        $event = $this->event();
+        $member = $this->member('Rasoanaivo', 'Hanta', null);
+        $member->forceFill(['mail' => null,])->save();
+        UserProfile::create(['user_id' => $member->id,]);
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
+
+        $response = $this->getJson("/api/events/{$event->uuid}/attendances")->assertOk();
+
+        $row = collect($response->json('data.members'))->firstWhere('id', $member->id);
+        $this->assertNotNull($row);
+        $this->assertNull($row['voice_group']);
+
+        $this->putJson("/api/events/{$event->uuid}/attendances", ['present_member_ids' => [$member->id,],])
+            ->assertOk()
+            ->assertJsonPath('data.present_count', 1);
+
+        $this->assertSame([$member->id,], $this->presentIds($event));
     }
 
     public function test_the_counter_only_counts_listed_members_and_the_event_asked(): void
