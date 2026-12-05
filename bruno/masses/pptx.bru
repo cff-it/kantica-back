@@ -23,13 +23,16 @@ tests {
 }
 
 docs {
-  PPTX d'une messe (KAN-19) : tout compte validé qui a un rôle (403 sinon). Lancer d'abord `create`, `assign-song` et
+  PPTX d'une messe (KAN-19, KAN-128) : tout compte validé qui a un rôle (403 sinon). Lancer d'abord `create`, `assign-song` et
   `section-order`.
 
-  - Une diapositive par élément de `slides` du programme (`program`), dans le même ordre : format 16:9, fond bleu nuit,
-    surtitre doré en capitales, paroles en Cormorant Garamond blanc, logo de la CFF en haut à droite
+  - Depuis KAN-128 : les diapositives enregistrées de la messe (`slides`), d'abord mises à jour d'après la messe comme à
+    l'ouverture de l'écran « Diapositives », dans leur ordre, retouches comprises ; une messe dont l'écran n'a jamais été
+    ouvert reçoit ses diapositives à ce moment
+  - Chaque zone de texte à sa place et avec son style (police, taille, gras, italique, couleur, alignement, capitales,
+    espacement, interligne) ; fond bleu nuit et logo de la CFF sur le masque
   - Nom du fichier : `2026-11-29-1er-dimanche-de-l-avent.pptx`
-  - Messe sans diapositive (aucun cantique, ou aucune section cochée) : 422, clé `mass`
-  - Les polices ne sont pas dans le fichier : Cormorant Garamond et Source Sans 3 doivent être installées sur l'ordinateur
-    qui projette
+  - Rien à projeter (aucun chant ni texte coché, ou toutes les diapositives supprimées) : 422, clé `mass`, avec la raison
+  - Les polices ne sont pas encore dans le fichier (second temps de KAN-128) : Cormorant Garamond et Source Sans 3 doivent
+    être installées sur l'ordinateur qui projette
 }

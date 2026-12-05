@@ -1695,8 +1695,8 @@ public function toDTO(): CheckInDTO
   `italic`, `color` (`#rrggbb`), `align`, `uppercase`, `letter_spacing` (points), `line_height`. Une diapositive générée a
   deux objets, au gabarit du PPTX (`MassSlideDeck`) : `label` (surtitre, Source Sans 3 gras 20 pt `#e7c766`, capitales,
   espacement 2 pt ; 90, 154, 1100 × 50) et `lyrics` (paroles, Cormorant Garamond blanc à la taille de `SlideLyrics`,
-  interligne 1,335 ; 90, 215, 1100 × 465). Positions de l'aperçu du front, relevées sur la maquette (le PPTX pose le surtitre
-  à 152) : le dessin de l'écran fait foi, le PPTX s'y accordera (KAN-128). Une diapositive générée non retouchée reprend le
+  interligne 1,335 ; 90, 215, 1100 × 465). Positions de l'aperçu du front, relevées sur la maquette (le PPTX de KAN-19 posait
+  le surtitre à 152) : le dessin de l'écran fait foi, le PPTX s'y accorde depuis KAN-128. Une diapositive générée non retouchée reprend le
   gabarit à chaque mise à jour : le changer la refait. Fond et logo restent ceux du masque, communs à toutes les
   diapositives. JSON écrit `1.0` comme `1` : un `line_height` de 1 revient entier.
 - **Source** : `MassProgramBuilder` donne à chaque diapositive du programme sa clé (`MassProgramSlideDTO::$sourceKey`, que le
@@ -1732,7 +1732,7 @@ public function toDTO(): CheckInDTO
   - `DELETE /api/masses/{mass}/slides/{slide}` (`DeleteMassSlideAction`) : en corbeille ;
   - `POST /api/masses/{mass}/slides/reset` (`ResetMassSlidesAction`, « Réinitialiser les diapositives ») : tout est effacé,
     corbeille comprise, puis généré de nouveau.
-- Le PPTX suit encore le programme : il partira des diapositives enregistrées avec KAN-128.
+- Le PPTX part des diapositives enregistrées depuis KAN-128 (voir « PPTX fidèle aux diapositives (KAN-128, lot 9) »).
 - Requêtes Bruno `masses/slides` (range `slideUuid`), `slides-refresh`, `slides-keep`, `slides-delete`, `slides-reset`.
 - **Vérifié** (branche `feature/kan-124-diapositives`) :
   - tests : `MassSlidesTest` (30 : première ouverture au format exact, sources gardées, programme vide, seconde ouverture
@@ -1752,6 +1752,60 @@ public function toDTO(): CheckInDTO
     elle passe « À mettre à jour » en gardant ses paroles, les autres suivent ; « Garder mes retouches », puis « Mettre à
     jour » qui rend le texte de la messe ; réinitialisation.
 - **Non vérifié** : la préprod Railway (après la fusion).
+
+### PPTX fidèle aux diapositives (KAN-128, lot 9)
+
+- Décisions du cadrage du lot 9 (5 décembre 2026) : le PPTX **lit les diapositives enregistrées** (KAN-124) et reflète
+  l'éditeur (positions, tailles, styles ; chaque ticket suivant y ajoute ce qu'il apporte : images, formes et ordre des
+  objets avec KAN-127) ; les polices sont **incluses** dans le fichier, au format que lit PowerPoint, et vérifiées dans
+  PowerPoint sur le Mac, où elles ne sont pas installées (repli si l'inclusion échoue : lien « Télécharger les polices ») ;
+  « Projeter » s'ajoute côté front. KAN-128 passe avant les retouches (KAN-125 à KAN-127) : le PPTX doit lire les
+  diapositives enregistrées avant qu'on puisse les retoucher en préprod.
+- **Deux temps** (décidé pendant le lot, le contrôle dans PowerPoint attendant l'utilisateur) : 1) le PPTX fait des
+  diapositives enregistrées, calé sur l'écran, polices non incluses comme avant ; 2) l'inclusion des polices (branche
+  `feature/kan-128-polices` : `PptxFonts`, `TrueTypeFont`, fichiers TTF dans `resources/fonts`), fusionnée une fois
+  vérifiée dans PowerPoint.
+- **Premier temps** : `GenerateMassPptxAction` met d'abord les diapositives à jour d'après la messe, comme l'ouverture de
+  l'écran (`MassSlideService::synchronize`, messe verrouillée dans une transaction ; la corbeille n'est pas vidée), puis
+  dessine les diapositives enregistrées dans leur ordre, sans les supprimées. Une messe dont l'écran n'a jamais été ouvert
+  reçoit ses diapositives à ce moment (générées puis enregistrées) : son fichier est celui d'avant KAN-128, au placement
+  vertical près. Rien à projeter : 422 sur `mass`, avec la raison : programme vide (message de KAN-112), ou toutes les
+  diapositives supprimées (« Rien à projeter : toutes les diapositives ont été supprimées. Pour les refaire d'après la
+  messe, choisissez « Réinitialiser les diapositives » dans l'écran « Diapositives ». »).
+- **Dessin** (`MassSlideDeck::build`) : chaque objet `text` devient une zone de texte à sa position et à sa taille (pixels
+  d'une diapositive de 1280 × 720), sans marges intérieures ni ajustement automatique, dans l'ordre d'empilement ; un
+  paragraphe par ligne (une ligne vide garde sa hauteur), chacun avec le style de la zone : police (hors de la charte :
+  Source Sans 3, comme à l'écran), taille arrondie au point, gras, italique, couleur (blanc si mal formée), alignement,
+  capitales (texte mis en capitales), espacement des lettres, interligne **exact** (taille × interligne, arrondi au point :
+  PhpPresentation n'écrit que des points entiers), langue `fr-FR`, famille de la police (`pitchFamily`). Les objets d'un
+  autre type sont ignorés (KAN-127). Fond et logo restent sur le masque.
+- **Placement vertical** : le navigateur centre la hauteur de la police dans l'interligne ; PowerPoint, en interligne exact,
+  est supposé poser la ligne de base au bas de l'interligne, moins la descente de la police. Chaque zone est décalée de la
+  différence (`MassSlideDeck::verticalShift`) : surtitre à 154 px à l'écran, 158 dans le PPTX ; paroles à 215, 211 ; Source
+  Sans 3 de 44 pt en interligne 1,2 à 300, 302. Hauteurs de l'écran **relevées dans Chrome** sur les fichiers de Fontsource
+  que charge le front : Cormorant Garamond 924 et 287 sur 1000 ; Source Sans 3 (police variable) 1024 et 400, alors que les
+  fichiers d'Adobe déclarent 1000 et 326 (descente que lit PowerPoint).
+- Limites connues : interligne arrondi au point (moins de 0,7 px par ligne) ; l'écran force les chiffres alignés
+  (`lining-nums`), PowerPoint garde ceux de la police ; une ligne trop longue est coupée par PowerPoint selon ses propres
+  mesures ; sans les polices sur l'ordinateur qui projette, PowerPoint les remplace (Times, Calibri…) et rien ne tombe plus
+  au même endroit.
+- Requête Bruno `masses/pptx` documentée.
+- **Vérifié** (branche `feature/kan-128-pptx-fidele`) :
+  - tests : `GenerateMassPptxTest` (18 : un clic, premier PPTX qui enregistre les diapositives puis les relit, gabarit et
+    positions, logo une fois, section longue, diapositive retouchée exportée telle qu'enregistrée (position, taille, police,
+    gras, italique, couleur, alignement, espacement, interligne, ligne vide), ordre et empilement (diapositive ajoutée à
+    deux objets, diapositive supprimée absente), messe sans rien à projeter, toutes les diapositives supprimées avec la
+    raison, polices nommées avec leur famille et non incluses, nom du fichier, fichier temporaire supprimé, rôles, 404,
+    403, invité) ;
+  - placement à l'écran : huit diapositives de calibrage (les deux polices, de 20 à 60 pt, interlignes de 1 à 2, gras,
+    italique, centré, à droite) rendues par Chrome sans interface avec les polices du front : la ligne de base de chaque
+    première ligne tombe à 1 px près de la formule de `verticalShift` ;
+  - fichier de calibrage ouvert par l'aperçu de macOS (Quick Look) : il s'ouvre, polices remplacées.
+  - back de dev du lot 9, appel réel par un jeton de test du membre : PPTX d'une messe de 16 diapositives enregistrées (un
+    couplet supprimé pendant la vérification de KAN-124 reste absent) : 16 diapositives dans le même ordre, aucune police
+    incluse, fichier ouvert par Quick Look.
+- **Non vérifié** : le côté PowerPoint du placement vertical (l'accès à PowerPoint n'a pas pu être demandé pendant le lot) ;
+  Keynote, Google Slides, PowerPoint pour Windows ; la préprod Railway (après la fusion).
 
 ### Programme et PPTX d'une messe (KAN-5, KAN-19)
 
@@ -1778,7 +1832,8 @@ public function toDTO(): CheckInDTO
   coupé entre deux mots, la largeur comptée en caractères (et non en octets, qui coupaient trop tôt les paroles accentuées,
   revue de la PR). Lignes nettoyées : espaces autour retirés, lignes vides consécutives réduites à une. Une section sans
   paroles donne une diapositive avec son seul surtitre.
-- `GET /api/masses/{mass}/pptx` (`GenerateMassPptxAction`) : le fichier, produit en mémoire (fichier temporaire
+- `GET /api/masses/{mass}/pptx` (`GenerateMassPptxAction`) : **depuis KAN-128, le fichier part des diapositives enregistrées**
+  et non plus du programme (voir « PPTX fidèle aux diapositives (KAN-128, lot 9) ») ; le fichier, produit en mémoire (fichier temporaire
   `kantica-pptx-*` supprimé aussitôt lu ; impossible à créer ou à relire : erreur 500, jamais un PPTX vide), `Content-Type` PPTX, nommé `2026-11-29-1er-dimanche-de-l-avent.pptx` (date, puis nom
   liturgique en minuscules sans accents, l'apostrophe séparant deux mots ; la date seule sans nom). Une messe sans aucune
   diapositive donne un 422 (clé `mass`, « Aucun cantique à projeter : … ») plutôt qu'un fichier vide. Remplace l'ancienne
@@ -1791,7 +1846,7 @@ public function toDTO(): CheckInDTO
   (posé sur chaque diapositive, il l'était autant de fois que de diapositives : 324 Ko au lieu de 58 Ko pour 8 diapositives,
   revue de la PR) ; sans le fichier du logo, le fond seul plutôt qu'une erreur 500. Les polices ne sont **pas incluses** dans le fichier (PhpPresentation ne sait pas les embarquer) : sans Cormorant
   Garamond et Source Sans 3 (gratuites) sur l'ordinateur qui projette, PowerPoint les remplace par une police à empattements et
-  une sans empattements (`pitchFamily`).
+  une sans empattements (`pitchFamily`). Toujours vrai après le premier temps de KAN-128 ; leur inclusion en est le second.
 - Requêtes Bruno `masses/program` et `masses/pptx` (entre `section-order` et `remove-song`, qui passent en 8, `update` en 9,
   `delete` en 10).
 - **Vérifié** : `SlideLyricsTest` (17 tests : nettoyage, paliers de 1 à 8 lignes, ligne longue, ligne vide, découpage en parts
