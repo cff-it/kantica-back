@@ -18,7 +18,7 @@ readonly class UpdatePreferencesAction
 
     /**
      * @param  array<string, mixed>  $changes
-     * @return array{song_list_columns: list<string>, theme: string|null, lyrics_size: int|null}
+     * @return array{song_list_columns: list<string>, theme: string|null, lyrics_size: int|null, attendance_view: string|null}
      */
     public function __invoke(User $user, array $changes): array
     {

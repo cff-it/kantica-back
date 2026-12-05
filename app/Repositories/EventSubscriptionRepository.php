@@ -4,6 +4,7 @@ namespace App\Repositories;
 
 use App\DTOs\Event\SubscriptionDTO;
 use App\Models\EventSubscription;
+use App\Models\EventSubscriptionGuest;
 use App\Models\External;
 use App\Support\ExternalSortKey;
 use App\Support\MemberSortKey;
@@ -117,6 +118,37 @@ class EventSubscriptionRepository
         $subscription->cancellation_message = $message;
         $subscription->save();
         $subscription->guests()->detach();
+    }
+
+    /**
+     * Membres inscrits à l'événement, inscriptions en cours seulement (saisie des présences, KAN-121).
+     *
+     * @return list<int>
+     */
+    public function activeUserIds(int $eventId): array
+    {
+        return EventSubscription::query()
+            ->where('event_id', $eventId)
+            ->whereNull('cancelled_at')
+            ->pluck('user_id')
+            ->map(intval(...))
+            ->all();
+    }
+
+    /**
+     * Invités de l'événement et le membre qui invite chacun (saisie des présences, KAN-121) : identifiant de l'externe =>
+     * identifiant du membre. Une inscription annulée perd ses invités : tous ceux-ci sont attendus.
+     *
+     * @return array<int, int>
+     */
+    public function guestHosts(int $eventId): array
+    {
+        return EventSubscriptionGuest::query()
+            ->join('event_subscriptions', 'event_subscriptions.id', '=', 'event_subscription_guests.event_subscription_id')
+            ->where('event_subscription_guests.event_id', $eventId)
+            ->pluck('event_subscriptions.user_id', 'event_subscription_guests.external_id')
+            ->mapWithKeys(fn ($userId, $externalId) => [(int) $externalId => (int) $userId,])
+            ->all();
     }
 
     private function of(int $eventId, int $userId): Builder

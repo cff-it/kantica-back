@@ -9,6 +9,7 @@ use App\Models\Event;
 use App\Models\EventType;
 use App\Models\Place;
 use App\Models\User;
+use Carbon\Carbon;
 use Database\Factories\EventFactory;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -31,6 +32,9 @@ class CreateEventTest extends TestCase
     {
         parent::setUp();
 
+        // Horloge figée avant les dates des requêtes (5 décembre 2026 à 17 h, heure de la chorale) : le statut attendu reste
+        // « upcoming » quel que soit le jour où la suite tourne
+        $this->travelTo(Carbon::parse('2026-12-05 11:00:00', 'UTC'));
         $this->seed(RoleSeeder::class);
     }
 

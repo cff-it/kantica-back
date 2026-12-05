@@ -823,8 +823,10 @@ public function toDTO(): CheckInDTO
   enregistré. `App\Support\UserPreferences::withDefaults` complète les valeurs rangées : `song_list_columns` (informations
   de la liste du répertoire, énumération `SongListColumn` : `author`, `categories`, `mass_setting`, `reference`, `last_sung` ;
   **auteur et catégories par défaut**, décision du cadrage), `theme` (`light`, `dark`, ou null tant que l'écran n'a pas
-  enregistré celui du navigateur), `lyrics_size` (cran de -3 à 4 de la taille des paroles, ou null de même). Propres à chaque
-  personne (décision du cadrage) ; elles ne règlent que la liste, la fiche montre tout. Une valeur rangée invalide (écriture
+  enregistré celui du navigateur), `lyrics_size` (cran de -3 à 4 de la taille des paroles, ou null de même) et, depuis
+  KAN-121, `attendance_view` (vue de la saisie des présences d'un événement qui prend des inscriptions : `subscribers` ou
+  `choir`, null tant qu'aucune n'a été choisie). Propres à chaque personne (décision du cadrage) ; elles ne règlent que la
+  liste, la fiche montre tout. Une valeur rangée invalide (écriture
   hors de l'application, colonne retirée depuis) revient à sa valeur par défaut, sans erreur (revue de la PR).
 - **Routes** (groupe `account.active`, le compte du jeton, aucun identifiant dans l'adresse) : `GET /api/me/preferences`
   (`ShowPreferencesAction`) et `PATCH /api/me/preferences` (`UpdatePreferencesAction`, `UpdatePreferencesRequest`) : seules
@@ -1923,7 +1925,8 @@ public function toDTO(): CheckInDTO
 ### Présences (KAN-12)
 
 - Saisie des présences d'un événement (US-11) : `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`) et
-  `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, `{ present_member_ids: number[] }`). Les deux
+  `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, `{ present_member_ids: number[] }`). Étendue par KAN-121
+  (en-tête, inscrits, surnom, externes) : voir « Saisie des présences sur le tableau des inscrits ». Les deux
   réponses ont le même format (`EventAttendanceResource`) : `data.event` (`id`, `name`, `date_start`), `present_count`,
   `total_count` (« 5 / 9 présents ») et `members` (`id`, `last_name`, `first_name`, `voice_group`, `voice`, `present`).
 - Accès : **Secrétaire et Admin** (`EventPolicy::manageAttendances`, appelée avec la classe sur la route : 403 avant tout
@@ -2355,6 +2358,65 @@ public function toDTO(): CheckInDTO
     le responsable, « dimanche 27 décembre 2026 à 16 h », lien vers le front) ; l'admin reprend l'invité libéré ; liste avec
     l'annulation et son message.
 - **Non vérifié** : la préprod (après la fusion) ; un envoi réel du courriel (aucun SMTP).
+
+### Saisie des présences sur le tableau des inscrits (KAN-121, lot 8)
+
+- Décisions du cadrage du lot 8 (5 décembre 2026) : pour un événement qui prend des inscriptions, la saisie part du
+  **tableau des inscrits**, avec une recherche parmi les membres et les externes pour ajouter quelqu'un ; la vue par pupitre
+  (toute la chorale) reste en option, et le choix est **mémorisé par personne** ; sans inscriptions, la vue par pupitre est
+  la vue par défaut. Les **présences des externes** sont enregistrées, mais **jamais dans les classements**. L'en-tête
+  rappelle le type, la date et le lieu ; le surnom s'affiche.
+- **Modèle** : `event_external_checks` (migration `2026_12_05_300001`, `EventExternalCheck`, `Event::externalChecks()`,
+  `External::eventChecks()`) : événement et externe, index unique (`event_id`, `external_id`), clés étrangères en cascade
+  (supprimer l'externe ou l'événement retire ses présences). Table **à part** de `event_checks` : les classements (Top 7,
+  Top 3), l'historique de présence, `present_count` et les comptes de la liste « À saisir » ne lisent que `event_checks`,
+  et ne comptent donc jamais un externe.
+- **Lecture** (`GET /api/events/{event}/attendances`, `ListEventAttendancesAction`, `EventAttendanceResource`) :
+  - `event` : en plus de `id`, `uuid`, `name`, `date_start` : `date_end`, `type` (format de `EventTypeResource`), `place`
+    (`{id, name}` ou null) et `subscriptions_enabled` (`EventRepository::findForAttendances`) ;
+  - chaque membre : `nick_name` et `subscribed` (inscription en cours, `EventSubscriptionRepository::activeUserIds`) ;
+  - `externals` : les externes **invités** par une inscription en cours (`guest_of` : identifiant du membre qui invite,
+    `EventSubscriptionRepository::guestHosts`) ou **déjà présents** (`guest_of` null sans invitation), par nom puis prénom
+    (`ExternalRepository::findMany`) : `id`, `last_name`, `first_name`, `type`, `guest_of`, `present` ; ni téléphone ni
+    rattachement. Les autres externes se cherchent par `GET /api/externals` (ouvert à tout membre depuis KAN-119) ;
+  - `present_count` et `total_count` restent ceux des membres.
+- **Enregistrement** (`PUT`, `RecordAttendancesRequest`, `RecordAttendancesAction`) : `present_external_ids`, facultatif, est
+  la liste complète des externes présents (1000 au plus, distincts, identifiants de 18 chiffres au plus), synchronisée dans
+  la même transaction que les membres (ajouts en `insertOrIgnore`, retraits) ; **sans la clé, leurs présences ne changent
+  pas** (écran d'avant KAN-121). Les externes sont verrouillés en partage (`ExternalRepository::lockExistingForShare`) : un
+  externe supprimé entre-temps donne un 422 sur `present_external_ids` (« Un externe coché ne fait plus partie des
+  externes : rechargez la liste. ») et rien n'est enregistré. Droit inchangé : « saisir les présences ».
+- **Suppression d'un événement** : une présence d'externe la bloque aussi (`EventRepository::hasRecords`, `has_external_checks`
+  de la fiche pour `can.delete`).
+- **Préférence** `attendance_view` (`UserPreferences`, `UpdatePreferencesRequest` : `subscribers`, `choir` ou null ; 422
+  « La vue de la saisie des présences doit être « Inscrits » ou « Toute la chorale ». » sinon) : la vue choisie par la
+  personne pour les événements qui prennent des inscriptions.
+- Requêtes Bruno `events/attendances-get` et `attendances-put` documentées (`present_external_ids`).
+- **Retours de la revue** : un message par règle pour les identifiants d'externes (`integer`, `min`, `max`, `distinct`),
+  au lieu d'un repli « Cet externe n'existe pas » pour toutes ; la liste de saisie ne donne volontairement que les
+  externes attendus et présents, les autres se cherchent par `GET /api/externals` (commentaire de
+  `ListEventAttendancesAction`) ; le test de la suppression bloquée vérifie aussi que la présence de l'externe reste.
+- **Hors ticket** : `CreateEventTest` ne figeait pas l'horloge et créait un événement le 5 décembre 2026 à 17 h (heure de
+  la chorale) en attendant le statut `upcoming` : il échouait depuis ce jour-là à 14 h UTC, sur `develop` comme sur toute
+  PR. Horloge figée au 5 décembre 2026 à 11 h UTC, comme dans les autres tests des événements. Contrôle des autres dates
+  écrites en dur : suite complète sous SQLite avec l'horloge avancée au 1er mars 2027 puis au 15 janvier 2028
+  (`travelTo` ajouté le temps du contrôle à `tests/TestCase.php`, non commité) : 2183 réussis, 24 ignorés, les deux fois.
+- **Vérifié** (branche `feature/kan-121-presences-inscrits`) :
+  - tests : `EventAttendancesSubscribersTest` (en-tête complet et sans lieu ni inscriptions, surnom et inscription de chaque
+    membre, inscription annulée, externes invités et présents sans les autres, enregistrement, correction, clé absente,
+    autre événement intact, externe inconnu, six listes invalides, membre refusé, hors classements et historique,
+    suppression bloquée, externe supprimé, doublon refusé par la base), `PreferencesTest` (vue enregistrée, remise à null,
+    valeur inconnue refusée, valeur rangée invalide ignorée), et les tests existants des présences, de la fiche, de la
+    suppression, des classements et de l'historique ;
+  - suite complète sous SQLite (2183 réussis, 24 ignorés : verrous de PostgreSQL) et sous PostgreSQL (2207 réussis),
+    `vendor/bin/pint --test` ;
+  - base de dev : migration jouée ; appels réels (jetons d'essai admin et membre) sur un concert d'essai du jour : le membre
+    s'inscrit avec un invité, la lecture donne l'en-tête complet, l'inscrit (`subscribed`) et l'invité (`guest_of`) ;
+    enregistrement d'un membre et de deux externes (l'invité et un externe sans invitation), externe inconnu refusé (422,
+    rien d'écrit), clé absente (externes gardés), membre sans le droit refusé (403), `can.delete` faux ; préférence
+    enregistrée puis remise à null ;
+  - écran de saisie du front contre ce back (voir la section KAN-121 de `kantica-front/CLAUDE.md`).
+- **Non vérifié** : la préprod (après la fusion).
 
 ### Animateurs d'une messe et Top 3 de l'animation (KAN-26)
 

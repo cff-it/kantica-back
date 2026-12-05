@@ -102,6 +102,12 @@ class Event extends Model
         return $this->hasMany(EventSubscriptionGuest::class);
     }
 
+    // Présences des externes (KAN-121), à part de celles des membres : jamais dans les classements
+    public function externalChecks(): HasMany
+    {
+        return $this->hasMany(EventExternalCheck::class);
+    }
+
     public function payments(): HasMany
     {
         return $this->hasMany(EventPayment::class);

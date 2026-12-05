@@ -20,7 +20,8 @@ headers {
 
 body:json {
   {
-    "present_member_ids": [{{memberId}}]
+    "present_member_ids": [{{memberId}}],
+    "present_external_ids": []
   }
 }
 
@@ -42,4 +43,8 @@ docs {
   Synchronisation dans une transaction (membres absents de la liste décochés, autres ajoutés), idempotente ; `[]` décoche
   tout le monde. Chaque enregistrement réussi, même à 0 présent, pose la date de saisie (« Déjà saisis »). 422 (clé `event`)
   avant le jour de l'événement, et pour un événement annulé (KAN-117). La réponse a le format de `attendances-get`.
+
+  `present_external_ids` (KAN-121, facultatif) : la liste complète des externes présents (`externals/create` en donne un),
+  synchronisée de même ; sans la clé, leurs présences ne changent pas. Un externe supprimé entre-temps donne un 422 sur
+  `present_external_ids`. Elles ne comptent jamais dans les compteurs, les classements ni l'historique de présence.
 }
