@@ -20,7 +20,7 @@ use Tests\TestCase;
 use ZipArchive;
 
 // GET /api/masses/{mass}/pptx (KAN-19, KAN-128) : le PPTX de la messe, fait de ses diapositives enregistrées (KAN-124), qui
-// sont générées au premier fichier ; polices incluses
+// sont générées au premier fichier ; polices nommées, pas encore incluses (second temps de KAN-128)
 class GenerateMassPptxTest extends TestCase
 {
     use ComposesMasses;
@@ -189,6 +189,36 @@ class GenerateMassPptxTest extends TestCase
         $this->assertSame(
             ['typeface' => 'Source Sans 3', 'sz' => '4400', 'b' => '1', 'i' => '1', 'spc' => '150', 'color' => 'FF6600',],
             $lyrics['runs'][0],
+        );
+    }
+
+    // Le fichier ne change jamais une diapositive retouchée sans la personne : sa source changée (« À mettre à jour ») ou
+    // retirée de la messe (« Retirée de la messe »), elle part telle qu'enregistrée, et l'écran attend toujours son choix
+    public function test_a_retouched_slide_waiting_for_a_choice_is_exported_as_saved(): void
+    {
+        $this->composeMockupMass();
+        Sanctum::actingAs($this->member);
+        $uuids = array_column($this->getJson("/api/masses/{$this->mass->uuid}/slides")->assertOk()->json('data'), 'uuid');
+
+        foreach ([$uuids[1], $uuids[4],] as $uuid) {
+            $slide = MassSlide::query()->where('uuid', $uuid)->firstOrFail();
+            $objects = $slide->objects;
+            $objects[1]['text'] = 'Retouché à la main';
+            $slide->update(['objects' => $objects, 'retouched' => true,]);
+        }
+
+        $this->part($this->mass, 'Chant d\'entrée')->massSong->song->sections[1]->update(['lyrics' => 'Ah ! descendez, hâtez vos pas ;',]);
+        $kyrie = $this->part($this->mass, 'Kyrie')->massSong->song->sections->first();
+        $this->orderSections($this->mass, 'Kyrie', [[$kyrie, false,],]);
+
+        $slides = $this->slides($this->get($this->url())->assertOk());
+
+        $this->assertCount(6, $slides);
+        $this->assertSame(['CHANT D\'ENTRÉE · COUPLET 1', 'Retouché à la main',], $slides[1]);
+        $this->assertSame(['KYRIE', 'Retouché à la main',], $slides[4]);
+        $this->assertSame(
+            [null, 'outdated', null, null, 'removed', null,],
+            array_column($this->getJson("/api/masses/{$this->mass->uuid}/slides")->assertOk()->json('data'), 'status'),
         );
     }
 

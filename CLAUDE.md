@@ -1767,11 +1767,13 @@ public function toDTO(): CheckInDTO
   vérifiée dans PowerPoint.
 - **Premier temps** : `GenerateMassPptxAction` met d'abord les diapositives à jour d'après la messe, comme l'ouverture de
   l'écran (`MassSlideService::synchronize`, messe verrouillée dans une transaction ; la corbeille n'est pas vidée), puis
-  dessine les diapositives enregistrées dans leur ordre, sans les supprimées. Une messe dont l'écran n'a jamais été ouvert
-  reçoit ses diapositives à ce moment (générées puis enregistrées) : son fichier est celui d'avant KAN-128, au placement
-  vertical près. Rien à projeter : 422 sur `mass`, avec la raison : programme vide (message de KAN-112), ou toutes les
-  diapositives supprimées (« Rien à projeter : toutes les diapositives ont été supprimées. Pour les refaire d'après la
-  messe, choisissez « Réinitialiser les diapositives » dans l'écran « Diapositives ». »).
+  dessine les diapositives enregistrées dans leur ordre, sans les supprimées. Une diapositive retouchée qui attend un choix
+  (« À mettre à jour », « Retirée de la messe ») part telle qu'enregistrée : le fichier ne la change jamais sans la
+  personne, et l'écran attend toujours son choix. Une messe dont l'écran n'a jamais été ouvert reçoit ses diapositives à
+  ce moment (générées puis enregistrées) : son fichier est celui d'avant KAN-128, au placement vertical près. Rien à
+  projeter : 422 sur `mass`, avec la raison : programme vide (message de KAN-112), ou toutes les diapositives supprimées
+  (« Rien à projeter : toutes les diapositives ont été supprimées. Pour les refaire d'après la messe, choisissez
+  « Réinitialiser les diapositives » dans l'écran « Diapositives ». »).
 - **Dessin** (`MassSlideDeck::build`) : chaque objet `text` devient une zone de texte à sa position et à sa taille (pixels
   d'une diapositive de 1280 × 720), sans marges intérieures ni ajustement automatique, dans l'ordre d'empilement ; un
   paragraphe par ligne (une ligne vide garde sa hauteur), chacun avec le style de la zone : police (hors de la charte :
@@ -1791,9 +1793,10 @@ public function toDTO(): CheckInDTO
   au même endroit.
 - Requête Bruno `masses/pptx` documentée.
 - **Vérifié** (branche `feature/kan-128-pptx-fidele`) :
-  - tests : `GenerateMassPptxTest` (18 : un clic, premier PPTX qui enregistre les diapositives puis les relit, gabarit et
+  - tests : `GenerateMassPptxTest` (19 : un clic, premier PPTX qui enregistre les diapositives puis les relit, gabarit et
     positions, logo une fois, section longue, diapositive retouchée exportée telle qu'enregistrée (position, taille, police,
-    gras, italique, couleur, alignement, espacement, interligne, ligne vide), ordre et empilement (diapositive ajoutée à
+    gras, italique, couleur, alignement, espacement, interligne, ligne vide), retouchée qui attend un choix (« À mettre à
+    jour », « Retirée de la messe ») exportée telle qu'enregistrée, ordre et empilement (diapositive ajoutée à
     deux objets, diapositive supprimée absente), messe sans rien à projeter, toutes les diapositives supprimées avec la
     raison, polices nommées avec leur famille et non incluses, nom du fichier, fichier temporaire supprimé, rôles, 404,
     403, invité) ;
