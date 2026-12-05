@@ -181,8 +181,9 @@ class GenerateMassPptxTest extends TestCase
 
         $this->assertSame(['CHANT D\'ENTRÉE · COUPLET 1', 'Ah ! descendez,', '', 'hâtez vos pas',], $this->slides($response)[1]);
         $lyrics = $this->shapes($this->files($response)['ppt/slides/slide2.xml'])[1];
-        // 300 px à l'écran ; 303 dans le PPTX : Source Sans 3 de 44 pt, interligne de 52,8 pt arrondi à 53
-        $this->assertSame([120 * self::EMU, 303 * self::EMU, 1000 * self::EMU, 300 * self::EMU,], $lyrics['frame']);
+        // 300 px à l'écran ; 302 dans le PPTX : Source Sans 3 de 44 pt (hauteurs de l'écran, 1024 et 400 sur 1000 ; descente du
+        // fichier inclus, 326), interligne de 52,8 pt arrondi à 53
+        $this->assertSame([120 * self::EMU, 302 * self::EMU, 1000 * self::EMU, 300 * self::EMU,], $lyrics['frame']);
         $this->assertSame(['5300',], array_unique($lyrics['lineSpacing']));
         $this->assertSame(['ctr',], array_unique($lyrics['align']));
         $this->assertSame(

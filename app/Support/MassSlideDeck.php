@@ -42,13 +42,16 @@ final class MassSlideDeck
 
     /**
      * Polices de la charte : famille (`pitchFamily`, à empattements ou sans, à chasse variable : PowerPoint s'en sert pour
-     * remplacer une police absente), hauteurs au-dessus et au-dessous de la ligne de base en part de la taille (tables `OS/2`
-     * et `hhea` des fichiers, celles qu'emploie le navigateur) et fichier de chaque style dans `resources/fonts`
+     * remplacer une police absente), hauteurs au-dessus et au-dessous de la ligne de base à l'écran (`screen`, en part de la
+     * taille : celles des fichiers de Fontsource que charge le front, relevées dans Chrome), descente du fichier inclus dans
+     * le PPTX (`descent` : tables `hhea` et `OS/2`) et fichier de chaque style dans `resources/fonts`. Source Sans 3 n'a pas
+     * les mêmes hauteurs dans les deux fichiers : 1024 et 400 sur 1000 dans la police variable de Fontsource, 1000 et 326
+     * dans les fichiers d'Adobe.
      */
     private const array FONTS = [
         SlideTemplate::HEADING_FONT => [
             'pitchFamily' => 0x12,
-            'ascent'      => 0.924,
+            'screen'      => ['ascent' => 0.924, 'descent' => 0.287,],
             'descent'     => 0.287,
             'files'       => [
                 'regular'    => 'CormorantGaramond-Regular.ttf',
@@ -59,7 +62,7 @@ final class MassSlideDeck
         ],
         SlideTemplate::BODY_FONT => [
             'pitchFamily' => 0x22,
-            'ascent'      => 1.0,
+            'screen'      => ['ascent' => 1.024, 'descent' => 0.4,],
             'descent'     => 0.326,
             'files'       => [
                 'regular'    => 'SourceSans3-Regular.ttf',
@@ -203,14 +206,14 @@ final class MassSlideDeck
         }
     }
 
-    // Écart, en pixels, entre la première ligne de base du navigateur (au milieu de l'interligne) et celle de PowerPoint (au
-    // bas de l'interligne exact, moins la descente de la police)
+    // Écart, en pixels, entre la première ligne de base du navigateur (la hauteur de la police centrée dans l'interligne) et
+    // celle de PowerPoint (au bas de l'interligne exact, moins la descente du fichier inclus)
     private static function verticalShift(string $font, int $size, float $lineHeight, int $lineSpacing): float
     {
-        $ascent = self::FONTS[$font]['ascent'] * $size;
-        $descent = self::FONTS[$font]['descent'] * $size;
+        $ascent = self::FONTS[$font]['screen']['ascent'] * $size;
+        $descent = self::FONTS[$font]['screen']['descent'] * $size;
         $browser = ($size * $lineHeight - $ascent - $descent) / 2 + $ascent;
-        $powerPoint = $lineSpacing - $descent;
+        $powerPoint = $lineSpacing - self::FONTS[$font]['descent'] * $size;
 
         return ($browser - $powerPoint) / self::POINTS_PER_PIXEL;
     }
