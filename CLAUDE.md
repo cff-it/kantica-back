@@ -2399,7 +2399,7 @@ public function toDTO(): CheckInDTO
     suppression bloquée, externe supprimé, doublon refusé par la base), `PreferencesTest` (vue enregistrée, remise à null,
     valeur inconnue refusée, valeur rangée invalide ignorée), et les tests existants des présences, de la fiche, de la
     suppression, des classements et de l'historique ;
-  - suite complète sous SQLite (2138 réussis, 23 ignorés : verrous de PostgreSQL) et sous PostgreSQL (2161 réussis),
+  - suite complète sous SQLite (2183 réussis, 24 ignorés : verrous de PostgreSQL) et sous PostgreSQL (2207 réussis),
     `vendor/bin/pint --test` ;
   - base de dev : migration jouée ; appels réels (jetons d'essai admin et membre) sur un concert d'essai du jour : le membre
     s'inscrit avec un invité, la lecture donne l'en-tête complet, l'inscrit (`subscribed`) et l'invité (`guest_of`) ;
