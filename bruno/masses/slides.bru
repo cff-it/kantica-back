@@ -21,6 +21,7 @@ headers {
 script:post-response {
   if (res.status === 200 && res.body.data.length > 0) {
     bru.setVar("slideUuid", res.body.data[0].uuid);
+    bru.setVar("slideObjects", JSON.stringify(res.body.data[0].objects));
   }
 }
 
@@ -37,8 +38,8 @@ tests {
 
 docs {
   Diapositives enregistrées d'une messe (KAN-124, écran « Diapositives ») : droit « modifier les messes » (403 sinon, avant
-  tout 404). Lancer d'abord `create`, `assign-song` et `section-order`. Range l'UUID de la 1re diapositive dans `slideUuid`,
-  pour `slides-refresh`, `slides-keep` et `slides-delete`.
+  tout 404). Lancer d'abord `create`, `assign-song` et `section-order`. Range l'UUID de la 1re diapositive dans `slideUuid`
+  et ses objets dans `slideObjects`, pour `slides-update`, `slides-refresh`, `slides-keep` et `slides-delete`.
 
   - Au premier appel, les diapositives sont **générées** d'après le programme (`program`) et enregistrées ; ensuite, chaque
     appel les accorde à la messe : une diapositive générée non retouchée suit son chant ou son texte, une retouchée n'est

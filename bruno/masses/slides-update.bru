@@ -1,0 +1,61 @@
+meta {
+  name: slides-update
+  type: http
+  seq: 20
+}
+
+put {
+  url: {{baseUrl}}/masses/{{massUuid}}/slides/{{slideUuid}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "objects": []
+  }
+}
+
+script:pre-request {
+  // Les objets de la 1re diapositive, rangés par `slides` : le texte de la dernière zone est retouché
+  const objects = JSON.parse(bru.getVar("slideObjects") || "[]");
+
+  if (objects.length > 0) {
+    objects[objects.length - 1].text = "Retouché depuis Bruno\n\nDeuxième ligne";
+  }
+
+  req.setBody({ objects });
+}
+
+tests {
+  test("la diapositive est enregistrée telle quelle et devient retouchée", function () {
+    expect(res.status).to.equal(200);
+    const slide = res.body.data.find((item) => item.uuid === bru.getVar("slideUuid"));
+    expect(slide.retouched).to.equal(true);
+    expect(slide.objects[slide.objects.length - 1].text).to.equal("Retouché depuis Bruno\n\nDeuxième ligne");
+  });
+}
+
+docs {
+  Contenu d'une diapositive enregistré depuis l'éditeur (KAN-125, enregistrement automatique) : droit « modifier les
+  messes ». Lancer d'abord `slides`, qui range `slideUuid` et `slideObjects`.
+
+  - Corps : `objects`, la liste **complète** des objets de la diapositive dans l'ordre d'empilement (le premier dessous),
+    des zones de texte au format de `slides` (toutes leurs clés obligatoires, une autre clé ignorée ; 50 au plus, `[]`
+    possible). Nombres et booléens en vrais types JSON. Chaque zone tient dans la diapositive (1280 × 720) ; `size` de 8 à
+    120 points ; `font` `Cormorant Garamond` ou `Source Sans 3` ; `color` `#rrggbb` ; `align` `left`, `center` ou `right` ;
+    `letter_spacing` de 0 à 20 ; `line_height` de 0,8 à 3 ; `text` gardé tel quel (une ligne vide en tête, des espaces)
+  - Une diapositive générée devient **retouchée** dès qu'elle diffère de son gabarit (elle n'est plus changée par la messe) ;
+    revenue à son gabarit, elle n'est plus retouchée et suit de nouveau la messe. Une diapositive ajoutée à la main n'est
+    jamais « retouchée »
+  - 422 avec un message en français par champ (`objects.0.size`…) ; diapositive inconnue, supprimée ou d'une autre messe :
+    404. Réponse : toutes les diapositives de la messe
+}

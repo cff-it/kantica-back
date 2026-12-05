@@ -351,6 +351,10 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
             ->can('update', Mass::class);
         Route::post('/{mass}/slides/reset', [MassSlideController::class, 'reset'])
             ->can('update', Mass::class);
+        // Contenu d'une diapositive enregistré depuis l'éditeur (KAN-125)
+        Route::put('/{mass}/slides/{slide}', [MassSlideController::class, 'update'])
+            ->whereUuid('slide')
+            ->can('update', Mass::class);
         Route::post('/{mass}/slides/{slide}/refresh', [MassSlideController::class, 'refresh'])
             ->whereUuid('slide')
             ->can('update', Mass::class);

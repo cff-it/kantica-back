@@ -19,6 +19,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'account.active' => EnsureAccountIsActive::class,
         ]);
+        // Texte d'une zone de texte d'une diapositive (KAN-125) : gardé tel quel, une ligne vide en tête ou un retrait compris
+        $middleware->trimStrings(except: ['objects.*.text',]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Partition ouverte dans un nouvel onglet (KAN-100) : ses erreurs en français, en texte simple
