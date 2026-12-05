@@ -419,8 +419,8 @@ class CreateMemberTest extends TestCase
         $this->assertSame(3, UserSacrament::where('user_id', $member->id)->count());
         $this->assertSame(1, UserEmergencyContact::where('user_id', $member->id)->count());
 
-        // … puis se vide de nouveau : seuls le nom et le prénom restent
-        $this->putJson("/api/members/{$uuid}", ['last_name' => 'Razafy', 'first_name' => 'Hantaniaina',])
+        // … puis se vide de nouveau : seuls le nom et le prénom restent (la modification envoie les autres clés, à null)
+        $this->putJson("/api/members/{$uuid}", $this->emptyRecordPayload('Razafy', 'Hantaniaina'))
             ->assertOk()
             ->assertJsonPath('data.profile', $this->emptyRecord('Razafy', 'Hantaniaina'));
 

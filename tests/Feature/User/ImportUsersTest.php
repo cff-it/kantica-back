@@ -449,6 +449,38 @@ class ImportUsersTest extends TestCase
             ->assertJsonPath('data.ready.0.line', 4);
     }
 
+    // Membres ajoutés par le bureau sans adresse (correction du 5 décembre 2026) : la recherche des adresses existantes ne les
+    // renvoie jamais (`lower(NULL)` n'est égal à aucune adresse), et leurs nom et prénoms écartent toujours une ligne en double
+    // (revue de la PR)
+    public function test_existing_members_without_mail_are_found_by_name_and_reserve_no_email(): void
+    {
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
+        $this->existingMember(null, 'Rakoto', ['Fanja',]);
+        $this->existingMember(null, 'Rabe', ['Nirina',]);
+
+        $this->previewFile([
+            self::HEADER,
+            ['Rakoto', 'Fanja', 'S', '', 'fanja@example.com',],
+            ['Rasolofo', 'Miora', 'A', '', 'miora@example.com',],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.ready_count', 1)
+            ->assertJsonPath('data.ready.0.line', 3)
+            ->assertJsonPath('data.error_count', 0)
+            ->assertJsonPath('data.skipped_count', 1)
+            ->assertJsonPath('data.skipped.0', [
+                'line'    => 2,
+                'name'    => 'Rakoto Fanja',
+                'message' => 'Un membre existe déjà avec ce nom et ces prénoms.',
+            ]);
+
+        $this->importFile([self::HEADER, ['Rasolofo', 'Miora', 'A', '', 'miora@example.com',],])
+            ->assertOk()
+            ->assertJsonPath('data.created', 1);
+
+        $this->assertSame(2, User::whereNull('mail')->count());
+    }
+
     public function test_an_existing_member_with_another_last_name_is_not_a_duplicate(): void
     {
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
@@ -1993,7 +2025,7 @@ class ImportUsersTest extends TestCase
      *
      * @param  list<string>  $firstNames
      */
-    private function existingMember(string $mail, string $lastName, array $firstNames): User
+    private function existingMember(?string $mail, string $lastName, array $firstNames): User
     {
         $member = User::factory()->create(['mail' => $mail, 'last_name' => $lastName,]);
 

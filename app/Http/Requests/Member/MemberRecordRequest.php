@@ -17,9 +17,9 @@ use Illuminate\Validation\Rule;
  * modification (UpdateMemberProfileRequest) et à l'ajout d'un membre (CreateMemberRequest).
  *
  * Seuls le nom et le prénom sont obligatoires (correction hors ticket du 5 décembre 2026 : un membre s'ajoute avec son nom
- * et son prénom, le reste de la fiche se remplit plus tard). Les dates des sacrements, de l'adhésion, de l'engagement et du
- * mariage peuvent être données au jour, au mois ou à l'année seulement (voir PartialDate). La date de naissance, quand elle
- * est donnée, est complète.
+ * et son prénom, le reste de la fiche se remplit plus tard) ; à la modification, la fiche est envoyée en entier (voir
+ * UpdateMemberProfileRequest). Les dates des sacrements, de l'adhésion, de l'engagement et du mariage peuvent être données
+ * au jour, au mois ou à l'année seulement (voir PartialDate). La date de naissance, quand elle est donnée, est complète.
  *
  * L'email est celui du compte (identifiant de connexion) et la photo n'est pas gérée ici : ils ne font pas partie de la fiche.
  */

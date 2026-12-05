@@ -41,6 +41,30 @@ trait BuildsMemberRecords
     }
 
     /**
+     * Payload de PUT /api/members/{uuid} d'une fiche vidée jusqu'aux noms : chaque clé que la modification exige (voir
+     * UpdateMemberProfileRequest) est envoyée à null, sacrements et contact d'urgence compris (bloc entier à null).
+     *
+     * @return array<string, mixed>
+     */
+    protected function emptyRecordPayload(string $lastName, string $firstName): array
+    {
+        return [
+            'last_name'         => $lastName,
+            'first_name'        => $firstName,
+            'voice_group'       => null,
+            'phone'             => null,
+            'birth_date'        => null,
+            'birth_place'       => null,
+            'address'           => null,
+            'adhesion_date'     => null,
+            'baptism'           => null,
+            'first_communion'   => null,
+            'confirmation'      => null,
+            'emergency_contact' => null,
+        ];
+    }
+
+    /**
      * Fiche attendue dans `data.profile` après l'écriture de `recordPayload()` : les dates sont écrites au format de
      * la précision connue (1998-03-12, 1998-05 ou 2008) et l'email est celui du compte.
      *

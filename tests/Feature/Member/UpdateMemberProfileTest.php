@@ -175,7 +175,8 @@ class UpdateMemberProfileTest extends TestCase
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $this->putJson("/api/members/{$member->uuid}", [])
+        // Fiche aux valeurs vides : seuls le nom et le prénom sont exigés (les clés absentes : voir plus bas)
+        $this->putJson("/api/members/{$member->uuid}", $this->emptyRecordPayload('', ''))
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['last_name', 'first_name',])
             ->assertJsonMissingValidationErrors(['voice_group', 'phone', 'voice', 'contact_mail',]);
@@ -478,13 +479,14 @@ class UpdateMemberProfileTest extends TestCase
         $this->assertSame($this->voiceTypeId('T', 'Lyrique'), $member->profile()->value('voice_id'));
     }
 
-    // Correction hors ticket du 5 décembre 2026 : seuls le nom et le prénom sont obligatoires, comme à l'ajout
+    // Correction hors ticket du 5 décembre 2026 : seuls le nom et le prénom sont obligatoires, comme à l'ajout ; les autres
+    // clés sont envoyées, à null
     public function test_only_the_last_name_and_the_first_name_are_required(): void
     {
         $member = $this->member('Rasoanaivo', 'Hanta', 'A');
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        $response = $this->putJson("/api/members/{$member->uuid}", ['last_name' => '   ', 'first_name' => '',])
+        $response = $this->putJson("/api/members/{$member->uuid}", $this->emptyRecordPayload('   ', ''))
             ->assertUnprocessable()
             ->assertJsonValidationErrors([
                 'last_name'  => 'Le nom est obligatoire.',
@@ -503,7 +505,7 @@ class UpdateMemberProfileTest extends TestCase
             'marriage' => ['spouse' => 'Rabe', 'date' => '2015', 'place' => 'Ecar',],
         ]))->assertOk();
 
-        $this->putJson("/api/members/{$member->uuid}", ['last_name' => 'Rasoanaivo', 'first_name' => 'Hanta',])
+        $this->putJson("/api/members/{$member->uuid}", $this->emptyRecordPayload('Rasoanaivo', 'Hanta'))
             ->assertOk()
             ->assertJsonPath('data.profile', $this->emptyRecord('Rasoanaivo', 'Hanta', $member->mail));
 
@@ -517,6 +519,58 @@ class UpdateMemberProfileTest extends TestCase
         $this->assertSame(1, UserProfile::where('user_id', $member->id)->count());
         $this->assertSame(0, UserSacrament::where('user_id', $member->id)->count());
         $this->assertSame(0, UserEmergencyContact::where('user_id', $member->id)->count());
+    }
+
+    // Revue de la PR : le PUT est complet, et une clé obligatoire jusqu'ici qu'un client oublie (écran d'avant la correction
+    // encore en cache, client défaillant) effacerait sans le dire le pupitre, les sacrements ou le contact d'urgence. Elle est
+    // refusée comme avant, et rien n'est écrit ; envoyée à null, elle efface (fiche vidée, test précédent)
+    public function test_a_key_that_was_required_must_still_be_sent_and_its_absence_erases_nothing(): void
+    {
+        $member = $this->member('Rasoanaivo', 'Hanta', 'A');
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
+        $this->putJson("/api/members/{$member->uuid}", $this->recordPayload())->assertOk();
+        $record = fn () => $this->getJson("/api/members/{$member->uuid}")->json('data.profile');
+        $before = $record();
+        $message = fn (string $label) => "Il manque {$label} : envoyez toute la fiche (null pour effacer une valeur).";
+
+        // Le nom et le prénom seuls, comme à l'ajout : chaque clé manquante est citée
+        $response = $this->putJson("/api/members/{$member->uuid}", ['last_name' => 'Rabe', 'first_name' => 'Nirina',])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'voice_group'       => $message('le pupitre'),
+                'phone'             => $message('le téléphone'),
+                'birth_date'        => $message('la date de naissance'),
+                'birth_place'       => $message('le lieu de naissance'),
+                'address'           => $message('l\'adresse'),
+                'adhesion_date'     => $message('la date d\'adhésion à la chorale'),
+                'baptism'           => $message('le baptême'),
+                'first_communion'   => $message('la première communion'),
+                'confirmation'      => $message('la confirmation'),
+                'emergency_contact' => $message('le contact en cas d\'urgence'),
+            ]);
+        $this->assertCount(10, $response->json('errors'));
+
+        // Une seule clé absente, de la fiche ou d'un bloc envoyé : même refus. Sans type de voix : sans pupitre, il serait
+        // refusé aussi
+        $full = Arr::except($this->recordPayload(), 'voice');
+        $keys = [
+            'voice_group', 'phone', 'birth_date', 'birth_place', 'address', 'adhesion_date', 'baptism', 'first_communion',
+            'confirmation', 'emergency_contact', 'baptism.date', 'baptism.place', 'first_communion.date',
+            'first_communion.place', 'confirmation.date', 'confirmation.place', 'emergency_contact.relationships',
+            'emergency_contact.name', 'emergency_contact.phone',
+        ];
+
+        foreach ($keys as $key) {
+            $response = $this->putJson("/api/members/{$member->uuid}", Arr::except($full, $key))->assertUnprocessable();
+
+            $this->assertSame([$key,], array_keys($response->json('errors')), $key);
+        }
+
+        $this->assertSame($message('la date du baptême'), $this->putJson(
+            "/api/members/{$member->uuid}",
+            Arr::except($full, 'baptism.date'),
+        )->json('errors')['baptism.date'][0]);
+        $this->assertSame($before, $record());
     }
 
     public function test_a_sacrament_or_an_emergency_contact_without_any_value_is_removed_and_a_partial_one_is_kept(): void
