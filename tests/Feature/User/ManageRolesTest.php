@@ -194,6 +194,34 @@ class ManageRolesTest extends TestCase
         $this->assertSame(['admin',], $member->refresh()->getRoleNames()->all());
     }
 
+    // Compte d'un membre ajouté sans email par le bureau (correction hors ticket du 5 décembre 2026), avec le compte
+    // administrateur originel défini : listé, cherché par son nom, et son rôle change
+    public function test_an_account_without_mail_is_listed_and_its_role_can_be_changed(): void
+    {
+        config(['kantica.super_admin.mail' => 'admin@kantica.test',]);
+        $admin = $this->member('Andriamanana', 'Feno', 'T', role: RoleName::Admin);
+        $withoutMail = $this->member('Rabe', 'Mialy', null);
+        $withoutMail->forceFill(['mail' => null,])->save();
+        Sanctum::actingAs($admin);
+
+        $this->getJson('/api/users')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('data.1.id', $withoutMail->id)
+            ->assertJsonPath('data.1.mail', null);
+
+        $this->getJson('/api/users?search=mialy')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.id', $withoutMail->id);
+
+        $this->putJson("/api/users/{$withoutMail->uuid}/role", ['role' => 'bureau',])
+            ->assertOk()
+            ->assertJsonPath('data.role', 'bureau');
+
+        $this->assertSame(['bureau',], $withoutMail->refresh()->getRoleNames()->all());
+    }
+
     public function test_an_account_with_several_roles_keeps_only_the_chosen_one(): void
     {
         $admin = $this->member('Andriamanana', 'Feno', 'T', role: RoleName::Admin);

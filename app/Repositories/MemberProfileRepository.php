@@ -68,11 +68,12 @@ class MemberProfileRepository
     // Change le pupitre d'une fiche et efface son type de voix (KAN-116 ; ancienne voix précise A2...), qui n'appartient qu'à
     // l'ancien pupitre. Une seule requête UPDATE conditionnelle, sans lecture préalable : rien n'est écrit si le pupitre est
     // déjà le bon, et deux appels concurrents (ou un PUT complet en parallèle) ne peuvent pas réécrire un type périmé.
-    // Renvoie le nombre de fiches modifiées (0 ou 1). Les autres champs de la fiche ne sont pas touchés.
+    // Renvoie le nombre de fiches modifiées (0 ou 1). Les autres champs de la fiche ne sont pas touchés. Une fiche sans
+    // pupitre le reçoit aussi : `<>` n'est jamais vrai face à NULL, d'où le `whereNull`
     public function changeVoiceGroup(User $user, int $voiceGroupId): int
     {
         return UserProfile::where('user_id', $user->id)
-            ->where('voice_group_id', '<>', $voiceGroupId)
+            ->where(fn ($query) => $query->whereNull('voice_group_id')->orWhere('voice_group_id', '<>', $voiceGroupId))
             ->update([
                 'voice_group_id' => $voiceGroupId,
                 'voice_id'       => null,
@@ -107,6 +108,12 @@ class MemberProfileRepository
         UserSacrament::updateOrCreate(['user_id' => $user->id, 'type' => $type,], $attributes);
     }
 
+    // Sacrement sans date ni lieu : pas de ligne
+    public function deleteSacrament(User $user, SacramentType $type): void
+    {
+        UserSacrament::where('user_id', $user->id)->where('type', $type)->delete();
+    }
+
     // Le mariage garde en plus le conjoint
     /**
      * @param  array<string, mixed>  $attributes  `spouse_name`, `date`, `date_precision` et `place` ; `spouse_is_member`
@@ -127,7 +134,7 @@ class MemberProfileRepository
         UserProfile::where('user_id', $userId)->update(['picture_url' => $url,]);
     }
 
-    public function addEmergencyContact(User $user, string $name, ?string $phone, ?string $relationship): void
+    public function addEmergencyContact(User $user, ?string $name, ?string $phone, ?string $relationship): void
     {
         UserEmergencyContact::create([
             'user_id'       => $user->id,
@@ -141,7 +148,7 @@ class MemberProfileRepository
      * La fiche n'a qu'un bloc « contact en cas d'urgence » : la première ligne est mise à jour (son UUID est conservé),
      * les éventuelles autres sont supprimées.
      */
-    public function replaceEmergencyContact(User $user, string $name, ?string $phone, ?string $relationship): void
+    public function replaceEmergencyContact(User $user, ?string $name, ?string $phone, ?string $relationship): void
     {
         $contact = UserEmergencyContact::where('user_id', $user->id)->orderBy('id')->first();
 
@@ -153,5 +160,11 @@ class MemberProfileRepository
 
         $contact->update(['contact_name' => $name, 'contact_phone' => $phone, 'relationship' => $relationship,]);
         UserEmergencyContact::where('user_id', $user->id)->where('id', '!=', $contact->id)->delete();
+    }
+
+    // Contact en cas d'urgence sans lien, nom ni numéro : pas de ligne
+    public function deleteEmergencyContacts(User $user): void
+    {
+        UserEmergencyContact::where('user_id', $user->id)->delete();
     }
 }

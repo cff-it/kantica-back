@@ -81,12 +81,18 @@ class MemberRepository
         return $this->registered()->whereIn('status', [UserStatus::Active->value, UserStatus::Pending->value,]);
     }
 
-    // Seul le compte administrateur originel (compte technique, identifié par SUPER_ADMIN_MAIL) n'est pas un choriste.
+    // Seul le compte administrateur originel (compte technique, identifié par SUPER_ADMIN_MAIL) n'est pas un choriste. Un
+    // compte sans email (membre ajouté sans adresse par le bureau) en est un : `!=` n'est jamais vrai face à NULL, d'où le
+    // `whereNull`
     private function registered(): Builder
     {
         $superAdminMail = config('kantica.super_admin.mail');
 
-        return User::query()
-            ->when(filled($superAdminMail), fn (Builder $query) => $query->where('mail', '!=', $superAdminMail));
+        return User::query()->when(
+            filled($superAdminMail),
+            fn (Builder $query) => $query->where(
+                fn (Builder $mails) => $mails->whereNull('mail')->orWhere('mail', '!=', $superAdminMail),
+            ),
+        );
     }
 }

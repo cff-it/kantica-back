@@ -14,7 +14,8 @@ use Spatie\Permission\Models\Role;
 class UserRepository
 {
     // Membres actifs triés par nom, éventuellement d'une seule voix. Ne font pas partie des membres : les comptes en
-    // attente et le compte administrateur originel (compte technique, identifié par SUPER_ADMIN_MAIL).
+    // attente et le compte administrateur originel (compte technique, identifié par SUPER_ADMIN_MAIL). Un compte sans email
+    // en fait partie (`!=` n'est jamais vrai face à NULL, d'où le `whereNull`).
     // Requête commune à l'export et à la liste du bureau (US-08).
     public function members(?VoicePart $voice = null): Collection
     {
@@ -22,7 +23,9 @@ class UserRepository
 
         return User::with(['firstnames', 'profile.voiceGroup', 'profile.voice',])
             ->where('status', UserStatus::Active->value)
-            ->when(filled($superAdminMail), fn ($query) => $query->where('mail', '!=', $superAdminMail))
+            ->when(filled($superAdminMail), fn ($query) => $query->where(
+                fn ($mails) => $mails->whereNull('mail')->orWhere('mail', '!=', $superAdminMail),
+            ))
             ->when($voice, fn ($query) => $query->whereHas(
                 'profile.voiceGroup',
                 fn ($groups) => $groups->where('abbreviation', $voice->value),
@@ -87,11 +90,14 @@ class UserRepository
         $superAdminMail = config('kantica.super_admin.mail');
 
         // Comparaison sans tenir compte de la casse, comme isSuperAdmin() : SUPER_ADMIN_MAIL peut différer de l'email
-        // enregistré par la casse (sensible sous PostgreSQL)
+        // enregistré par la casse (sensible sous PostgreSQL). Un compte sans email reste listé (`<>` n'est jamais vrai face
+        // à NULL, d'où le `whereNull`)
         return User::with(['firstnames', 'roles',])
             ->when(
                 filled($superAdminMail),
-                fn ($query) => $query->whereRaw('lower(mail) <> ?', [Str::lower($superAdminMail),]),
+                fn ($query) => $query->where(fn ($mails) => $mails
+                    ->whereNull('mail')
+                    ->orWhereRaw('lower(mail) <> ?', [Str::lower($superAdminMail),])),
             )
             ->get();
     }
@@ -100,7 +106,8 @@ class UserRepository
     {
         $superAdminMail = config('kantica.super_admin.mail');
 
-        return filled($superAdminMail) && Str::lower($user->mail) === Str::lower($superAdminMail);
+        // Un compte sans email n'est jamais le compte originel
+        return filled($superAdminMail) && $user->mail !== null && Str::lower($user->mail) === Str::lower($superAdminMail);
     }
 
     // À appeler au début d'une transaction, avant toute lecture des rôles : la ligne du rôle Admin reste verrouillée

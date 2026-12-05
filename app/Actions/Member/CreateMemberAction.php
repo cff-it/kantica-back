@@ -25,14 +25,16 @@ readonly class CreateMemberAction
         private VoiceTypeService $types,
     ) {}
 
-    // Crée le compte (directement actif, rôle membre) avec sa fiche de recensement complète, puis invite le membre par
-    // mail avec le mot de passe généré. La fiche est écrite comme à la modification (SaveMemberRecordAction).
+    // Crée le compte (directement actif, rôle membre) avec sa fiche de recensement, puis invite le membre par mail avec le
+    // mot de passe généré, s'il a une adresse. La fiche est écrite comme à la modification (SaveMemberRecordAction) ; seuls
+    // le nom et le prénom sont obligatoires.
     public function __invoke(CreateMemberDTO $dto): User
     {
         $record = $dto->record;
-        $voiceGroup = $this->voices->findGroupByAbbreviation($record->voiceGroup);
+        $voiceGroup = $record->voiceGroup === null ? null : $this->voices->findGroupByAbbreviation($record->voiceGroup);
 
-        // Sans symbole : le mot de passe est lu dans un mail puis recopié, et il n'est écrit nulle part en clair
+        // Sans symbole : le mot de passe est lu dans un mail puis recopié, et il n'est écrit nulle part en clair. Un compte sans
+        // email en reçoit un aussi (colonne obligatoire), que personne ne connaît : sans adresse, aucune connexion possible
         $password = Str::password(16, symbols: false);
 
         try {
@@ -45,10 +47,11 @@ readonly class CreateMemberAction
 
                 $member->assignRole(RoleName::Member->value);
 
-                // Type de voix facultatif (KAN-116), lu et verrouillé ici : retiré par l'admin depuis la validation, 422
-                $voiceId = $this->types->chosen($voiceGroup, $dto->record->voice);
+                // Type de voix facultatif (KAN-116), lu et verrouillé ici : retiré par l'admin depuis la validation, 422. Sans
+                // pupitre, pas de type (la validation refuse un type sans pupitre)
+                $voiceId = $voiceGroup === null ? null : $this->types->chosen($voiceGroup, $dto->record->voice);
 
-                ($this->saveRecord)($member, $dto->record, $voiceGroup->id, $voiceId);
+                ($this->saveRecord)($member, $dto->record, $voiceGroup?->id, $voiceId);
 
                 return $member->id;
             });
@@ -57,8 +60,10 @@ readonly class CreateMemberAction
             throw ValidationException::withMessages(['mail' => 'Cette adresse email est déjà utilisée.',]);
         }
 
-        // Envoyé une fois le compte enregistré : un échec en base n'invite personne
-        Mail::to($dto->mail)->send(new MemberInvitationMail($record->firstName, $dto->mail, $password));
+        // Envoyé une fois le compte enregistré : un échec en base n'invite personne. Sans adresse, personne à inviter
+        if ($dto->mail !== null) {
+            Mail::to($dto->mail)->send(new MemberInvitationMail($record->firstName, $dto->mail, $password));
+        }
 
         return $this->users->findRecordById($memberId);
     }

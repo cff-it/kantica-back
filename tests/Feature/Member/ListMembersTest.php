@@ -6,6 +6,7 @@ use App\Enums\RoleName;
 use App\Enums\UserStatus;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Models\User;
+use App\Models\UserProfile;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\VoiceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -98,6 +99,30 @@ class ListMembersTest extends TestCase
             ->assertJsonPath('data.0.voice', null)
             ->assertJsonPath('data.0.phone', null)
             ->assertJsonPath('data.0.contact_mail', $withoutProfile->mail);
+    }
+
+    // Membre ajouté par le bureau sans email ni pupitre (correction hors ticket du 5 décembre 2026) : un choriste comme les
+    // autres, même quand le compte administrateur originel est défini (`!=` n'est jamais vrai face à NULL)
+    public function test_a_member_without_mail_nor_pupitre_is_listed_and_counted(): void
+    {
+        config(['kantica.super_admin.mail' => 'root@kantica.test',]);
+        $withoutMail = $this->member('Aaa', 'Paul', null);
+        $withoutMail->forceFill(['mail' => null,])->save();
+        UserProfile::create(['user_id' => $withoutMail->id,]);
+        Sanctum::actingAs($this->secretary);
+
+        $this->getJson('/api/members')
+            ->assertOk()
+            ->assertJsonPath('meta.registered_count', 2)
+            ->assertJsonPath('data.*.id', [$withoutMail->id, $this->secretary->id,])
+            ->assertJsonPath('data.0.voice_group', null)
+            ->assertJsonPath('data.0.phone', null)
+            ->assertJsonPath('data.0.contact_mail', null)
+            ->assertJsonPath('meta.voice_counts.1', ['voice_group' => 'A', 'name' => 'Alto', 'count' => 1,]);
+
+        $this->getJson('/api/members?voice=A')
+            ->assertOk()
+            ->assertJsonPath('data.*.id', [$this->secretary->id,]);
     }
 
     public function test_the_registered_count_and_the_voice_counts_cover_all_groups(): void

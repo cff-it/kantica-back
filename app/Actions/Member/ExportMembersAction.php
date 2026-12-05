@@ -55,7 +55,8 @@ readonly class ExportMembersAction
             $member->profile?->voiceGroup?->abbreviation ?? '',
             $member->profile?->voice?->name ?? '',
             $member->profile?->phone ?? '',
-            $member->mail,
+            // Membre ajouté sans adresse par le bureau : cellule vide
+            $member->mail ?? '',
         ];
     }
 

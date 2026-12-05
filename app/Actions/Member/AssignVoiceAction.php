@@ -28,7 +28,8 @@ readonly class AssignVoiceAction
         // Lecture légère : la fiche complète n'est chargée qu'une fois, pour la réponse
         $member = $this->users->findPlainById($dto->memberId);
 
-        // La fiche exige un pupitre et des champs obligatoires : on ne la crée pas à partir du seul pupitre
+        // Sans fiche, on ne la crée pas à partir du seul pupitre : « Modifier » la fait enregistrer. Un membre ajouté par le
+        // bureau a toujours la sienne, même vide (sans pupitre, il le reçoit ici)
         if (!$this->profiles->existsFor($member)) {
             throw ValidationException::withMessages([
                 'voice' => 'Ce membre n\'a pas encore de fiche de recensement : utilisez « Modifier » pour la remplir.',

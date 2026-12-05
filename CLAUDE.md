@@ -503,6 +503,60 @@ public function toDTO(): CheckInDTO
     `type_counts` ; modification qui efface prénom, téléphone et rattachement ; suppression 204 puis 404.
 - **Non vérifié** : la préprod Railway (après la fusion).
 
+### Ajout d'un membre : nom et prénom seuls obligatoires (correction hors ticket, 5 décembre 2026)
+
+- Demande de l'utilisateur : à l'ajout d'un membre (`POST /api/members`, KAN-89), seuls le **nom** et le **prénom** restent
+  obligatoires ; tout le reste de la fiche devient facultatif, **l'email compris** (son choix : un membre peut être ajouté
+  sans adresse). Les règles sont communes (`MemberRecordRequest`) : la modification de la fiche par le bureau
+  (`PUT /api/members/{member}`) suit. La fiche que le membre remplit lui-même (`PUT /api/me/profile`, inscription,
+  « Modifier ma fiche ») **garde ses règles** (`UpdateOwnProfileRequest` inchangée : téléphone obligatoire, pupitre selon
+  `UserPolicy::updateOwnVoice`).
+- **Règles** (`MemberRecordRequest`) : `last_name` et `first_name` obligatoires (100 caractères) ; tous les autres champs
+  `nullable`, avec les mêmes bornes : pupitre, téléphone, date et lieu de naissance (une date de naissance donnée reste
+  complète), adresse, date d'adhésion, sacrements (bloc, date et lieu), contact d'urgence (bloc, liens, nom, numéro : plus de
+  « au moins un lien »). Un type de voix sans pupitre est refusé (`Rule::prohibitedIf`, 422 sur `voice` « Choisissez d'abord
+  le pupitre de ce type de voix. »). Plus de message « est obligatoire » hors du nom et du prénom ; chaque champ texte a son
+  message de longueur en français.
+- **Écriture** (`SaveMemberRecordAction`) : la ligne du profil est **toujours écrite**, même vide : la fiche existe
+  (`profile.completed` vrai) et « Attribuer le pupitre » (`PUT /api/members/{member}/voice`) s'ouvre pour un membre ajouté
+  sans pupitre (`MemberProfileRepository::changeVoiceGroup` donne le pupitre à une fiche qui n'en a pas : `<>` n'est jamais
+  vrai face à NULL, d'où le `whereNull`). Un sacrement sans date ni lieu n'a pas de ligne (la ligne existante est
+  supprimée), un sacrement à moitié rempli est gardé ; de même pour le contact d'urgence sans lien, nom ni numéro
+  (`relationship` vaut null sans lien). Le PUT reste complet : un champ absent ou vide est effacé, le pupitre et son type
+  compris ; seule exception inchangée, `voice` absent (type gardé tant que le pupitre ne change pas ni ne part).
+- **Email facultatif** (`CreateMemberRequest`) : `mail` `nullable` (vide lu comme null par `ConvertEmptyStringsToNull`),
+  toujours unique et en minuscules quand il est donné. Sans adresse : compte actif et vérifié (rôle membre), mot de passe
+  aléatoire que personne ne connaît, **aucune invitation** (`MemberInvitationMail` ne part qu'avec une adresse) et aucune
+  connexion possible (connexion et mot de passe oublié passent par l'adresse). Aucune route ne modifie l'email d'un compte :
+  l'adresse ne peut pas être ajoutée ensuite.
+- **Migration** `2026_12_05_980001` : `users.mail`, `user_profiles.voice_group_id` et `user_emergency_contacts.contact_name`
+  deviennent nullables (les autres colonnes de la fiche l'étaient déjà) ; l'index unique de `mail` reste (PostgreSQL et SQLite
+  y acceptent plusieurs NULL). Son `down()` s'arrête avant tout changement, en les listant, s'il existe des comptes sans
+  adresse, des fiches sans pupitre ou des contacts d'urgence sans nom.
+- **Comptes sans email ailleurs** : `mail` et `contact_mail` à null dans les réponses (`UserResource`, fiche, liste des
+  membres, `UserRoleResource`). Les filtres qui écartent le compte administrateur originel (`SUPER_ADMIN_MAIL`) gardent les
+  comptes sans email (`mail != …` n'est jamais vrai face à NULL : `whereNull` ajouté dans `MemberRepository::registered`,
+  `UserRepository::members` et `allWithRoles`) : liste des membres, export (cellule vide), « Gestion des rôles », saisie des
+  présences et choix des membres ; `isSuperAdmin` est faux sans email ; `User::routeNotificationForMail`,
+  `getEmailForPasswordReset` et `getEmailForVerification` acceptent null (Laravel n'envoie rien).
+- **Vérifié** (branche `fix/ajout-membre-champs-facultatifs`) :
+  - tests : `CreateMemberTest` (ajout avec nom et prénom seuls, sans email ni invitation ; membre relu, complété puis revidé ;
+    adresse vide rangée à null et plusieurs comptes sans adresse ; compte sans email sans connexion possible ; type de voix
+    refusé sans pupitre), `UpdateMemberProfileTest` (seuls nom et prénom obligatoires ; fiche vidée jusqu'aux noms ; sacrement
+    ou contact sans valeur retiré, à moitié rempli gardé ; pupitre retiré avec son type), `AssignVoiceTest` (pupitre donné à
+    une fiche qui n'en a pas), `ListMembersTest`, `ExportMembersTest`, `ManageRolesTest` et `EventAttendancesTest` (compte sans
+    email ni pupitre listé, compté, exporté avec des cellules vides, rôle changé, coché présent),
+    `MemberRecordOptionalFieldsMigrationTest` (colonnes facultatives ; retour arrière arrêté en listant les fiches, puis
+    colonnes obligatoires et migration rejouée) ;
+  - suite complète sous SQLite (2281 réussis, 26 ignorés) et sous PostgreSQL (2307 réussis), `vendor/bin/pint --test` ;
+  - base de dev : migration jouée ; appels réels par jetons de test (bureau, admin ; supprimés ensuite, avec les membres
+    d'essai) : ajout avec nom et prénom seuls (201, sans invitation), refus attendus (422), modification (200), export CSV et
+    « Gestion des rôles » avec un compte sans email ; écrans du front contre ce back (section « Ajout d'un membre » de
+    `kantica-front/CLAUDE.md`).
+- **Limites** : l'import Excel exige toujours une adresse (hors de cette correction) ; un membre ajouté avec une adresse mais
+  une fiche incomplète devra remplir les champs obligatoires de sa propre fiche s'il l'ouvre (règles inchangées).
+- **Non vérifié** : la préprod Railway (après la fusion).
+
 ### Mot de passe oublié (KAN-85, lot 7)
 
 - Décisions du cadrage du lot 7 (4 décembre 2026) : un **lien par mail**, valable **60 minutes** et qui ne sert qu'une fois ;
