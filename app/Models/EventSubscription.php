@@ -19,8 +19,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property int $user_id
  * @property int $event_id
  * @property Carbon $subscribed_at
- * @property bool $has_paid
- * @property Carbon|null $paid_at
  * @property SubscriptionReason|null $reason
  * @property string|null $message
  * @property Carbon|null $cancelled_at
@@ -36,16 +34,13 @@ class EventSubscription extends Model
     use HasFactory;
 
     protected $fillable = [
-        'user_id', 'event_id', 'subscribed_at', 'has_paid', 'paid_at', 'reason', 'message', 'cancelled_at',
-        'cancellation_message',
+        'user_id', 'event_id', 'subscribed_at', 'reason', 'message', 'cancelled_at', 'cancellation_message',
     ];
 
     protected function casts(): array
     {
         return [
             'subscribed_at' => 'datetime',
-            'has_paid'      => 'boolean',
-            'paid_at'       => 'datetime',
             'reason'        => SubscriptionReason::class,
             'cancelled_at'  => 'datetime',
         ];

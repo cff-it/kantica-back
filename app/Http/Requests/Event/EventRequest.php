@@ -5,6 +5,7 @@ namespace App\Http\Requests\Event;
 use App\DTOs\Event\EventDTO;
 use App\Repositories\EventTypeRepository;
 use App\Repositories\MemberRepository;
+use App\Support\Ariary;
 use App\Support\ChoirTime;
 use Carbon\Carbon;
 use Closure;
@@ -20,6 +21,11 @@ use Illuminate\Validation\Rule;
  * Inscriptions (KAN-119) : `subscriptions_enabled` (l'événement en accepte), puis `subscriptions_open_at` (ouverture, vide :
  * tout de suite) et `subscriptions_close_at` (clôture, vide : au début de l'événement, jamais après), lues seulement quand
  * l'événement en accepte. Sans `subscriptions_enabled`, les deux dates sont ignorées (écran d'avant KAN-119).
+ *
+ * Cotisation (KAN-120) : `dues_amount`, montant par personne en ariary (entier, de 1 à 10 000 000 ; vide : pas de
+ * cotisation). Elle se paie par inscrit : elle demande `subscriptions_enabled` dans la même requête (422 sinon), et
+ * l'événement qui cesse d'accepter des inscriptions la perd. Sans la clé, la cotisation ne change pas (écran d'avant
+ * KAN-120).
  */
 abstract class EventRequest extends FormRequest
 {
@@ -50,6 +56,10 @@ abstract class EventRequest extends FormRequest
             'subscriptions_enabled'  => ['sometimes', 'boolean',],
             'subscriptions_open_at'  => ['nullable', 'bail', 'date', $this->opensBeforeCloseRule(),],
             'subscriptions_close_at' => ['nullable', 'bail', 'date', $this->closesBeforeStartRule(),],
+            // Cotisation (KAN-120)
+            'dues_amount'            => [
+                'nullable', 'bail', 'integer', 'min:1', 'max:'.RecordDuesPaymentRequest::MAX_AMOUNT, $this->duesNeedSubscriptionsRule(),
+            ],
         ];
     }
 
@@ -71,6 +81,9 @@ abstract class EventRequest extends FormRequest
             'subscriptions_enabled.boolean' => 'Le choix des inscriptions doit être oui ou non.',
             'subscriptions_open_at.date'    => 'La date d\'ouverture des inscriptions n\'est pas valide.',
             'subscriptions_close_at.date'   => 'La date de clôture des inscriptions n\'est pas valide.',
+            'dues_amount.integer'           => 'La cotisation doit être un nombre entier d\'ariary.',
+            'dues_amount.min'               => 'La cotisation doit être d\'au moins '.Ariary::format(1).'.',
+            'dues_amount.max'               => 'La cotisation ne peut pas dépasser '.Ariary::format(RecordDuesPaymentRequest::MAX_AMOUNT).'.',
         ];
     }
 
@@ -89,6 +102,8 @@ abstract class EventRequest extends FormRequest
             subscriptionsEnabled: $this->has('subscriptions_enabled') ? $this->boolean('subscriptions_enabled') : null,
             subscriptionsOpenAt: $this->subscriptionDate('subscriptions_open_at'),
             subscriptionsCloseAt: $this->subscriptionDate('subscriptions_close_at'),
+            duesAmount: $this->filled('dues_amount') ? (int) $this->validated('dues_amount') : null,
+            duesAmountGiven: $this->has('dues_amount'),
         );
     }
 
@@ -103,6 +118,16 @@ abstract class EventRequest extends FormRequest
     private function acceptsSubscriptions(): bool
     {
         return $this->has('subscriptions_enabled') && $this->boolean('subscriptions_enabled');
+    }
+
+    // Une cotisation se paie par inscrit (KAN-120) : elle demande des inscriptions
+    private function duesNeedSubscriptionsRule(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            if (!$this->acceptsSubscriptions()) {
+                $fail('Une cotisation demande des inscriptions : activez les inscriptions ou retirez la cotisation.');
+            }
+        };
     }
 
     // L'ouverture précède la clôture : la date fixée, ou, sans elle, le début de l'événement

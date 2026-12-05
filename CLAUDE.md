@@ -192,7 +192,7 @@ public function toDTO(): CheckInDTO
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : pupitre seul, 422 sans fiche, type de voix effacé si le pupitre change ; KAN-116 : `type`), `ValidateMemberAction` (`POST /api/members/{member}/validate`) ; `{member}` et `{user}` sont l'UUID du compte, rôle « Bureau » au lieu de « Secrétaire » (KAN-113) ; commissions et droits (KAN-114) : `ListCommissionsAction`, `CreateCommissionAction`, `UpdateCommissionAction`, `DeleteCommissionAction`, `SetCommissionMembersAction`, `SetCommissionRightsAction` (`/api/commissions`), `ListRoleRightsAction`, `SetRoleRightsAction` (`/api/roles`), `ShowCurrentUserAction` (`GET /api/me` avec `rights`) ; types de voix de chaque pupitre (KAN-116) : `ListVoiceTypesAction`, `CreateVoiceTypeAction`, `UpdateVoiceTypeAction`, `DeleteVoiceTypeAction` (`/api/voice-types`) ; externes (KAN-115 : famille, invités, musiciens, sans compte) : `ListExternalsAction`, `CreateExternalAction`, `UpdateExternalAction`, `DeleteExternalAction` (`/api/externals`) |
 | **Événements** | `ListEventsAction` (`GET /api/events?period=upcoming\|past&type=&page=`, KAN-118 : « À venir » et « Passés »), `GetEventAction` (`GET /api/events/{event}`, KAN-118 : fiche pour tout membre), `CreateEventAction` (`POST /api/events`, KAN-12 ; KAN-117 : type et lieu en table, responsable), `UpdateEventAction`, `SetEventCancellationAction` et `DeleteEventAction` (`PUT /api/events/{event}`, `PUT …/cancellation`, `DELETE /api/events/{event}`, KAN-117), `ListEventTypesAction` et `SaveEventTypesAction` (`GET` et `PUT /api/event-types`, KAN-117), `ListPlacesAction`, `SavePlaceAction`, `DeletePlaceAction` (`/api/places`, KAN-117) ; `{event}` est l'UUID de l'événement depuis KAN-117, inscriptions (KAN-119) : `SaveOwnSubscriptionAction`, `CancelOwnSubscriptionAction` (`PUT /api/events/{event}/subscription` et `…/subscription/cancellation`), `ListEventSubscriptionsAction` (`GET /api/events/{event}/subscriptions`), `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté) |
 | **Classements** | `GetAttendanceRankingAction` (`GET /api/rankings/attendance`, KAN-3 et KAN-122 : Top 7 de la présence aux répétitions depuis janvier 2023), `GetAnimationRankingAction` (`GET /api/rankings/animation`, KAN-26 : Top 3 de l'animation), `BuildRankingAction` (rangs et départage, commun aux classements), `SetMassAnimatorsAction` (`PUT /api/masses/{mass}/animators`, KAN-26 : animateurs d'une messe) |
-| **Paiements** | `CreateEventPayment`, `RecordUserPayment` |
+| **Cotisations** | `ListEventDuesAction`, `RecordDuesPaymentAction`, `CancelDuesPaymentAction` (`GET /api/events/{event}/dues`, `POST …/dues/payments`, `PUT …/dues/payments/{payment}/cancellation`, KAN-120 : tableau des cotisations d'un événement, paiements annulés sans être effacés), `ListMyDuesAction` (`GET /api/me/dues`, KAN-120 : « Mes cotisations ») ; remplacent `CreateEventPayment` et `RecordUserPayment` |
 
 ---
 
@@ -323,7 +323,7 @@ public function toDTO(): CheckInDTO
   l'historique des imports (l'admin voit tous les imports, les autres les leurs).
 - **Changements de comportement** (décisions du cadrage) : les partitions passent de l'admin au droit « déposer des
   partitions » ; l'inscription (`POST /api/events/{event}/subscribe`), le pointage (`POST /api/events/{event}/check-in`) et
-  les cotisations (`/api/events/{event}/payments`), ouverts jusqu'ici à tout compte validé, sont réservés aux droits « gérer
+  les cotisations (`/api/events/{event}/payments`, `/dues` depuis KAN-120), ouverts jusqu'ici à tout compte validé, sont réservés aux droits « gérer
   les événements », « saisir les présences » et « suivre les cotisations » jusqu'au lot 8 (`{event}` limité à 18 chiffres
   sur ces routes, 403 avant tout 404 ; de même sur `GET /api/events/{event}`, où `/api/events/abc` donnait une 500, revue de
   la PR). La liste des membres (`GET /api/members`) s'ouvre aussi au droit « régler les
@@ -2416,6 +2416,105 @@ public function toDTO(): CheckInDTO
     rien d'écrit), clé absente (externes gardés), membre sans le droit refusé (403), `can.delete` faux ; préférence
     enregistrée puis remise à null ;
   - écran de saisie du front contre ce back (voir la section KAN-121 de `kantica-front/CLAUDE.md`).
+- **Vérifié en préprod** (5 décembre 2026, après la fusion) : commit de la fusion en ligne (`/version.txt`), migration
+  `2026_12_05_300001` jouée au démarrage (journal du déploiement).
+
+### Cotisations des événements (KAN-120, lot 8)
+
+- Décisions du cadrage du lot 8 (5 décembre 2026) : une cotisation est un **montant par personne**, seulement sur un
+  événement qui prend des inscriptions ; les **invités paient aussi**, à la charge du membre qui les invite ; un inscrit
+  fait **plusieurs paiements** (montant, date, commentaire) ; un paiement erroné est **annulé, jamais effacé** ; on ne paie
+  **jamais plus que dû** ; le tableau dit dû, payé et reste ; la saisie revient au droit « suivre les cotisations »
+  (KAN-114) ; le membre voit sa situation sur la fiche et dans « Mes cotisations » du Profil ; un inscrit qui annule ne doit
+  plus rien. L'ancien modèle des paiements, jamais branché sur un écran, est remplacé.
+- **Modèle** (migration `2026_12_05_950001`) :
+  - `events.dues_amount` (entier positif, en ariary ; null : pas de cotisation) ;
+  - `event_dues_payments` (`EventDuesPayment`, `Event::duesPayments()`, `User::duesPayments()`) : événement et membre (clés
+    en cascade), `amount`, `paid_on` (date), `comment` (500 caractères), `recorded_by`, `cancelled_at` et `cancelled_by`
+    (comptes en `nullOnDelete` : le paiement reste si le compte disparaît) ; index (`event_id`, `user_id`) et `user_id` ;
+  - retirés : `events.need_payment` et `payment_amount`, `event_subscriptions.has_paid` et `paid_at`, tables
+    `event_payments` et `user_payments`, avec `EventPayment`, `UserPayment`, `PaymentController`, `PaymentRepository`,
+    `RecordUserPaymentAction`, leurs requêtes, DTO et Resources, et les routes `/api/events/{event}/payments`,
+    `/payments/users` et `/payments/record` (404) ;
+  - si l'ancien modèle porte des données, la migration **s'arrête** sans rien changer et les compte : les reprendre est une
+    décision métier. Son `down()` rend l'ancien modèle, la cotisation devenant `need_payment` et `payment_amount`.
+- **Situation d'une personne** (`App\Support\DuesSituation`) :
+  - dû : montant × (1 + invités de l'inscription en cours) ; rien sans cotisation, pour une inscription annulée ou un
+    événement annulé ;
+  - payé : somme des paiements non annulés ;
+  - reste : dû moins payé (0 au moins) ; trop-perçu : payé moins dû (à rendre), dès qu'une annulation ou des invités retirés
+    font baisser le dû ;
+  - montants en ariary, entiers ; dans les messages, `App\Support\Ariary::format` (« 12 500 Ar » : espace fine insécable
+    entre les milliers, comme `Intl.NumberFormat('fr-FR')` du front, et espace insécable avant l'unité).
+- **Formulaire de l'événement** (`EventRequest`, `EventDTO::subscriptionAttributes`) :
+  - `dues_amount` : entier de 1 à 10 000 000, ou null ;
+  - il demande `subscriptions_enabled: true` dans la même requête (422 « Une cotisation demande des inscriptions : activez
+    les inscriptions ou retirez la cotisation. ») ; sans la clé, la cotisation ne change pas (écran d'avant KAN-120) ;
+    fermer les inscriptions la retire ;
+  - le montant se modifie même après des paiements (le reste suit) ; la retirer, ou fermer les inscriptions, est refusé tant
+    qu'il reste des paiements non annulés (`UpdateEventAction`, événement verrouillé) : 422 sur `dues_amount`, « Des
+    paiements sont enregistrés pour cette cotisation : annulez-les avant de retirer la cotisation ou les inscriptions. ».
+- **Routes** (`EventDuesController`, droit « suivre les cotisations » sur la route, avec la classe : 403 avant tout 404 ;
+  `{event}` par UUID ; chaque réponse est le tableau à jour) :
+  - `GET /api/events/{event}/dues` (`ListEventDuesAction`, `EventDuesRowResource`) : inscriptions en cours par nom puis
+    prénom du membre, puis inscriptions annulées qui ont des paiements, de la plus récente à la plus ancienne. Chaque ligne :
+    `member` (`{id, uuid, first_name, last_name, nick_name, voice_group, voice}`), `subscription` (`guests_count`,
+    `cancelled_at`), `due`, `paid`, `remaining`, `overpaid`, et `payments`, annulés compris, du plus ancien au plus récent
+    (`DuesPaymentResource` : `id`, `amount`, `paid_on`, `comment`, `recorded_by`, `recorded_at`, `cancelled_at`,
+    `cancelled_by` ; les comptes en `{id, uuid, first_name, last_name}`, null si le compte a disparu). `meta` : `dues_amount`
+    et `totals` (`due`, `paid`, `remaining`, `overpaid`, `owing_count` : personnes qui doivent encore, `settled_count` :
+    personnes à jour). Nombre de requêtes constant ;
+  - `POST /api/events/{event}/dues/payments` (`RecordDuesPaymentAction`, `RecordDuesPaymentRequest`) : `member_id`
+    (identifiant du compte), `amount` (1 à 10 000 000), `paid_on` (`AAAA-MM-JJ`, jamais après le jour de la chorale,
+    `ChoirTime::today()`), `comment` (facultatif, 500 caractères), messages en français. Dans une transaction, l'événement
+    puis l'inscription sont verrouillés (`findForUpdate`), puis le reste est relu : 422 sur `member_id` sans inscription en
+    cours (« Cette personne n'est pas inscrite à l'événement. »), sur `amount` au-delà du reste (« Le paiement dépasse le
+    reste à payer (5 000 Ar). », « Cette personne a déjà tout payé. »), sur `dues` pour un événement sans cotisation ou
+    annulé. 201 ;
+  - `PUT /api/events/{event}/dues/payments/{payment}/cancellation` (`CancelDuesPaymentAction`) : le paiement reste, avec la
+    date et l'auteur de l'annulation, et ne compte plus ; une seconde annulation ne change rien. Permise même sur un
+    événement annulé ou sans cotisation (corriger une erreur reste possible). `{payment}` limité à 18 chiffres ; un paiement
+    d'un autre événement donne un 404.
+- **Fiche d'un événement** (`EventDetailResource`) : `dues_amount` ; `me.dues` (`due`, `paid`, `remaining`, `overpaid` du
+  compte connecté, `paid_me` calculé en SQL par `EventRepository` ; null s'il ne doit rien et n'a rien payé) ;
+  `can.track_dues` (le droit, et une cotisation sur l'événement). Jamais la situation des autres. Un paiement, même annulé,
+  bloque la suppression de l'événement (`EventRepository::hasRecords`, `has_payments`).
+- **« Mes cotisations »** (`GET /api/me/dues`, `MyDuesController`, `ListMyDuesAction`, `MyDuesResource` ; tout compte qui
+  lit les événements, compte en attente refusé) : le compte connecté seulement. Chaque événement non annulé où il doit une
+  cotisation (inscription en cours), et chaque événement où il a un paiement non annulé (inscription ou événement annulés
+  depuis : trop-perçu), du plus récent au plus ancien : `event` (format d'une ligne de la liste, sans `me`), `dues_amount`,
+  `due`, `paid`, `remaining`, `overpaid`, et `payments` non annulés (`id`, `amount`, `paid_on`, sans le commentaire).
+  `meta` : `remaining` et `overpaid`, tous événements confondus. Nombre de requêtes constant.
+- **Verrous** : enregistrer un paiement, modifier l'événement, s'inscrire (KAN-119) et annuler un paiement verrouillent
+  l'événement : un paiement et une inscription modifiée (invités ajoutés ou retirés), deux paiements, ou un paiement et le
+  retrait de la cotisation passent l'un après l'autre, et le reste est toujours lu à jour.
+- Requêtes Bruno `events/dues` (range `duesMemberId`), `dues-record` (range `duesPaymentId`), `dues-cancel` et `me/dues` ;
+  `events/update` envoie et documente `dues_amount`.
+- **Vérifié** (branche `feature/kan-120-cotisations`) :
+  - tests : `EventDuesTest` (47 : ligne au format exact et totaux, tableau vide, auteur supprimé, requêtes constantes ;
+    paiement enregistré, plafond du reste avec le montant dans le message, paiement annulé qui ne compte plus, invités retirés
+    puis trop-perçu, seule une inscription en cours paie, événement sans cotisation ou annulé, seize corps invalides, date du
+    jour de la chorale ; annulation gardée, idempotente, possible sur un événement annulé, quatre 404 ; droits avec 403 avant
+    le 404, commission et admin, invité et compte en attente ; `me.dues` et `can.track_dues` de la fiche ; cotisation à la
+    création, qui demande les inscriptions, montants invalides, montant modifié après des paiements, retrait refusé avec des
+    paiements, inscriptions fermées qui retirent la cotisation ; verrou sous PostgreSQL), `MyDuesTest` (5 : liste complète et
+    son ordre, événement annulé sans paiement absent, inscription annulée avec un paiement, liste vide, requêtes constantes,
+    invité et compte en attente),
+    `DuesMigrationTest` (3 : nouveau modèle, retour arrière puis migration rejouée, arrêt sur chaque sorte de donnée de
+    l'ancien modèle), et `EventDetailTest`, `DeleteEventTest`, `EventAddressTest`, `UserRightsTest` mis à jour ;
+  - suite complète sous SQLite (2237 réussis, 25 ignorés : verrous de PostgreSQL) et sous PostgreSQL (2262 réussis),
+    `vendor/bin/pint --test` ;
+  - base de dev : migration jouée ; appels réels par jetons d'essai (admin, membre) sur un concert d'essai du jour, avec un
+    inscrit et son invité :
+    - cotisation refusée sans inscriptions et à 0 (422), puis posée à 10 000 (`can.track_dues`) ;
+    - tableau : dû de 20 000 (l'inscrit et son invité) ;
+    - paiement de 25 000 refusé (« Le paiement dépasse le reste à payer (20 000 Ar). »), date du lendemain refusée,
+      personne non inscrite refusée ; paiement de 15 000 enregistré (201, avec son auteur) ;
+    - le membre lit `me.dues` (reste 5 000) et « Mes cotisations », et reçoit un 403 sur le tableau et sur l'enregistrement ;
+    - ancienne route `/payments` en 404 ;
+    - avec le paiement, retrait de la cotisation et fermeture des inscriptions refusés (422) ; montant passé à 12 000 ;
+    - annulation (date et auteur, payé à 0), seconde annulation sans effet, paiement inconnu en 404 ;
+    - cotisation retirée une fois le paiement annulé ; `can.delete` reste faux (le paiement annulé reste).
 - **Non vérifié** : la préprod (après la fusion).
 
 ### Animateurs d'une messe et Top 3 de l'animation (KAN-26)

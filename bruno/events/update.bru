@@ -27,7 +27,8 @@ body:json {
     "place_id": {{placeId}},
     "subscriptions_enabled": true,
     "subscriptions_open_at": null,
-    "subscriptions_close_at": null
+    "subscriptions_close_at": null,
+    "dues_amount": 10000
   }
 }
 
@@ -44,5 +45,8 @@ docs {
   (un champ facultatif absent est effacé : ici le responsable). Un type masqué depuis reste accepté pour l'événement qui le
   porte, comme son responsable actuel. La saisie des présences et l'annulation ne changent pas (elles ont leurs routes).
   UUID inconnu : 404, avant la validation. Inscriptions (KAN-119) : sans `subscriptions_enabled`, le réglage reste ; avec
-  `false`, les dates sont effacées et les inscrits gardés.
+  `false`, les dates sont effacées et les inscrits gardés. Cotisation (KAN-120) : `dues_amount`, montant par personne en ariary
+  (entier de 1 à 10 000 000, `null` : pas de cotisation), seulement avec `subscriptions_enabled: true` dans la même requête
+  (422 sinon) ; sans la clé, elle reste. Retirer la cotisation, ou les inscriptions, est refusé (422 sur `dues_amount`) tant
+  qu'il reste des paiements non annulés.
 }

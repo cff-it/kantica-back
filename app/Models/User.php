@@ -134,9 +134,10 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(EventCheck::class);
     }
 
-    public function payments(): HasMany
+    // Paiements de cotisations reçus du membre (KAN-120), annulés compris
+    public function duesPayments(): HasMany
     {
-        return $this->hasMany(UserPayment::class);
+        return $this->hasMany(EventDuesPayment::class);
     }
 
     // Commissions du compte (KAN-114) : leurs droits s'ajoutent à ceux de son rôle (UserRightsService)

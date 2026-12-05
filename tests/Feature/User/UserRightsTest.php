@@ -97,7 +97,7 @@ class UserRightsTest extends TestCase
             ],
             'suivre les cotisations' => [
                 PermissionName::TrackDues,
-                fn (self $test) => $test->getJson('/api/events/'.Event::factory()->create()->uuid.'/payments'),
+                fn (self $test) => $test->getJson('/api/events/'.Event::factory()->create()->uuid.'/dues'),
                 200,
             ],
         ];
@@ -181,7 +181,7 @@ class UserRightsTest extends TestCase
         Sanctum::actingAs($member);
 
         $this->getJson('/api/me')->assertOk()->assertJsonPath('data.rights', ['upload_scores', 'edit_masses', 'track_dues',]);
-        $this->getJson('/api/events/'.Event::factory()->create()->uuid.'/payments')->assertOk();
+        $this->getJson('/api/events/'.Event::factory()->create()->uuid.'/dues')->assertOk();
         $this->postJson('/api/libretti', ['name' => 'Livret bleu', 'color' => '#3a6fc9',])->assertForbidden();
     }
 
@@ -205,7 +205,7 @@ class UserRightsTest extends TestCase
         $this->deleteJson("/api/commissions/{$treasury->id}")->assertNoContent();
         Sanctum::actingAs($member);
         $this->getJson('/api/me')->assertJsonPath('data.rights', ['edit_masses',]);
-        $this->getJson('/api/events/'.Event::factory()->create()->uuid.'/payments')->assertForbidden();
+        $this->getJson('/api/events/'.Event::factory()->create()->uuid.'/dues')->assertForbidden();
     }
 
     // Retirer un droit au rôle le retire à tous ses comptes, dès la requête suivante
@@ -288,22 +288,22 @@ class UserRightsTest extends TestCase
         $this->getJson('/api/members')->assertOk();
     }
 
-    // Cotisations d'un événement : sans contrôle avant KAN-114, réservées au droit « suivre les cotisations » jusqu'au lot 8
-    // (décision du cadrage) ; le bureau les garde par ses droits de départ. L'inscription et le pointage d'un membre par un
-    // tiers, réservés de même, sont retirés par KAN-119 (chacun s'inscrit lui-même)
+    // Cotisations d'un événement : sans contrôle avant KAN-114, réservées depuis au droit « suivre les cotisations »
+    // (décision du cadrage), qui ouvre aussi les routes de KAN-120 ; le bureau les garde par ses droits de départ.
+    // L'inscription et le pointage d'un membre par un tiers, réservés de même, sont retirés par KAN-119 (chacun s'inscrit
+    // lui-même)
     public function test_the_routes_that_were_open_now_need_a_right(): void
     {
         $event = Event::factory()->create();
         Sanctum::actingAs($this->member('Rakoto', 'Fara', null));
 
-        $this->getJson("/api/events/{$event->uuid}/payments")->assertForbidden();
-        $this->getJson("/api/events/{$event->uuid}/payments/users")->assertForbidden();
-        $this->postJson("/api/events/{$event->uuid}/payments/record", [])->assertForbidden();
-        $this->getJson('/api/events/9b2d5b8e-1c3f-4d5a-8e6f-000000000999/payments')->assertForbidden();
+        $this->getJson("/api/events/{$event->uuid}/dues")->assertForbidden();
+        $this->postJson("/api/events/{$event->uuid}/dues/payments", [])->assertForbidden();
+        $this->putJson("/api/events/{$event->uuid}/dues/payments/1/cancellation")->assertForbidden();
+        $this->getJson('/api/events/9b2d5b8e-1c3f-4d5a-8e6f-000000000999/dues')->assertForbidden();
 
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
-        $this->getJson("/api/events/{$event->uuid}/payments")->assertOk();
-        $this->getJson("/api/events/{$event->uuid}/payments/users")->assertOk();
+        $this->getJson("/api/events/{$event->uuid}/dues")->assertOk();
     }
 
     // Une adresse d'événement qui n'est pas un UUID (KAN-117) donne un 404 sur ces routes, comme sur la saisie des présences ;
@@ -316,7 +316,7 @@ class UserRightsTest extends TestCase
         $this->getJson('/api/events/99999999999999999999')->assertNotFound();
         $this->putJson('/api/events/abc/subscription', [])->assertNotFound();
         $this->getJson('/api/events/99999999999999999999/subscriptions')->assertNotFound();
-        $this->getJson('/api/events/abc/payments')->assertNotFound();
+        $this->getJson('/api/events/abc/dues')->assertNotFound();
     }
 
     /**

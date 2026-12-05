@@ -1,0 +1,55 @@
+meta {
+  name: dues-record
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{baseUrl}}/events/{{eventUuid}}/dues/payments
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "member_id": {{duesMemberId}},
+    "amount": 5000,
+    "paid_on": "2026-12-05",
+    "comment": "Espèces"
+  }
+}
+
+script:post-response {
+  if (res.status === 201) {
+    const payments = res.body.data.flatMap((row) => row.payments);
+    bru.setVar("duesPaymentId", Math.max(...payments.map((payment) => payment.id)));
+  }
+}
+
+tests {
+  test("paiement enregistré, ou refusé (déjà payé, pas de cotisation)", function () {
+    expect([201, 422]).to.include(res.status);
+    if (res.status === 201) {
+      expect(res.body.meta.totals.paid).to.be.a("number");
+    } else {
+      expect(Object.keys(res.body.errors)).to.satisfy((keys) => keys.some((key) => ["amount", "member_id", "dues"].includes(key)));
+    }
+  });
+}
+
+docs {
+  « Enregistrer un paiement » (KAN-120), droit « suivre les cotisations ». Corps : `member_id` (compte d'un inscrit, inscription
+  en cours), `amount` (ariary, entier de 1 à 10 000 000, jamais au-delà du reste à payer : 422 « Le paiement dépasse le reste à
+  payer (5 000 Ar). » ou « Cette personne a déjà tout payé. »), `paid_on` (`AAAA-MM-JJ`, jamais après le jour de la chorale),
+  `comment` (facultatif, 500 caractères). Événement sans cotisation ou annulé : 422 sur `dues`. Réponse 201 : le tableau à
+  jour, comme `dues`. Range `duesPaymentId` (le dernier paiement saisi) pour `dues-cancel`. Lancer d'abord `update`
+  (cotisation), `subscription-save` (inscription) et `dues`.
+}

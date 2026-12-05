@@ -91,7 +91,6 @@ class EventSubscriptionRepository
         $subscription ??= new EventSubscription([
             'event_id' => $dto->eventId,
             'user_id'  => $dto->userId,
-            'has_paid' => false,
         ]);
 
         if (!$subscription->exists || $subscription->cancelled_at !== null) {

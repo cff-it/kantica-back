@@ -28,14 +28,6 @@ class EventAddressTest extends TestCase
 
     private const string UNKNOWN_UUID = '0d8a1c2e-5b7f-4e3a-9c6d-2f1e0a9b8c7d';
 
-    // Routes de l'ancien modèle, remplacées dans le lot 8 : les cotisations (KAN-120). Elles ne lisent pas l'événement et ne
-    // répondent donc pas 404 pour un UUID inconnu
-    private const array REPLACED_ROUTES = [
-        'api/events/{event}/payments',
-        'api/events/{event}/payments/users',
-        'api/events/{event}/payments/record',
-    ];
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -104,15 +96,17 @@ class EventAddressTest extends TestCase
             'cancelled'          => true,
             'present_member_ids' => [],
             'message'            => 'Empêché',
+            'member_id'          => $admin->id,
+            'amount'             => 5000,
+            'paid_on'            => '2026-11-30',
         ];
         $routes = collect(Route::getRoutes()->getRoutes())
-            ->filter(fn (RoutingRoute $route) => str_contains($route->uri(), '{event}'))
-            ->reject(fn (RoutingRoute $route) => in_array($route->uri(), self::REPLACED_ROUTES, true));
+            ->filter(fn (RoutingRoute $route) => str_contains($route->uri(), '{event}'));
         $calls = 0;
 
         foreach ($routes as $route) {
             foreach (array_diff($route->methods(), ['HEAD',]) as $method) {
-                $uri = '/'.str_replace('{event}', self::UNKNOWN_UUID, $route->uri());
+                $uri = '/'.str_replace(['{event}', '{payment}',], [self::UNKNOWN_UUID, '1',], $route->uri());
                 $status = $this->json($method, $uri, $body)->status();
 
                 $this->assertSame(404, $status, "{$method} {$uri} répond {$status} au lieu de 404.");
@@ -121,8 +115,8 @@ class EventAddressTest extends TestCase
         }
 
         // Fiche, modification, annulation, suppression, saisie des présences (lecture et écriture), inscription, son
-        // annulation et liste des inscrits, au moins
-        $this->assertGreaterThanOrEqual(9, $calls);
+        // annulation, liste des inscrits, cotisations (tableau, paiement, annulation d'un paiement), au moins
+        $this->assertGreaterThanOrEqual(12, $calls);
     }
 
     // L'inscription et le pointage d'un membre par un tiers (KAN-12, réservés par KAN-114) sont retirés par KAN-119 : chacun

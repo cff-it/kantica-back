@@ -1,0 +1,35 @@
+meta {
+  name: dues
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/me/dues
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("cotisations du compte connecté", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data).to.be.an("array");
+    expect(res.body.meta).to.have.all.keys("remaining", "overpaid");
+  });
+}
+
+docs {
+  « Mes cotisations » (KAN-120) : le compte connecté seulement, tout compte validé (403 `ACCOUNT_PENDING_VALIDATION` pour un
+  compte en attente, 401 sans token). Chaque événement non annulé où il doit une cotisation (inscription en cours), et chaque
+  événement où il a un paiement non annulé (inscription ou événement annulés depuis : trop-perçu), du plus récent au plus ancien : `event` (comme une ligne de
+  `events/list`, sans `me`), `dues_amount`, `due`, `paid`, `remaining`, `overpaid` et `payments` (non annulés : `id`, `amount`,
+  `paid_on`, sans le commentaire). `meta` : reste à payer et trop-perçu, tous événements confondus.
+}

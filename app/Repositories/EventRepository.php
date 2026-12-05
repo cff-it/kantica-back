@@ -5,8 +5,8 @@ namespace App\Repositories;
 use App\Enums\EventTypeCode;
 use App\Models\Event;
 use App\Models\EventCheck;
+use App\Models\EventDuesPayment;
 use App\Models\EventExternalCheck;
-use App\Models\EventPayment;
 use App\Models\EventSubscription;
 use App\Support\ChoirTime;
 use Carbon\Carbon;
@@ -63,8 +63,9 @@ class EventRepository
 
     /**
      * Fiche d'un événement (KAN-118) : type, lieu, responsable, nombre d'inscrits et de leurs invités (inscriptions en cours,
-     * KAN-119), la présence et l'inscription du membre `$userId`, et de quoi savoir s'il peut être supprimé (ni présence, ni
-     * inscription, même annulée, ni paiement).
+     * KAN-119), la présence et l'inscription du membre `$userId`, ce qu'il a payé de la cotisation (`paid_me`, paiements non
+     * annulés, KAN-120), et de quoi savoir s'il peut être supprimé (ni présence, ni inscription, même annulée, ni paiement,
+     * même annulé).
      */
     public function findForDetail(int $id, int $userId): Event
     {
@@ -81,19 +82,24 @@ class EventRepository
                 'checks as has_checks',
                 'externalChecks as has_external_checks',
                 'subscriptions as has_subscriptions',
-                'payments as has_payments',
+                'duesPayments as has_payments',
             ])
+            ->withSum([
+                'duesPayments as paid_me' => fn (EloquentBuilder $payments) => $payments
+                    ->where('user_id', $userId)
+                    ->whereNull('cancelled_at'),
+            ], 'amount')
             ->findOrFail($id);
     }
 
-    // Vrai si l'événement a des présences (de membres ou d'externes, KAN-121), des inscriptions ou des paiements : il ne se
-    // supprime pas, il s'annule (KAN-117)
+    // Vrai si l'événement a des présences (de membres ou d'externes, KAN-121), des inscriptions ou des paiements de cotisation
+    // (même annulés, KAN-120) : il ne se supprime pas, il s'annule (KAN-117)
     public function hasRecords(int $id): bool
     {
         return EventCheck::query()->where('event_id', $id)->exists()
             || EventExternalCheck::query()->where('event_id', $id)->exists()
             || EventSubscription::query()->where('event_id', $id)->exists()
-            || EventPayment::query()->where('event_id', $id)->exists();
+            || EventDuesPayment::query()->where('event_id', $id)->exists();
     }
 
     /**
@@ -129,8 +135,8 @@ class EventRepository
     }
 
     // Verrouille la ligne de l'événement jusqu'à la fin de la transaction. Toute écriture dans `event_checks` (saisie des
-    // présences) et dans `event_subscriptions` (KAN-119) le prend : deux écritures simultanées sur un même événement passent
-    // l'une après l'autre
+    // présences), dans `event_subscriptions` (KAN-119) et dans `event_dues_payments` (KAN-120) le prend : deux écritures
+    // simultanées sur un même événement passent l'une après l'autre
     public function findForUpdate(int $id): Event
     {
         return Event::lockForUpdate()->findOrFail($id);
