@@ -123,8 +123,9 @@ class MassAddressTest extends TestCase
             'allows_text'     => true,
             'text'            => 'Quête pour les missions.',
             'part_ids'        => [$part->id,],
-            // Contenu d'une diapositive (KAN-125)
+            // Contenu d'une diapositive (KAN-125), et sa place (KAN-126)
             'objects'         => [],
+            'after'           => null,
         ];
         $routes = collect(Route::getRoutes()->getRoutes())->filter(fn (RoutingRoute $route) => str_contains($route->uri(), '{mass}'));
         $calls = 0;

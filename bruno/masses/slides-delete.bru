@@ -1,7 +1,7 @@
 meta {
   name: slides-delete
   type: http
-  seq: 23
+  seq: 25
 }
 
 delete {
@@ -26,10 +26,10 @@ tests {
 }
 
 docs {
-  Supprime une diapositive (KAN-124, « Supprimer » d'une diapositive retirée de la messe) : droit « modifier les messes ».
-  Lancer d'abord `slides`, qui range `slideUuid`.
+  Supprime une diapositive (KAN-124, « Supprimer » d'une diapositive retirée de la messe ; KAN-126, toute diapositive depuis
+  les miniatures) : droit « modifier les messes ». Lancer d'abord `slides`, qui range `slideUuid`.
 
-  - Une diapositive générée supprimée **ne revient pas** tant que sa source est dans la messe ; « Réinitialiser les
-    diapositives » (`slides-reset`) la fait revenir
+  - Une diapositive générée supprimée **ne revient pas** tant que sa source est dans la messe ; « Annuler »
+    (`slides-restore`) ou « Réinitialiser les diapositives » (`slides-reset`) la fait revenir
   - Diapositive inconnue, déjà supprimée ou d'une autre messe : 404. Réponse : les diapositives restantes, renumérotées
 }

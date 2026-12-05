@@ -39,7 +39,8 @@ tests {
 docs {
   Diapositives enregistrées d'une messe (KAN-124, écran « Diapositives ») : droit « modifier les messes » (403 sinon, avant
   tout 404). Lancer d'abord `create`, `assign-song` et `section-order`. Range l'UUID de la 1re diapositive dans `slideUuid`
-  et ses objets dans `slideObjects`, pour `slides-update`, `slides-refresh`, `slides-keep` et `slides-delete`.
+  et ses objets dans `slideObjects`, pour `slides-update`, `slides-refresh`, `slides-keep`, `slides-create`, `slides-delete`
+  et `slides-restore`.
 
   - Au premier appel, les diapositives sont **générées** d'après le programme (`program`) et enregistrées ; ensuite, chaque
     appel les accorde à la messe : une diapositive générée non retouchée suit son chant ou son texte, une retouchée n'est

@@ -1,0 +1,44 @@
+meta {
+  name: slides-restore
+  type: http
+  seq: 26
+}
+
+post {
+  url: {{baseUrl}}/masses/{{massUuid}}/slides/{{slideUuid}}/restore
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "after": null
+  }
+}
+
+tests {
+  test("la diapositive supprimée est revenue en tête", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data[0].uuid).to.equal(bru.getVar("slideUuid"));
+  });
+}
+
+docs {
+  Diapositive supprimée remise (KAN-126, « Annuler » une suppression) : droit « modifier les messes ». Lancer d'abord
+  `slides-delete`, qui supprime la diapositive `slideUuid`.
+
+  - Corps : `after`, l'UUID de la diapositive derrière laquelle la remettre (`null` : au début ; clé obligatoire). Elle
+    revient avec son contenu et ses retouches ; une diapositive qui n'est pas supprimée est simplement déplacée
+  - 422 sur `slide` pour une diapositive générée non retouchée dont la source a quitté la messe (« Cette diapositive a été
+    retirée de la messe : elle ne peut plus être remise. ») ou au-delà de 300 diapositives ; 422 sur `after` comme
+    `slides-move` ; 404 pour une diapositive retirée pour de bon (la corbeille qui ne bloque plus rien se vide à
+    l'ouverture de l'écran). Réponse : toutes les diapositives de la messe
+}

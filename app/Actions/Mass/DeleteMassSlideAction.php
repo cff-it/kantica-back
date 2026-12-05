@@ -7,8 +7,9 @@ use App\Repositories\MassSlideRepository;
 use App\Services\MassSlideService;
 use Illuminate\Support\Facades\DB;
 
-// Suppression d'une diapositive (KAN-124 : « Supprimer » une diapositive retirée de la messe) : mise en corbeille. Générée,
-// elle ne revient pas seule tant que sa source est dans la messe. Renvoie les diapositives
+// Suppression d'une diapositive (KAN-124 : « Supprimer » une diapositive retirée de la messe ; KAN-126 : toute diapositive,
+// depuis les miniatures) : mise en corbeille, d'où « Annuler » la remet (RestoreMassSlideAction). Générée, elle ne revient pas
+// seule tant que sa source est dans la messe. Renvoie les diapositives
 readonly class DeleteMassSlideAction
 {
     public function __construct(

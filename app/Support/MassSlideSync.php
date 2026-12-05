@@ -142,7 +142,94 @@ final class MassSlideSync
             );
         }
 
-        return new MassSlideSyncDTO($states, $purged);
+        return new MassSlideSyncDTO($states, $purged, $program);
+    }
+
+    /**
+     * Une diapositive générée posée à la main (KAN-126 : déplacée ou remise de la corbeille) suit-elle encore l'ordre du
+     * programme ? Oui quand sa source vient après celle de la diapositive qui la précède parmi celles qui suivent le
+     * programme, et avant celle de la diapositive qui la suit : sa place dans le programme est alors celle où on l'a mise.
+     * Sinon, elle sera « déplacée » (`moved`) et restera où on l'a mise, derrière la diapositive qui la précède. Une diapositive
+     * sans source dans le programme (ajoutée, ou retirée de la messe) ne le suit pas. Avec cette règle, `apply` rend
+     * exactement l'ordre demandé
+     *
+     * @param  list<MassProgramSlideDTO>  $program
+     * @param  list<MassSlide>  $slides  les diapositives de la messe dans leur nouvel ordre, corbeille comprise
+     */
+    public static function keepsProgramOrder(array $program, array $slides, MassSlide $slide): bool
+    {
+        $ranks = self::ranks($program);
+        $rank = self::rankOf($ranks, $slide);
+
+        if ($rank === null) {
+            return false;
+        }
+
+        $previous = -1;
+        $passed = false;
+
+        foreach ($slides as $other) {
+            if ($other === $slide) {
+                $passed = true;
+
+                continue;
+            }
+
+            $otherRank = self::rankOf($ranks, $other);
+
+            // Seules comptent celles qui suivent le programme : générées avec une source, ni déplacées ni en corbeille
+            if ($otherRank === null || $other->moved || $other->trashed()) {
+                continue;
+            }
+
+            if (!$passed) {
+                $previous = $otherRank;
+            } else {
+                return $previous < $rank && $rank < $otherRank;
+            }
+        }
+
+        return $previous < $rank;
+    }
+
+    /**
+     * Une diapositive sortie de la corbeille (KAN-126) resterait-elle à la mise à jour ? Toutes, sauf une diapositive générée
+     * non retouchée dont la source a quitté le programme : `apply` la retirerait aussitôt (« Non retouchée, elle disparaît avec
+     * sa source »)
+     *
+     * @param  list<MassProgramSlideDTO>  $program
+     */
+    public static function keeps(array $program, MassSlide $slide): bool
+    {
+        return $slide->origin !== MassSlideOrigin::Generated || $slide->retouched
+            || self::rankOf(self::ranks($program), $slide) !== null;
+    }
+
+    /**
+     * Rang de chaque source dans le programme
+     *
+     * @param  list<MassProgramSlideDTO>  $program
+     * @return array<string, int>
+     */
+    private static function ranks(array $program): array
+    {
+        $ranks = [];
+
+        foreach ($program as $rank => $programSlide) {
+            $ranks[self::identity($programSlide->partId, $programSlide->sourceKey)] = $rank;
+        }
+
+        return $ranks;
+    }
+
+    /**
+     * @param  array<string, int>  $ranks
+     */
+    private static function rankOf(array $ranks, MassSlide $slide): ?int
+    {
+        $identity = self::identityOf($slide);
+
+        return $identity === null ? null : $ranks[$identity] ?? null;
     }
 
     // Contenu et empreinte refaits d'après le programme : un contenu identique ne change rien à enregistrer

@@ -186,7 +186,7 @@ public function toDTO(): CheckInDTO
 | Module | Actions principales |
 |---|---|
 | **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=` ; KAN-96 : `?libretto=`, tri par page, un nombre seul trouve la page ; KAN-98 : noms usuels cherchés, `matched_alias` ; KAN-99 : `?mass_setting=` ; KAN-101 : recherche en SQL dans tout le chant, `match` ; KAN-102 : `categories[]`, `with_score`, `with_video` ; KAN-108 : `suggest_category`, `suggest_season`, `suggested`), `RefreshSongSearchAction` (`app:refresh-song-search`, KAN-101), `ListMassSettingsAction`, `ShowMassSettingAction`, `CreateMassSettingAction`, `UpdateMassSettingAction`, `DeleteMassSettingAction` (`/api/mass-settings`, KAN-99 : messes chantées), `StoreSongScoreAction`, `UpdateSongScoreAction`, `DeleteSongScoreAction`, `OpenSongScoreAction` (partitions, KAN-100), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ListLibrettiAction`, `CreateLibrettoAction`, `UpdateLibrettoAction`, `DeleteLibrettoAction` (`/api/libretti`, KAN-96 : livrets et page d'un chant dans chacun), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
-| **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `ListMassStructureAction` et `UpdateMassStructureAction` (`GET` et `PUT /api/mass-structure`, KAN-107 : structure des messes de la chorale, recopiée par chaque nouvelle messe), `ShowChoirSettingsAction` et `UpdateChoirSettingsAction` (`GET` et `PATCH /api/choir-settings`, KAN-106 : heure habituelle des messes ; création et duplication reçoivent aussi l'heure et « Messe dominicale »), `FetchMassReadingsAction` (`POST /api/masses/{mass}/readings`, KAN-109 : lectures du jour de l'AELF, aussi récupérées à la création et à la duplication) et `ShowLiturgicalDayAction` (`GET /api/liturgical-days/{date}`, KAN-109 : nom du jour proposé), éléments d'une messe : `AddMassPartAction`, `UpdateMassPartAction`, `RemoveMassPartAction`, `SetMassPartOrderAction` (`POST /api/masses/{mass}/parts`, `PUT` et `DELETE …/parts/{part}`, `PUT …/parts/order`, KAN-107), `SetMassStatusAction` (`PUT /api/masses/{mass}/status`, KAN-110 : statut du programme, qui remplace le partage de KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{uuid}` et `/parts/{part}`, sans connexion, KAN-11, par UUID depuis KAN-105), `ResolveLegacyMassLinkAction` (`GET /api/public/masses/{token}` : ancien lien de partage vers l'UUID, KAN-105) ; toutes les routes `/api/masses/{mass}` désignent la messe par son UUID (KAN-105), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) (tous les éléments depuis KAN-112 : refrain du psaume, annonces et prières cochées « Projeter »), diapositives enregistrées (KAN-124) : `ShowMassSlidesAction`, `RefreshMassSlideAction`, `KeepMassSlideAction`, `DeleteMassSlideAction`, `ResetMassSlidesAction` (`/api/masses/{mass}/slides`), retouches depuis l'éditeur (KAN-125) : `UpdateMassSlideAction` (`PUT /api/masses/{mass}/slides/{slide}`) |
+| **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `ListMassStructureAction` et `UpdateMassStructureAction` (`GET` et `PUT /api/mass-structure`, KAN-107 : structure des messes de la chorale, recopiée par chaque nouvelle messe), `ShowChoirSettingsAction` et `UpdateChoirSettingsAction` (`GET` et `PATCH /api/choir-settings`, KAN-106 : heure habituelle des messes ; création et duplication reçoivent aussi l'heure et « Messe dominicale »), `FetchMassReadingsAction` (`POST /api/masses/{mass}/readings`, KAN-109 : lectures du jour de l'AELF, aussi récupérées à la création et à la duplication) et `ShowLiturgicalDayAction` (`GET /api/liturgical-days/{date}`, KAN-109 : nom du jour proposé), éléments d'une messe : `AddMassPartAction`, `UpdateMassPartAction`, `RemoveMassPartAction`, `SetMassPartOrderAction` (`POST /api/masses/{mass}/parts`, `PUT` et `DELETE …/parts/{part}`, `PUT …/parts/order`, KAN-107), `SetMassStatusAction` (`PUT /api/masses/{mass}/status`, KAN-110 : statut du programme, qui remplace le partage de KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{uuid}` et `/parts/{part}`, sans connexion, KAN-11, par UUID depuis KAN-105), `ResolveLegacyMassLinkAction` (`GET /api/public/masses/{token}` : ancien lien de partage vers l'UUID, KAN-105) ; toutes les routes `/api/masses/{mass}` désignent la messe par son UUID (KAN-105), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) (tous les éléments depuis KAN-112 : refrain du psaume, annonces et prières cochées « Projeter »), diapositives enregistrées (KAN-124) : `ShowMassSlidesAction`, `RefreshMassSlideAction`, `KeepMassSlideAction`, `DeleteMassSlideAction`, `ResetMassSlidesAction` (`/api/masses/{mass}/slides`), retouches depuis l'éditeur (KAN-125) : `UpdateMassSlideAction` (`PUT /api/masses/{mass}/slides/{slide}`), ordre des diapositives (KAN-126) : `CreateMassSlideAction`, `MoveMassSlideAction`, `RestoreMassSlideAction` (`POST /api/masses/{mass}/slides`, `…/slides/{slide}/move` et `…/restore`) |
 | **Compte** | `RegisterUserAction` (`POST /api/register`), `LoginAction` et `LogoutAction` (`POST /api/auth/login` et `/api/auth/logout`), `VerifyEmailAction` et `ResendEmailVerificationAction` (vérification de l'adresse), `SendPasswordResetLinkAction` et `ResetPasswordAction` (`POST /api/password/forgot` et `/api/password/reset`, KAN-85 : mot de passe oublié) |
 | **Préférences** | `ShowPreferencesAction`, `UpdatePreferencesAction` (`GET` et `PATCH /api/me/preferences`, KAN-103 : informations de la liste du répertoire, thème, taille du texte des paroles) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : pupitre seul, 422 sans fiche, type de voix effacé si le pupitre change ; KAN-116 : `type`), `ValidateMemberAction` (`POST /api/members/{member}/validate`) ; `{member}` et `{user}` sont l'UUID du compte, rôle « Bureau » au lieu de « Secrétaire » (KAN-113) ; commissions et droits (KAN-114) : `ListCommissionsAction`, `CreateCommissionAction`, `UpdateCommissionAction`, `DeleteCommissionAction`, `SetCommissionMembersAction`, `SetCommissionRightsAction` (`/api/commissions`), `ListRoleRightsAction`, `SetRoleRightsAction` (`/api/roles`), `ShowCurrentUserAction` (`GET /api/me` avec `rights`) ; types de voix de chaque pupitre (KAN-116) : `ListVoiceTypesAction`, `CreateVoiceTypeAction`, `UpdateVoiceTypeAction`, `DeleteVoiceTypeAction` (`/api/voice-types`) ; externes (KAN-115 : famille, invités, musiciens, sans compte) : `ListExternalsAction`, `CreateExternalAction`, `UpdateExternalAction`, `DeleteExternalAction` (`/api/externals`) |
@@ -1944,6 +1944,73 @@ public function toDTO(): CheckInDTO
   - back de dev du lot 9, appels réels par un jeton de test du membre (messe de 16 diapositives) : retouche (une ligne vide
     en tête, des espaces, taille 44) enregistrée telle quelle et diapositive retouchée, puis retour au gabarit (plus
     retouchée), taille 7 refusée (422, message en français), diapositive inconnue en 404.
+- **Non vérifié** : la préprod Railway (après la fusion).
+
+### Ordre des diapositives (KAN-126, lot 9)
+
+- Décisions du cadrage du lot 9 (5 décembre 2026) et du ticket : on réordonne les diapositives par glisser-déposer des
+  miniatures ; on ajoute une diapositive vierge à l'endroit voulu (« Nouvelle diapositive » : sans objet, le fond et le logo
+  du masque restent), on duplique et on supprime ; l'ordre choisi est celui de la projection et du PPTX ; une diapositive
+  ajoutée n'est jamais écrasée par une régénération (la mise à jour d'après la messe ne la touche jamais ; « Réinitialiser
+  les diapositives » l'efface toujours, décision de KAN-124). Une diapositive peut sortir de son chant.
+- **Routes** (`MassSlideController`, droit « modifier les messes » comme les autres routes des diapositives, 403 avant tout
+  404 et toute validation ; messe verrouillée et diapositives mises à jour dans une transaction avant d'agir). `after` est
+  l'UUID de la diapositive derrière laquelle poser (`null` : au début ; clé obligatoire, même nulle ; majuscules acceptées),
+  trait `ValidatesSlidePlace` :
+  - `POST /api/masses/{mass}/slides` (`CreateMassSlideAction`, `CreateMassSlideRequest`) : `{after, objects}`. Les objets
+    suivent les règles de l'éditeur (trait `ValidatesSlideObjects`, sorti de `UpdateMassSlideRequest`, messages inchangés) :
+    `[]` pour « Nouvelle diapositive », ceux de la diapositive copiée pour « Dupliquer ». La diapositive est `added`, ses
+    objets à la forme enregistrée (`SlideTemplate::normalize`). 201 : la liste et `meta.slide`, l'UUID de la nouvelle ;
+  - `POST /api/masses/{mass}/slides/{slide}/move` (`MoveMassSlideAction`, `PlaceMassSlideRequest`) : `{after}` ;
+  - `POST /api/masses/{mass}/slides/{slide}/restore` (`RestoreMassSlideAction`, même requête) : « Annuler » une suppression.
+    La diapositive sort de la corbeille avec son contenu et ses retouches ; si elle n'y est pas, elle est simplement
+    déplacée ; retirée pour de bon (la corbeille qui ne bloque plus rien se vide à l'ouverture de l'écran) : 404 ;
+  - `DELETE /api/masses/{mass}/slides/{slide}` (KAN-124) vaut pour toute diapositive.
+- **Refus** :
+  - `after` qui n'est pas une diapositive actuelle de la messe (inconnue, en corbeille, d'une autre messe) : 422 sur `after`
+    (« Les diapositives ont changé entre-temps : rechargez la page. ») ; la diapositive elle-même : « Une diapositive ne peut
+    pas être placée derrière elle-même. » ; clé absente : « La place de la diapositive est obligatoire. » ; autre chose
+    qu'un UUID : « La place de la diapositive est invalide. » ;
+  - **300 diapositives** au plus par messe pour un ajout ou une remise (`MassSlideService::MAX_SLIDES`, 422 sur `slide` :
+    « Une messe ne peut pas avoir plus de 300 diapositives. ») ; un déplacement reste possible, et celles que la messe
+    produit ne sont pas bornées ;
+  - remise d'une diapositive générée **non retouchée dont la source a quitté la messe** : 422 sur `slide` (« Cette
+    diapositive a été retirée de la messe : elle ne peut plus être remise. »), contrôlé avant toute écriture
+    (`MassSlideSync::keeps`) : la mise à jour la retirerait aussitôt. Retouchée, elle revient « Retirée de la messe ».
+  Le front affiche le message de toute 422 et recharge la liste.
+- **Placement** (`MassSlideService::place`) : toutes les diapositives relues, corbeille comprise (une diapositive générée
+  supprimée ne doit pas revenir), celle-ci posée juste derrière `after`, puis mise à jour d'après le même programme que le
+  premier `synchronize` (`MassSlideSyncDTO::$program`, sans le reconstruire) et enregistrement. **L'ordre obtenu est
+  exactement celui demandé**, ce que le front montre avant la réponse. Une diapositive générée posée à la main suit encore
+  le programme quand sa source vient après celle de la diapositive qui la précède parmi celles qui le suivent, et avant
+  celle de la suivante (`MassSlideSync::keepsProgramOrder`) ; sinon elle est **déplacée** (`moved`) : elle reste derrière
+  la diapositive qui la précède, même quand la messe change, et son texte suit toujours sa source ; remise à sa place dans
+  le programme, elle le suit de nouveau. Une diapositive générée sans source est toujours déplacée. Les rangs sont
+  renumérotés de 1 à n : un déplacement réécrit les diapositives dont le rang change.
+- Le PPTX suit l'ordre enregistré (KAN-128).
+- Requêtes Bruno `masses/slides-create` (range `addedSlideUuid`), `slides-move`, `slides-restore` ; `slides-delete` et
+  `slides-reset` passent en 25 et 27.
+- **Vérifié** (branche `feature/kan-126-ordre-diapositives`) :
+  - tests : `MassSlideOrderTest` (27 : diapositive vierge à la place demandée, au format exact, positions 1 à n ; au début ;
+    copie qui garde ses objets quand l'original suit la messe ; déplacement à l'ordre exact, gardé quand la messe change,
+    texte qui suit sa source ; retour à sa place dans le programme qui le fait suivre de nouveau ; déplacement sans quitter
+    l'ordre du programme ; déplacement d'une place qui n'écrit que les deux diapositives échangées (revue de la PR) ;
+    « Annuler » d'une suppression (retouches gardées, diapositive ajoutée comprise) ; remise refusée
+    quand la source est partie, puis 404 une fois la corbeille vidée ; remise d'une retouchée « Retirée de la messe » ;
+    remise d'une diapositive présente ; sept places refusées sur les trois routes, rien de changé ; derrière elle-même ;
+    cinq objets refusés ; plafond de 300 ; diapositive inconnue, d'une autre messe, en corbeille ou retirée pour de bon,
+    UUID mal formé ou en majuscules ; verrou sous PostgreSQL), `MassSlidesTest` (403 du droit retiré sur les neuf routes),
+    `MassAddressTest` (`after` dans le corps commun), `GenerateMassPptxTest` (PPTX dans l'ordre choisi depuis les
+    miniatures), `UpdateMassSlideTest` (règles des objets, désormais partagées) ;
+  - suites complètes après le rebase sur `develop` (`a431cc7`), relancées après la revue de la PR : SQLite, 2312
+    réussis et 27 ignorés ; PostgreSQL (`kantica_test_lot9`), 2339 réussis ; `vendor/bin/pint --test` (824 fichiers) ;
+  - appels réels (base de dev du lot 9, compte membre par jeton de test, messe de 16 diapositives) : diapositive vierge à
+    la 3e place (201, `added`, `objects: []`) ; copie juste derrière l'original, mêmes objets ; dernière diapositive
+    déplacée en tête puis remise à la fin ; 5e supprimée puis remise derrière sa voisine, même contenu ; place inconnue,
+    derrière elle-même et place absente : 422 sur `after` avec les trois messages ; diapositive inconnue : 404 ; ordre de
+    départ retrouvé après le nettoyage ;
+  - l'écran du front contre ce back (section du même ticket dans `kantica-front/CLAUDE.md`), dont l'ajout depuis une
+    liste vide (201 avec la liste d'une seule diapositive) et sa remise depuis la corbeille par « Rétablir ».
 - **Non vérifié** : la préprod Railway (après la fusion).
 
 ### Programme et PPTX d'une messe (KAN-5, KAN-19)
