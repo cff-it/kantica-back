@@ -288,27 +288,22 @@ class UserRightsTest extends TestCase
         $this->getJson('/api/members')->assertOk();
     }
 
-    // Inscription, pointage et cotisations d'un événement : sans contrôle avant KAN-114, réservés aux droits correspondants
-    // jusqu'au lot 8 (décision du cadrage) ; le bureau les garde par ses droits de départ
+    // Cotisations d'un événement : sans contrôle avant KAN-114, réservées au droit « suivre les cotisations » jusqu'au lot 8
+    // (décision du cadrage) ; le bureau les garde par ses droits de départ. L'inscription et le pointage d'un membre par un
+    // tiers, réservés de même, sont retirés par KAN-119 (chacun s'inscrit lui-même)
     public function test_the_routes_that_were_open_now_need_a_right(): void
     {
         $event = Event::factory()->create();
-        $other = $this->member('Rasoa', 'Vola', null);
         Sanctum::actingAs($this->member('Rakoto', 'Fara', null));
 
-        $this->postJson("/api/events/{$event->uuid}/subscribe", ['user_id' => $other->id,])->assertForbidden();
-        $this->postJson("/api/events/{$event->uuid}/check-in", ['user_id' => $other->id,])->assertForbidden();
         $this->getJson("/api/events/{$event->uuid}/payments")->assertForbidden();
         $this->getJson("/api/events/{$event->uuid}/payments/users")->assertForbidden();
         $this->postJson("/api/events/{$event->uuid}/payments/record", [])->assertForbidden();
-        $this->postJson('/api/events/9b2d5b8e-1c3f-4d5a-8e6f-000000000999/subscribe', [])->assertForbidden();
         $this->getJson('/api/events/9b2d5b8e-1c3f-4d5a-8e6f-000000000999/payments')->assertForbidden();
 
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
         $this->getJson("/api/events/{$event->uuid}/payments")->assertOk();
         $this->getJson("/api/events/{$event->uuid}/payments/users")->assertOk();
-        $this->assertNotSame(403, $this->postJson("/api/events/{$event->uuid}/subscribe", [])->status());
-        $this->assertNotSame(403, $this->postJson("/api/events/{$event->uuid}/check-in", [])->status());
     }
 
     // Une adresse d'événement qui n'est pas un UUID (KAN-117) donne un 404 sur ces routes, comme sur la saisie des présences ;
@@ -319,8 +314,8 @@ class UserRightsTest extends TestCase
 
         $this->getJson('/api/events/abc')->assertNotFound();
         $this->getJson('/api/events/99999999999999999999')->assertNotFound();
-        $this->postJson('/api/events/abc/subscribe', [])->assertNotFound();
-        $this->postJson('/api/events/99999999999999999999/check-in', [])->assertNotFound();
+        $this->putJson('/api/events/abc/subscription', [])->assertNotFound();
+        $this->getJson('/api/events/99999999999999999999/subscriptions')->assertNotFound();
         $this->getJson('/api/events/abc/payments')->assertNotFound();
     }
 

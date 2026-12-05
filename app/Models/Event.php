@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\EventStatus;
 use App\Enums\EventTypeCode;
+use App\Enums\SubscriptionsStatus;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -27,6 +28,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $payment_amount
  * @property Carbon|null $attendances_recorded_at
  * @property Carbon|null $cancelled_at
+ * @property bool $subscriptions_enabled
+ * @property Carbon|null $subscriptions_open_at
+ * @property Carbon|null $subscriptions_close_at
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read EventType $type
@@ -41,6 +45,7 @@ class Event extends Model
     // modifiables en masse
     protected $fillable = [
         'name', 'event_type_id', 'date_start', 'date_end', 'place_id', 'manager_id', 'need_payment', 'payment_amount',
+        'subscriptions_enabled', 'subscriptions_open_at', 'subscriptions_close_at',
     ];
 
     protected function casts(): array
@@ -51,6 +56,9 @@ class Event extends Model
             'need_payment'            => 'boolean',
             'attendances_recorded_at' => 'datetime',
             'cancelled_at'            => 'datetime',
+            'subscriptions_enabled'   => 'boolean',
+            'subscriptions_open_at'   => 'datetime',
+            'subscriptions_close_at'  => 'datetime',
         ];
     }
 
@@ -88,6 +96,12 @@ class Event extends Model
         return $this->hasMany(EventSubscription::class);
     }
 
+    // Invités des inscriptions (KAN-119) : ceux des inscriptions en cours, une inscription annulée perdant les siens
+    public function subscriptionGuests(): HasMany
+    {
+        return $this->hasMany(EventSubscriptionGuest::class);
+    }
+
     public function payments(): HasMany
     {
         return $this->hasMany(EventPayment::class);
@@ -116,6 +130,27 @@ class Event extends Model
             $this->date_start->greaterThan($now) => EventStatus::Upcoming,
             $this->endsAt()->lessThan($now)  => EventStatus::Finished,
             default                          => EventStatus::Ongoing,
+        };
+    }
+
+    // Clôture des inscriptions (KAN-119) : la date fixée, ou le début de l'événement ; jamais après ce début, même si le début a
+    // été avancé depuis
+    public function subscriptionsCloseAt(): Carbon
+    {
+        $closeAt = $this->subscriptions_close_at;
+
+        return $closeAt !== null && $closeAt->lessThan($this->date_start) ? $closeAt : $this->date_start;
+    }
+
+    public function subscriptionsStatus(?Carbon $now = null): SubscriptionsStatus
+    {
+        $now ??= now();
+
+        return match (true) {
+            !$this->subscriptions_enabled => SubscriptionsStatus::None,
+            $this->cancelled_at !== null, !$now->lessThan($this->subscriptionsCloseAt()) => SubscriptionsStatus::Closed,
+            $this->subscriptions_open_at?->greaterThan($now) === true => SubscriptionsStatus::Planned,
+            default => SubscriptionsStatus::Open,
         };
     }
 }

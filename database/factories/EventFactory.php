@@ -54,6 +54,17 @@ class EventFactory extends Factory
         return $this->state(['cancelled_at' => $at ?? now(),]);
     }
 
+    // Inscriptions acceptées (KAN-119), ouvertes dès `$openAt` (tout de suite sans elle) et jusqu'à `$closeAt` (le début de
+    // l'événement sans elle)
+    public function withSubscriptions(Carbon|string|null $openAt = null, Carbon|string|null $closeAt = null): static
+    {
+        return $this->state([
+            'subscriptions_enabled'  => true,
+            'subscriptions_open_at'  => $openAt,
+            'subscriptions_close_at' => $closeAt,
+        ]);
+    }
+
     public static function typeId(EventTypeCode $type): int
     {
         return (int) app(EventTypeRepository::class)->idForCode($type);

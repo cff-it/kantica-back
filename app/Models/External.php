@@ -6,6 +6,7 @@ use App\Enums\ExternalType;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Externe de la chorale (KAN-115) : une personne qui n'est pas membre (famille d'un membre, invité, musicien), sans compte, sans
@@ -36,5 +37,11 @@ class External extends Model
     public function member(): BelongsTo
     {
         return $this->belongsTo(User::class, 'member_id');
+    }
+
+    // Invitations aux événements (KAN-119), une par événement au plus
+    public function subscriptionGuests(): HasMany
+    {
+        return $this->hasMany(EventSubscriptionGuest::class);
     }
 }

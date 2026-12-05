@@ -7,6 +7,7 @@ use App\Http\Controllers\ChoirSettingsController;
 use App\Http\Controllers\CommissionController;
 use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\EventController;
+use App\Http\Controllers\EventSubscriptionController;
 use App\Http\Controllers\EventTypeController;
 use App\Http\Controllers\ExternalController;
 use App\Http\Controllers\LibrettoController;
@@ -432,14 +433,18 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
             ->whereUuid('event')
             ->can('update', Event::class);
         Route::delete('/{event}', [EventController::class, 'destroy'])->whereUuid('event')->can('delete', Event::class);
-        // Inscription et pointage d'un membre : sans contrôle avant KAN-114, réservés jusqu'au lot 8 aux droits « gérer les
-        // événements » et « saisir les présences » (décision du cadrage du lot 7)
-        Route::post('/{event}/subscribe', [EventController::class, 'subscribe'])
+        // Inscriptions (KAN-119) : la sienne, pour tout membre (« S'inscrire », « Modifier mon inscription », « Annuler mon
+        // inscription ») ; la liste nominative pour le responsable et le droit « gérer les événements », contrôlés par la
+        // requête avec l'événement. Remplacent `POST /{event}/subscribe` et `POST /{event}/check-in`
+        Route::put('/{event}/subscription', [EventSubscriptionController::class, 'save'])
             ->whereUuid('event')
-            ->can('manageRegistrations', Event::class);
-        Route::post('/{event}/check-in', [EventController::class, 'checkIn'])
+            ->can('subscribe', Event::class);
+        Route::put('/{event}/subscription/cancellation', [EventSubscriptionController::class, 'cancel'])
             ->whereUuid('event')
-            ->can('manageAttendances', Event::class);
+            ->can('subscribe', Event::class);
+        Route::get('/{event}/subscriptions', [EventSubscriptionController::class, 'index'])
+            ->whereUuid('event')
+            ->can('viewAny', Event::class);
         // Saisie des présences (KAN-12, US-11) : droit « saisir les présences » (KAN-114)
         Route::get('/{event}/attendances', [EventController::class, 'attendances'])
             ->whereUuid('event')

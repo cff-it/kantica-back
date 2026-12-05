@@ -36,6 +36,22 @@ class ExternalRepository
         return External::findOrFail($id);
     }
 
+    /**
+     * Identifiants de `$ids` qui désignent un externe, verrouillés en partage jusqu'à la fin de la transaction (invités d'une
+     * inscription, KAN-119) : la suppression simultanée d'un externe passe avant (absent ici) ou après l'écriture.
+     *
+     * @param  list<int>  $ids
+     * @return list<int>
+     */
+    public function lockExistingForShare(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        return External::query()->whereIn('id', $ids)->sharedLock()->pluck('id')->map(intval(...))->all();
+    }
+
     // À appeler dans une transaction : une modification et une suppression simultanées passent l'une après l'autre
     public function findByIdForUpdate(int $id): External
     {

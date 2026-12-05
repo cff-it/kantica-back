@@ -50,15 +50,21 @@ class EventPolicy
         return $this->rights->has($user, PermissionName::ManageEvents);
     }
 
-    // Inscription d'un membre à un événement (`POST /api/events/{event}/subscribe`) : droit « gérer les événements » jusqu'au
-    // lot 8 (décision du cadrage du lot 7) ; avant KAN-114, la route ne contrôlait rien
-    public function manageRegistrations(User $user): bool
+    // « S'inscrire », « Modifier mon inscription » et « Annuler mon inscription » (KAN-119) : tout membre, pour lui-même
+    public function subscribe(User $user): bool
     {
-        return $this->rights->has($user, PermissionName::ManageEvents);
+        return $this->viewAny($user);
     }
 
-    // Saisie des présences (KAN-12, US-11) et pointage d'un membre (`POST /api/events/{event}/check-in`, sans contrôle avant
-    // KAN-114) : droit « saisir les présences » (avant, le bureau et l'admin)
+    // Liste nominative des inscrits (KAN-119) : le responsable de l'événement, et le droit « gérer les événements »
+    // (décision du cadrage du lot 8). Appelée avec l'événement par la requête, après le contrôle de la route
+    public function viewSubscriptions(User $user, ?Event $event = null): bool
+    {
+        return $this->rights->has($user, PermissionName::ManageEvents)
+            || ($event?->manager_id !== null && $event->manager_id === $user->id);
+    }
+
+    // Saisie des présences (KAN-12, US-11) : droit « saisir les présences » (KAN-114 ; avant, le bureau et l'admin)
     public function manageAttendances(User $user): bool
     {
         return $this->rights->has($user, PermissionName::RecordAttendances);

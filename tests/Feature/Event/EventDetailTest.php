@@ -47,6 +47,7 @@ class EventDetailTest extends TestCase
         $event = Event::factory()
             ->ofType(EventTypeCode::Concert, 'Concert de Noël')
             ->startingAt('2026-12-20 14:00:00')
+            ->withSubscriptions()
             ->create(['date_end' => '2026-12-20 17:00:00', 'place_id' => $place->id, 'manager_id' => $manager->id,]);
         EventSubscription::create(['user_id' => $manager->id, 'event_id' => $event->id, 'subscribed_at' => now(),]);
         Sanctum::actingAs($this->userWithRole(RoleName::Member));
@@ -73,22 +74,30 @@ class EventDetailTest extends TestCase
                     'latitude'  => null,
                     'longitude' => null,
                 ],
-                'status'               => 'upcoming',
-                'cancelled_at'         => null,
-                'me'                   => ['present' => null,],
-                'manager'              => [
+                'status'                 => 'upcoming',
+                'cancelled_at'           => null,
+                'subscriptions_status'   => 'open',
+                'me'                     => ['present' => null, 'subscribed' => false, 'subscription' => null,],
+                'manager'                => [
                     'id'         => $manager->id,
                     'uuid'       => $manager->uuid,
                     'first_name' => 'Mialy Hanta',
                     'last_name'  => 'Rabe',
                 ],
-                'subscriptions_count'  => 1,
-                'attendances_recorded' => false,
-                'can'                  => [
-                    'update'             => false,
-                    'cancel'             => false,
-                    'delete'             => false,
-                    'record_attendances' => false,
+                'subscriptions_enabled'  => true,
+                'subscriptions_open_at'  => null,
+                'subscriptions_close_at' => null,
+                'subscriptions_count'    => 1,
+                'guests_count'           => 0,
+                'attendances_recorded'   => false,
+                'can'                    => [
+                    'update'              => false,
+                    'cancel'              => false,
+                    'delete'              => false,
+                    'record_attendances'  => false,
+                    'subscribe'           => true,
+                    'cancel_subscription' => false,
+                    'view_subscriptions'  => false,
                 ],
             ],]);
     }
@@ -115,14 +124,17 @@ class EventDetailTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.status', 'ongoing')
             ->assertJsonPath('data.can', [
-                'update'             => true,
-                'cancel'             => true,
-                'delete'             => true,
-                'record_attendances' => true,
+                'update'              => true,
+                'cancel'              => true,
+                'delete'              => true,
+                'record_attendances'  => true,
+                'subscribe'           => false,
+                'cancel_subscription' => false,
+                'view_subscriptions'  => true,
             ]);
     }
 
-    // Une présence, une inscription ou un paiement : l'événement ne se supprime plus, il s'annule
+    // Une présence, une inscription (même annulée, KAN-119) ou un paiement : l'événement ne se supprime plus, il s'annule
     public function test_an_event_with_records_cannot_be_deleted(): void
     {
         $member = $this->userWithRole(RoleName::Member);
@@ -130,11 +142,21 @@ class EventDetailTest extends TestCase
         EventCheck::create(['event_id' => $checked->id, 'user_id' => $member->id, 'date_in' => $checked->date_start,]);
         $subscribed = Event::factory()->startingAt('2026-12-12 14:00:00')->create();
         EventSubscription::create(['user_id' => $member->id, 'event_id' => $subscribed->id, 'subscribed_at' => now(),]);
+        $unsubscribed = Event::factory()->startingAt('2026-12-13 14:00:00')->create();
+        EventSubscription::create([
+            'user_id'              => $member->id,
+            'event_id'             => $unsubscribed->id,
+            'subscribed_at'        => now(),
+            'cancelled_at'         => now(),
+            'cancellation_message' => 'Empêché',
+        ]);
         $paid = Event::factory()->startingAt('2026-12-19 14:00:00')->create();
         EventPayment::create(['event_id' => $paid->id, 'name' => 'Cotisation', 'amount' => 10000,]);
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
 
-        foreach ([$checked, $subscribed, $paid,] as $event) {
+        $this->getJson("/api/events/{$unsubscribed->uuid}")->assertJsonPath('data.subscriptions_count', 0);
+
+        foreach ([$checked, $subscribed, $unsubscribed, $paid,] as $event) {
             $this->getJson("/api/events/{$event->uuid}")
                 ->assertJsonPath('data.can.update', true)
                 ->assertJsonPath('data.can.delete', false);
@@ -165,10 +187,13 @@ class EventDetailTest extends TestCase
         Sanctum::actingAs($member);
 
         $this->getJson("/api/events/{$event->uuid}")->assertJsonPath('data.can', [
-            'update'             => true,
-            'cancel'             => true,
-            'delete'             => true,
-            'record_attendances' => false,
+            'update'              => true,
+            'cancel'              => true,
+            'delete'              => true,
+            'record_attendances'  => false,
+            'subscribe'           => false,
+            'cancel_subscription' => false,
+            'view_subscriptions'  => true,
         ]);
     }
 

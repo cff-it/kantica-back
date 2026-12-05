@@ -54,6 +54,9 @@ docs {
   - `place_id` : facultatif, un lieu de la liste
   - `manager_id` (responsable) : facultatif, identifiant d'un membre de la liste de saisie des présences ; absent, le créateur
     s'il est membre de la chorale ; `null` : sans responsable
+  - inscriptions (KAN-119) : `subscriptions_enabled` (absent : non pour une répétition, oui pour les autres types),
+    `subscriptions_open_at` (vide : tout de suite) et `subscriptions_close_at` (vide : au début de l'événement, jamais après),
+    lues seulement avec `subscriptions_enabled: true` ; l'ouverture précède la clôture (422 sinon)
 
   Une date sans décalage (« 2026-12-05 17:00:00 ») se lit à l'heure de la chorale (Indian/Antananarivo, UTC+3) ; les réponses
   sont en UTC. Réponse 201 : la fiche (voir `show`). Range `eventUuid` : toutes les routes `/events/{event}` désignent

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\Event\CheckInMemberAction;
 use App\Actions\Event\CreateEventAction;
 use App\Actions\Event\DeleteEventAction;
 use App\Actions\Event\GetEventAction;
@@ -11,15 +10,12 @@ use App\Actions\Event\ListEventAttendancesAction;
 use App\Actions\Event\ListEventsAction;
 use App\Actions\Event\RecordAttendancesAction;
 use App\Actions\Event\SetEventCancellationAction;
-use App\Actions\Event\SubscribeToEventAction;
 use App\Actions\Event\UpdateEventAction;
 use App\Http\Requests\Event\CancelEventRequest;
-use App\Http\Requests\Event\CheckInRequest;
 use App\Http\Requests\Event\CreateEventRequest;
 use App\Http\Requests\Event\ListAttendanceOverviewRequest;
 use App\Http\Requests\Event\ListEventsRequest;
 use App\Http\Requests\Event\RecordAttendancesRequest;
-use App\Http\Requests\Event\SubscribeToEventRequest;
 use App\Http\Requests\Event\UpdateEventRequest;
 use App\Http\Resources\AttendanceOverviewResource;
 use App\Http\Resources\EventAttendanceResource;
@@ -83,20 +79,6 @@ class EventController extends Controller
         $action($event);
 
         return response()->json(null, 204);
-    }
-
-    public function subscribe(SubscribeToEventRequest $request, int $event, SubscribeToEventAction $action): JsonResponse
-    {
-        $subscription = $action($request->toDTO());
-
-        return response()->json($subscription, 201);
-    }
-
-    public function checkIn(CheckInRequest $request, int $event, CheckInMemberAction $action): JsonResponse
-    {
-        $check = $action($request->toDTO());
-
-        return response()->json($check, 201);
     }
 
     // Écran de choix de l'événement des présences : « À saisir », « À venir » et « Déjà saisis »

@@ -172,19 +172,29 @@ class ExternalsTest extends TestCase
 
     // ── Droits ──────────────────────────────────────────────────────────
 
-    // Qui gère les membres gère les externes : le bureau et l'admin au départ, un membre par une commission ; 403 avant tout 404
+    // Qui gère les membres gère les externes : le bureau et l'admin au départ, un membre par une commission ; 403 avant tout
+    // 404. Depuis KAN-119, un membre lit la liste (il y choisit ses invités), sans téléphone ni membre de rattachement
     public function test_the_externals_need_the_right_to_manage_members(): void
     {
-        $external = $this->external('Andria', null, ExternalType::Musician);
+        $external = $this->external('Andria', null, ExternalType::Musician, $this->member('Rabe', 'Hery', 'B'), '034 00 000 00');
 
         foreach ([RoleName::Admin, RoleName::Bureau,] as $role) {
             Sanctum::actingAs($this->userWithRole($role));
-            $this->getJson('/api/externals')->assertOk();
+            $this->getJson('/api/externals')
+                ->assertOk()
+                ->assertJsonPath('data.0.phone', '034 00 000 00')
+                ->assertJsonPath('data.0.member.last_name', 'Rabe');
         }
 
         $member = $this->member('Rakoto', 'Fara', 'S');
         Sanctum::actingAs($member);
-        $this->getJson('/api/externals')->assertForbidden();
+        $this->getJson('/api/externals')
+            ->assertOk()
+            ->assertExactJson([
+                'data'  => [['id' => $external->id, 'last_name' => 'Andria', 'first_name' => null, 'type' => 'musician',],],
+                'links' => $this->getJson('/api/externals')->json('links'),
+                'meta'  => $this->getJson('/api/externals')->json('meta'),
+            ]);
         $this->postJson('/api/externals', ['last_name' => 'Rabe', 'type' => 'guest',])->assertForbidden();
         $this->putJson("/api/externals/{$external->id}", ['last_name' => 'Rabe', 'type' => 'guest',])->assertForbidden();
         $this->deleteJson("/api/externals/{$external->id}")->assertForbidden();
@@ -197,7 +207,7 @@ class ExternalsTest extends TestCase
         $commission->members()->attach($member->id);
         Sanctum::actingAs($member->fresh());
 
-        $this->getJson('/api/externals')->assertOk();
+        $this->getJson('/api/externals')->assertOk()->assertJsonPath('data.0.phone', '034 00 000 00');
         $this->postJson('/api/externals', ['last_name' => 'Rabe', 'type' => 'guest',])->assertCreated();
     }
 
