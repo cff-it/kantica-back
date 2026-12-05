@@ -44,4 +44,10 @@ class External extends Model
     {
         return $this->hasMany(EventSubscriptionGuest::class);
     }
+
+    // Présences aux événements (KAN-121), une par événement au plus
+    public function eventChecks(): HasMany
+    {
+        return $this->hasMany(EventExternalCheck::class);
+    }
 }

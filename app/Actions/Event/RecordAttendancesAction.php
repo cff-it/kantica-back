@@ -5,7 +5,9 @@ namespace App\Actions\Event;
 use App\DTOs\Event\EventAttendanceListDTO;
 use App\DTOs\Event\RecordAttendancesDTO;
 use App\Repositories\EventRepository;
+use App\Repositories\ExternalRepository;
 use App\Repositories\MemberRepository;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -20,12 +22,17 @@ use Illuminate\Validation\ValidationException;
  * administrateur originel est refusé, et une présence d'un compte hors liste n'est jamais supprimée. Refusée (422) avant
  * le jour de l'événement (règle du jour J), et pour un événement annulé (KAN-117). Chaque enregistrement, même à 0 présent,
  * pose `attendances_recorded_at` : c'est ce champ qui fait passer l'événement en « Déjà saisis ».
+ *
+ * Externes (KAN-121) : avec `present_external_ids`, leurs présences sont synchronisées de même, à part de celles des membres
+ * (jamais dans les classements). Les externes sont verrouillés en partage : un externe supprimé entre-temps donne un 422
+ * plutôt qu'une erreur 500 sur la clé étrangère.
  */
 readonly class RecordAttendancesAction
 {
     public function __construct(
         private EventRepository $events,
         private MemberRepository $members,
+        private ExternalRepository $externals,
         private ListEventAttendancesAction $list,
         private EnsureAttendancesOpenAction $ensureOpen,
     ) {}
@@ -64,9 +71,30 @@ readonly class RecordAttendancesAction
                 array_values(array_diff($dto->presentMemberIds, $alreadyPresent)),
                 $now,
             );
+
+            if ($dto->presentExternalIds !== null) {
+                $this->syncExternals($dto->eventId, $dto->presentExternalIds, $now);
+            }
+
             $this->events->markAttendancesRecorded($event, $now);
         });
 
         return ($this->list)($dto->eventId);
+    }
+
+    /**
+     * @param  list<int>  $externalIds
+     */
+    private function syncExternals(int $eventId, array $externalIds, Carbon $now): void
+    {
+        if (count($this->externals->lockExistingForShare($externalIds)) !== count($externalIds)) {
+            throw ValidationException::withMessages([
+                'present_external_ids' => ['Un externe coché ne fait plus partie des externes : rechargez la liste.',],
+            ]);
+        }
+
+        $alreadyPresent = $this->events->presentExternalIds($eventId);
+        $this->events->removeExternalAttendances($eventId, array_values(array_diff($alreadyPresent, $externalIds)));
+        $this->events->addExternalAttendances($eventId, array_values(array_diff($externalIds, $alreadyPresent)), $now);
     }
 }

@@ -5,6 +5,7 @@ namespace App\Repositories;
 use App\Enums\EventTypeCode;
 use App\Models\Event;
 use App\Models\EventCheck;
+use App\Models\EventExternalCheck;
 use App\Models\EventPayment;
 use App\Models\EventSubscription;
 use App\Support\ChoirTime;
@@ -78,16 +79,19 @@ class EventRepository
                 'checks as present_me'           => fn (EloquentBuilder $checks) => $checks->where('user_id', $userId),
                 'subscriptions as subscribed_me' => fn (EloquentBuilder $subscriptions) => $this->activeOf($subscriptions, $userId),
                 'checks as has_checks',
+                'externalChecks as has_external_checks',
                 'subscriptions as has_subscriptions',
                 'payments as has_payments',
             ])
             ->findOrFail($id);
     }
 
-    // Vrai si l'événement a des présences, des inscriptions ou des paiements : il ne se supprime pas, il s'annule (KAN-117)
+    // Vrai si l'événement a des présences (de membres ou d'externes, KAN-121), des inscriptions ou des paiements : il ne se
+    // supprime pas, il s'annule (KAN-117)
     public function hasRecords(int $id): bool
     {
         return EventCheck::query()->where('event_id', $id)->exists()
+            || EventExternalCheck::query()->where('event_id', $id)->exists()
             || EventSubscription::query()->where('event_id', $id)->exists()
             || EventPayment::query()->where('event_id', $id)->exists();
     }
@@ -112,10 +116,16 @@ class EventRepository
         $event->delete();
     }
 
-    // L'événement seul, sans ses inscriptions, paiements ni présences (en-tête de la saisie des présences)
+    // L'événement seul, sans ses inscriptions, paiements ni présences
     public function findWithoutRelations(int $id): Event
     {
         return Event::findOrFail($id);
+    }
+
+    // En-tête de la saisie des présences : l'événement, son type et son lieu (KAN-121)
+    public function findForAttendances(int $id): Event
+    {
+        return Event::query()->with(['type', 'place',])->findOrFail($id);
     }
 
     // Verrouille la ligne de l'événement jusqu'à la fin de la transaction. Toute écriture dans `event_checks` (saisie des
@@ -324,5 +334,45 @@ class EventRepository
         }
 
         EventCheck::where('event_id', $eventId)->whereIn('user_id', $userIds)->delete();
+    }
+
+    /**
+     * Identifiants des externes présents à l'événement (KAN-121).
+     *
+     * @return list<int>
+     */
+    public function presentExternalIds(int $eventId): array
+    {
+        return EventExternalCheck::where('event_id', $eventId)->pluck('external_id')->map(intval(...))->all();
+    }
+
+    /**
+     * @param  list<int>  $externalIds
+     */
+    public function addExternalAttendances(int $eventId, array $externalIds, Carbon $now): void
+    {
+        if ($externalIds === []) {
+            return;
+        }
+
+        // Comme pour les membres : une présence déjà écrite ne fait pas échouer la saisie
+        EventExternalCheck::insertOrIgnore(array_map(fn (int $externalId) => [
+            'event_id'    => $eventId,
+            'external_id' => $externalId,
+            'created_at'  => $now,
+            'updated_at'  => $now,
+        ], $externalIds));
+    }
+
+    /**
+     * @param  list<int>  $externalIds
+     */
+    public function removeExternalAttendances(int $eventId, array $externalIds): void
+    {
+        if ($externalIds === []) {
+            return;
+        }
+
+        EventExternalCheck::where('event_id', $eventId)->whereIn('external_id', $externalIds)->delete();
     }
 }

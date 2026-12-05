@@ -24,6 +24,7 @@ class UpdatePreferencesRequest extends FormRequest
             'song_list_columns.*' => ['string', 'distinct', Rule::enum(SongListColumn::class),],
             'theme'               => ['sometimes', 'nullable', Rule::in(['light', 'dark',]),],
             'lyrics_size'         => ['sometimes', 'nullable', 'integer', 'min:'.UserPreferences::LYRICS_SIZE_MIN, 'max:'.UserPreferences::LYRICS_SIZE_MAX,],
+            'attendance_view'     => ['sometimes', 'nullable', Rule::in(UserPreferences::ATTENDANCE_VIEWS),],
         ];
     }
 
@@ -40,6 +41,7 @@ class UpdatePreferencesRequest extends FormRequest
             'lyrics_size.integer'          => 'La taille du texte doit être un nombre entier.',
             'lyrics_size.min'              => 'La taille du texte doit être comprise entre -3 et 4.',
             'lyrics_size.max'              => 'La taille du texte doit être comprise entre -3 et 4.',
+            'attendance_view.in'           => 'La vue de la saisie des présences doit être « Inscrits » ou « Toute la chorale ».',
         ];
     }
 

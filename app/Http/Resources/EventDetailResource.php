@@ -83,6 +83,7 @@ class EventDetailResource extends EventResource
     private function hasRecords(): bool
     {
         return (bool) $this->resource->getAttribute('has_checks')
+            || (bool) $this->resource->getAttribute('has_external_checks')
             || (bool) $this->resource->getAttribute('has_subscriptions')
             || (bool) $this->resource->getAttribute('has_payments');
     }

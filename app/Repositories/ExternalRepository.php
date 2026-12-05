@@ -37,6 +37,25 @@ class ExternalRepository
     }
 
     /**
+     * Les externes de `$ids`, par nom puis prénom (saisie des présences, KAN-121).
+     *
+     * @param  list<int>  $ids
+     * @return Collection<int, External>
+     */
+    public function findMany(array $ids): Collection
+    {
+        if ($ids === []) {
+            return new Collection();
+        }
+
+        return External::query()
+            ->whereIn('id', $ids)
+            ->get()
+            ->sortBy(fn (External $external) => ExternalSortKey::of($external))
+            ->values();
+    }
+
+    /**
      * Identifiants de `$ids` qui désignent un externe, verrouillés en partage jusqu'à la fin de la transaction (invités d'une
      * inscription, KAN-119) : la suppression simultanée d'un externe passe avant (absent ici) ou après l'écriture.
      *

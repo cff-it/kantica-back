@@ -32,8 +32,12 @@ docs {
   Liste de saisie des présences d'un événement (KAN-12, US-11), droit « saisir les présences » (403 sinon, avant tout 404).
   L'événement est celui de `create` (`eventUuid`) ; depuis KAN-117, son numéro donne un 404.
 
-  Réponse : `data.event` (`id`, `uuid`, `name`, `date_start`), `data.present_count` et `data.total_count` (« 5 / 9
-  présents »), `data.members` : un membre par ligne (`id`, `last_name`, `first_name`, `voice_group`, `voice`, `present`),
-  triés par nom puis prénom. Les membres actifs et les comptes en attente sont listés, pas le compte administrateur originel.
+  Réponse : `data.event` (`id`, `uuid`, `name`, `date_start` ; depuis KAN-121 `date_end`, `type`, `place` en `{id, name}`
+  ou null, `subscriptions_enabled`), `data.present_count` et `data.total_count` (« 5 / 9 présents », membres seulement),
+  `data.members` : un membre par ligne (`id`, `last_name`, `first_name`, `voice_group`, `voice`, `nick_name`, `subscribed`
+  (inscription en cours, KAN-121), `present`), triés par nom puis prénom. Les membres actifs et les comptes en attente sont
+  listés, pas le compte administrateur originel. `data.externals` (KAN-121) : les externes invités par une inscription en
+  cours (`guest_of` : le membre qui invite) ou déjà présents (`id`, `last_name`, `first_name`, `type`, `guest_of`,
+  `present`), par nom puis prénom.
   422 (clé `event`) avant le jour de l'événement : les présences se saisissent à partir du jour J, à l'heure de la chorale.
 }

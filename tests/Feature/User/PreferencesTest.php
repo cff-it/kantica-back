@@ -35,7 +35,7 @@ class PreferencesTest extends TestCase
 
         $this->getJson('/api/me/preferences')
             ->assertOk()
-            ->assertExactJson(['data' => ['song_list_columns' => ['author', 'categories',], 'theme' => null, 'lyrics_size' => null,],]);
+            ->assertExactJson(['data' => ['song_list_columns' => ['author', 'categories',], 'theme' => null, 'lyrics_size' => null, 'attendance_view' => null,],]);
     }
 
     // Seules les clés envoyées changent ; les autres restent
@@ -54,7 +54,7 @@ class PreferencesTest extends TestCase
 
         $this->getJson('/api/me/preferences')
             ->assertOk()
-            ->assertExactJson(['data' => ['song_list_columns' => [], 'theme' => 'dark', 'lyrics_size' => 2,],]);
+            ->assertExactJson(['data' => ['song_list_columns' => [], 'theme' => 'dark', 'lyrics_size' => 2, 'attendance_view' => null,],]);
     }
 
     // Chacun les siennes : un autre compte garde les valeurs par défaut
@@ -86,6 +86,7 @@ class PreferencesTest extends TestCase
             'taille trop grande'    => [['lyrics_size' => 5,], 'lyrics_size', 'La taille du texte doit être comprise entre -3 et 4.',],
             'taille trop petite'    => [['lyrics_size' => -4,], 'lyrics_size', 'La taille du texte doit être comprise entre -3 et 4.',],
             'taille en texte'       => [['lyrics_size' => 'grand',], 'lyrics_size', 'La taille du texte doit être un nombre entier.',],
+            'vue inconnue'          => [['attendance_view' => 'pupitres',], 'attendance_view', 'La vue de la saisie des présences doit être « Inscrits » ou « Toute la chorale ».',],
         ];
     }
 
@@ -108,13 +109,13 @@ class PreferencesTest extends TestCase
     public function test_invalid_stored_values_fall_back_to_the_defaults(): void
     {
         DB::table('users')->where('id', $this->member->id)->update([
-            'preferences' => json_encode(['song_list_columns' => 'author', 'theme' => 'blue', 'lyrics_size' => 12,]),
+            'preferences' => json_encode(['song_list_columns' => 'author', 'theme' => 'blue', 'lyrics_size' => 12, 'attendance_view' => 'tableau',]),
         ]);
         Sanctum::actingAs($this->member);
 
         $this->getJson('/api/me/preferences')
             ->assertOk()
-            ->assertExactJson(['data' => ['song_list_columns' => ['author', 'categories',], 'theme' => null, 'lyrics_size' => null,],]);
+            ->assertExactJson(['data' => ['song_list_columns' => ['author', 'categories',], 'theme' => null, 'lyrics_size' => null, 'attendance_view' => null,],]);
 
         DB::table('users')->where('id', $this->member->id)->update([
             'preferences' => json_encode(['song_list_columns' => ['author', 'notes', 'author', 7,],]),
@@ -147,6 +148,26 @@ class PreferencesTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.theme', null)
             ->assertJsonPath('data.lyrics_size', null);
+    }
+
+    // Vue de la saisie des présences (KAN-121) : choisie, gardée, puis remise à « non choisie » (null)
+    public function test_the_attendance_view_is_saved_and_can_be_cleared(): void
+    {
+        Sanctum::actingAs($this->member);
+
+        $this->patchJson('/api/me/preferences', ['attendance_view' => 'choir',])
+            ->assertOk()
+            ->assertJsonPath('data.attendance_view', 'choir');
+        $this->patchJson('/api/me/preferences', ['theme' => 'dark',])->assertOk();
+        $this->getJson('/api/me/preferences')->assertOk()->assertJsonPath('data.attendance_view', 'choir');
+        $this->assertSame(['attendance_view' => 'choir', 'theme' => 'dark',], $this->member->fresh()->preferences);
+
+        $this->patchJson('/api/me/preferences', ['attendance_view' => 'subscribers',])
+            ->assertOk()
+            ->assertJsonPath('data.attendance_view', 'subscribers');
+        $this->patchJson('/api/me/preferences', ['attendance_view' => null,])
+            ->assertOk()
+            ->assertJsonPath('data.attendance_view', null);
     }
 
     public function test_a_guest_or_a_pending_account_cannot_reach_the_preferences(): void

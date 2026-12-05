@@ -9,6 +9,8 @@ use Illuminate\Foundation\Http\FormRequest;
 /**
  * Saisie des présences d'un événement par le bureau ou l'admin (US-11) : la liste complète des identifiants
  * présents. Une liste vide est valide (personne n'est présent) ; l'existence des membres est contrôlée par l'Action.
+ * Depuis KAN-121, `present_external_ids` (facultatif) donne la liste complète des externes présents ; sans elle, leurs
+ * présences ne changent pas (écran d'avant KAN-121).
  */
 class RecordAttendancesRequest extends FormRequest
 {
@@ -24,6 +26,10 @@ class RecordAttendancesRequest extends FormRequest
             // `present` et non `required` : la liste vide (tout décocher) doit passer
             'present_member_ids'   => ['present', 'array', 'max:1000',],
             'present_member_ids.*' => ['integer', 'min:1', 'distinct',],
+            // Externes présents (KAN-121) : identifiants de 18 chiffres au plus, comme ceux des routes (au-delà, la
+            // comparaison finirait en erreur 500 sous PostgreSQL)
+            'present_external_ids'   => ['sometimes', 'array', 'list', 'max:1000',],
+            'present_external_ids.*' => ['bail', 'integer', 'min:1', 'max:999999999999999999', 'distinct',],
         ];
     }
 
@@ -36,6 +42,11 @@ class RecordAttendancesRequest extends FormRequest
             'present_member_ids.*.integer'  => 'Chaque identifiant de membre doit être un nombre entier.',
             'present_member_ids.*.min'      => 'Chaque identifiant de membre doit être supérieur ou égal à 1.',
             'present_member_ids.*.distinct' => 'Un membre ne peut être présent qu\'une fois par événement.',
+            'present_external_ids.array'    => 'La liste des externes présents doit être une liste.',
+            'present_external_ids.list'     => 'La liste des externes présents doit être une liste.',
+            'present_external_ids.max'      => 'La liste ne peut pas contenir plus de 1000 externes.',
+            'present_external_ids.*.distinct' => 'Un externe ne peut être présent qu\'une fois par événement.',
+            'present_external_ids.*'        => 'Cet externe n\'existe pas : choisissez-le dans la liste des externes.',
         ];
     }
 
@@ -44,6 +55,9 @@ class RecordAttendancesRequest extends FormRequest
         return new RecordAttendancesDTO(
             eventId: (int) $this->route('event'),
             presentMemberIds: array_map('intval', array_values($this->input('present_member_ids'))),
+            presentExternalIds: $this->has('present_external_ids')
+                ? array_map(intval(...), $this->validated('present_external_ids'))
+                : null,
         );
     }
 }
