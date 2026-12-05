@@ -2,8 +2,7 @@
 
 namespace App\Support;
 
-use App\DTOs\Mass\MassProgramDTO;
-use App\DTOs\Mass\MassProgramSlideDTO;
+use App\Models\MassSlide;
 use PhpOffice\PhpPresentation\PhpPresentation;
 use PhpOffice\PhpPresentation\Shape\Drawing\File;
 use PhpOffice\PhpPresentation\Shape\RichText;
@@ -13,20 +12,21 @@ use PhpOffice\PhpPresentation\Slide\Background\Color as BackgroundColor;
 use PhpOffice\PhpPresentation\Slide\SlideMaster;
 use PhpOffice\PhpPresentation\Style\Alignment;
 use PhpOffice\PhpPresentation\Style\Color;
-use PhpOffice\PhpPresentation\Style\Font;
 
 /**
- * Gabarit du PPTX d'une messe (KAN-19), relevé sur l'aperçu de la 1re diapositive de la maquette
- * (05-Messes-et-PPTX/web/04-Previsualisation-PPTX) : format 16:9 de PowerPoint (1280 × 720 px à 96 ppp), fond bleu nuit,
- * surtitre doré en capitales (« ENTRÉE · REFRAIN »), paroles en Cormorant Garamond blanc, logo de la CFF en haut à droite.
- * Positions et tailles en pixels de la diapositive, comme les attend PhpPresentation.
+ * PPTX d'une messe (KAN-19) fait de ses diapositives enregistrées (KAN-128) : les diapositives dans leur ordre, les objets de
+ * chacune dans l'ordre d'empilement (le premier dessous). Une zone de texte reprend la position, la taille, la police, la
+ * taille de police, le gras, l'italique, la couleur, l'alignement, les capitales, l'espacement des lettres et l'interligne de
+ * l'objet (SlideTemplate), un paragraphe par ligne. Format « Grand écran » de PowerPoint (16:9), celui des diapositives :
+ * 1280 × 720 px à 96 ppp, positions et tailles en pixels comme les attend PhpPresentation, tailles de police en points.
  *
- * Le fond et le logo sont posés sur le masque des diapositives, dont chacune hérite : le logo n'est embarqué qu'une fois
- * dans le fichier (posé sur chaque diapositive, il l'était autant de fois qu'il y a de diapositives, revue de la PR).
+ * Fond bleu nuit et logo de la CFF sur le masque, dont chaque diapositive hérite : le logo n'est embarqué qu'une fois (revue
+ * de la PR de KAN-19). Les polices sont incluses ensuite par PptxFonts, d'après `fonts()` : les seuls styles employés.
  *
- * Les polices ne sont pas incluses dans le fichier (PhpPresentation ne sait pas les embarquer) : Cormorant Garamond et
- * Source Sans 3, gratuites, doivent être installées sur l'ordinateur qui projette, sinon PowerPoint les remplace par une
- * police à empattements (paroles) et une police sans empattements (surtitre), grâce à leur famille (`pitchFamily`).
+ * Placement vertical : le navigateur centre chaque ligne dans son interligne (CSS `line-height`), PowerPoint pose l'espace
+ * en plus au-dessus du texte (interligne exact). Chaque zone de texte est décalée de la différence, calculée avec les
+ * hauteurs de sa police (FONTS), pour que la première ligne tombe à la même hauteur que dans l'application ; l'interligne
+ * exact est arrondi au point (PhpPresentation n'écrit que des points entiers).
  */
 final class MassSlideDeck
 {
@@ -35,35 +35,46 @@ final class MassSlideDeck
 
     private const string BACKGROUND = 'FF172B52';
 
-    private const string LABEL_COLOR = 'FFE7C766';
+    private const string DEFAULT_COLOR = 'FFFFFFFF';
 
-    private const string LYRICS_COLOR = 'FFFFFFFF';
+    // Un pixel vaut 0,75 point à 96 ppp
+    private const float POINTS_PER_PIXEL = 0.75;
 
-    private const string LYRICS_FONT = 'Cormorant Garamond';
+    /**
+     * Polices de la charte : famille (`pitchFamily`, à empattements ou sans, à chasse variable : PowerPoint s'en sert pour
+     * remplacer une police absente), hauteurs au-dessus et au-dessous de la ligne de base en part de la taille (tables `OS/2`
+     * et `hhea` des fichiers, celles qu'emploie le navigateur) et fichier de chaque style dans `resources/fonts`
+     */
+    private const array FONTS = [
+        SlideTemplate::HEADING_FONT => [
+            'pitchFamily' => 0x12,
+            'ascent'      => 0.924,
+            'descent'     => 0.287,
+            'files'       => [
+                'regular'    => 'CormorantGaramond-Regular.ttf',
+                'bold'       => 'CormorantGaramond-Bold.ttf',
+                'italic'     => 'CormorantGaramond-Italic.ttf',
+                'boldItalic' => 'CormorantGaramond-BoldItalic.ttf',
+            ],
+        ],
+        SlideTemplate::BODY_FONT => [
+            'pitchFamily' => 0x22,
+            'ascent'      => 1.0,
+            'descent'     => 0.326,
+            'files'       => [
+                'regular'    => 'SourceSans3-Regular.ttf',
+                'bold'       => 'SourceSans3-Bold.ttf',
+                'italic'     => 'SourceSans3-It.ttf',
+                'boldItalic' => 'SourceSans3-BoldIt.ttf',
+            ],
+        ],
+    ];
 
-    private const string LABEL_FONT = 'Source Sans 3';
-
-    // Famille de police (`pitchFamily`) : à empattements (roman) ou sans (swiss), à chasse variable
-    private const int PITCH_ROMAN = 0x12;
-
-    private const int PITCH_SWISS = 0x22;
-
-    private const int MARGIN_LEFT = 90;
-
-    private const int TEXT_WIDTH = 1100;
-
-    private const int LABEL_TOP = 152;
-
-    private const int LABEL_SIZE = 20;
-
-    private const float LABEL_SPACING = 2.0;
-
-    private const int LYRICS_TOP = 215;
-
-    private const int LYRICS_HEIGHT = 465;
-
-    // Interligne des paroles : 89 px pour 67 px de texte sur la maquette
-    private const float LINE_HEIGHT = 1.335;
+    private const array ALIGNMENTS = [
+        'left'   => Alignment::HORIZONTAL_LEFT,
+        'center' => Alignment::HORIZONTAL_CENTER,
+        'right'  => Alignment::HORIZONTAL_RIGHT,
+    ];
 
     private const int LOGO_WIDTH = 104;
 
@@ -71,21 +82,56 @@ final class MassSlideDeck
 
     private const int LOGO_TOP = 29;
 
-    public static function build(MassProgramDTO $program): PhpPresentation
+    /**
+     * @param  list<MassSlide>  $slides  dans leur ordre
+     */
+    public static function build(?string $title, array $slides): PhpPresentation
     {
         $presentation = new PhpPresentation();
         $presentation->getLayout()->setDocumentLayout(self::SLIDE_SIZE);
         $presentation->getDocumentProperties()
-            ->setTitle($program->mass->liturgical_name ?? 'Messe')
+            ->setTitle($title ?? 'Messe')
             ->setCreator('Kantica')
             ->setLastModifiedBy('Kantica');
         self::decorate($presentation->getAllMasterSlides()[0]);
 
-        foreach ($program->slides as $index => $slide) {
-            self::fill($index === 0 ? $presentation->getActiveSlide() : $presentation->createSlide(), $slide);
+        foreach ($slides as $index => $slide) {
+            $page = $index === 0 ? $presentation->getActiveSlide() : $presentation->createSlide();
+
+            foreach ($slide->objects as $object) {
+                if (($object['type'] ?? null) === 'text') {
+                    self::text($page, $object);
+                }
+            }
         }
 
         return $presentation;
+    }
+
+    /**
+     * Polices à inclure (PptxFonts::embed) : pour chaque police des textes, le fichier des seuls styles employés
+     *
+     * @param  list<MassSlide>  $slides
+     * @return array<string, array{pitchFamily: int, files: array<string, string>}>
+     */
+    public static function fonts(array $slides): array
+    {
+        $fonts = [];
+
+        foreach ($slides as $slide) {
+            foreach ($slide->objects as $object) {
+                if (($object['type'] ?? null) !== 'text') {
+                    continue;
+                }
+
+                $font = self::fontOf($object);
+                $style = self::styleOf($object);
+                $fonts[$font]['pitchFamily'] = self::FONTS[$font]['pitchFamily'];
+                $fonts[$font]['files'][$style] = resource_path('fonts/'.self::FONTS[$font]['files'][$style]);
+            }
+        }
+
+        return $fonts;
     }
 
     // Fond bleu nuit et logo, sur le masque : chaque diapositive en hérite. Sans le fichier du logo (déploiement incomplet),
@@ -113,58 +159,88 @@ final class MassSlideDeck
         $master->addShape($logo);
     }
 
-    private static function fill(Slide $slide, MassProgramSlideDTO $content): void
+    /**
+     * @param  array<string, mixed>  $object
+     */
+    private static function text(Slide $slide, array $object): void
     {
-        $label = self::textBox($slide, self::LABEL_TOP, 50);
-        self::run(
-            $label->getActiveParagraph(),
-            mb_strtoupper($content->label),
-            self::LABEL_FONT,
-            self::LABEL_SIZE,
-            self::LABEL_COLOR,
-            self::PITCH_SWISS,
-        )->setBold(true)->setCharacterSpacing(self::LABEL_SPACING);
+        $font = self::fontOf($object);
+        $size = max(1, (int) round((float) ($object['size'] ?? 0)));
+        $lineHeight = (float) ($object['line_height'] ?? 1.0);
+        $lineSpacing = max(1, (int) round($size * $lineHeight));
 
-        $lyrics = self::textBox($slide, self::LYRICS_TOP, self::LYRICS_HEIGHT);
+        $box = $slide->createRichTextShape()
+            ->setOffsetX((int) round((float) $object['x']))
+            ->setOffsetY((int) round((float) $object['y'] + self::verticalShift($font, $size, $lineHeight, $lineSpacing)))
+            ->setWidth((int) round((float) $object['width']))
+            ->setHeight((int) round((float) $object['height']));
+        $box->setInsetLeft(0)->setInsetRight(0)->setInsetTop(0)->setInsetBottom(0)
+            ->setAutoFit(RichText::AUTOFIT_NOAUTOFIT);
 
-        foreach ($content->lines as $index => $line) {
-            $paragraph = $index === 0 ? $lyrics->getActiveParagraph() : $lyrics->createParagraph();
-            $paragraph->setLineSpacingMode(Paragraph::LINE_SPACING_MODE_POINT)
-                ->setLineSpacing((int) round($content->fontSize * self::LINE_HEIGHT));
-            // Une ligne vide garde la hauteur d'une ligne de paroles
-            self::run($paragraph, $line === '' ? ' ' : $line, self::LYRICS_FONT, $content->fontSize, self::LYRICS_COLOR, self::PITCH_ROMAN);
+        $lines = preg_split('/\R/u', (string) ($object['text'] ?? '')) ?: ['',];
+        $uppercase = ($object['uppercase'] ?? false) === true;
+
+        foreach ($lines as $index => $line) {
+            $paragraph = $index === 0 ? $box->getActiveParagraph() : $box->createParagraph();
+            // Lettres posées sur la ligne de base (`fontAlgn`) ; la zone reste ancrée en haut (`anchor` absent, sa valeur par
+            // défaut)
+            $paragraph->getAlignment()
+                ->setHorizontal(self::ALIGNMENTS[$object['align'] ?? 'left'] ?? Alignment::HORIZONTAL_LEFT)
+                ->setVertical(Alignment::VERTICAL_BASE);
+            $paragraph->setLineSpacingMode(Paragraph::LINE_SPACING_MODE_POINT)->setLineSpacing($lineSpacing);
+
+            // Une ligne vide garde sa hauteur
+            $run = $paragraph->createTextRun($line === '' ? ' ' : ($uppercase ? mb_strtoupper($line) : $line));
+            $run->setLanguage('fr-FR');
+            $run->getFont()
+                ->setName($font)
+                ->setSize($size)
+                ->setBold(($object['bold'] ?? false) === true)
+                ->setItalic(($object['italic'] ?? false) === true)
+                ->setColor(new Color(self::color($object['color'] ?? null)))
+                ->setCharacterSpacing((float) ($object['letter_spacing'] ?? 0))
+                ->setPitchFamily(self::FONTS[$font]['pitchFamily']);
         }
     }
 
-    private static function textBox(Slide $slide, int $top, int $height): RichText
+    // Écart, en pixels, entre la première ligne de base du navigateur (au milieu de l'interligne) et celle de PowerPoint (au
+    // bas de l'interligne exact, moins la descente de la police)
+    private static function verticalShift(string $font, int $size, float $lineHeight, int $lineSpacing): float
     {
-        $box = $slide->createRichTextShape()
-            ->setOffsetX(self::MARGIN_LEFT)
-            ->setOffsetY($top)
-            ->setWidth(self::TEXT_WIDTH)
-            ->setHeight($height);
-        $box->setInsetLeft(0)->setInsetRight(0)->setInsetTop(0)->setInsetBottom(0)
-            ->setAutoFit(RichText::AUTOFIT_NOAUTOFIT);
-        $box->getActiveParagraph()->getAlignment()
-            ->setHorizontal(Alignment::HORIZONTAL_LEFT)
-            ->setVertical(Alignment::VERTICAL_TOP);
+        $ascent = self::FONTS[$font]['ascent'] * $size;
+        $descent = self::FONTS[$font]['descent'] * $size;
+        $browser = ($size * $lineHeight - $ascent - $descent) / 2 + $ascent;
+        $powerPoint = $lineSpacing - $descent;
 
-        return $box;
+        return ($browser - $powerPoint) / self::POINTS_PER_PIXEL;
     }
 
-    private static function run(Paragraph $paragraph, string $text, string $font, int $size, string $color, int $pitchFamily): Font
+    // Une police hors de la charte se dessine en Source Sans 3, comme à l'écran
+    private static function fontOf(array $object): string
     {
-        $paragraph->getAlignment()
-            ->setHorizontal(Alignment::HORIZONTAL_LEFT)
-            ->setVertical(Alignment::VERTICAL_TOP);
+        $font = $object['font'] ?? null;
 
-        $run = $paragraph->createTextRun($text);
-        $run->setLanguage('fr-FR');
+        return is_string($font) && isset(self::FONTS[$font]) ? $font : SlideTemplate::BODY_FONT;
+    }
 
-        return $run->getFont()
-            ->setName($font)
-            ->setSize($size)
-            ->setColor(new Color($color))
-            ->setPitchFamily($pitchFamily);
+    private static function styleOf(array $object): string
+    {
+        $bold = ($object['bold'] ?? false) === true;
+        $italic = ($object['italic'] ?? false) === true;
+
+        return match (true) {
+            $bold && $italic => 'boldItalic',
+            $bold            => 'bold',
+            $italic          => 'italic',
+            default          => 'regular',
+        };
+    }
+
+    // `#e7c766` devient `FFE7C766` ; une couleur mal formée, du blanc
+    private static function color(mixed $color): string
+    {
+        return is_string($color) && preg_match('/^#[0-9a-f]{6}$/i', $color) === 1
+            ? 'FF'.strtoupper(substr($color, 1))
+            : self::DEFAULT_COLOR;
     }
 }
