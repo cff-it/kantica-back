@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $id
  * @property string $uuid
  * @property int $user_id
- * @property string $contact_name
+ * @property string|null $contact_name
  * @property string|null $contact_phone
  * @property string|null $relationship
  * @property Carbon $created_at
