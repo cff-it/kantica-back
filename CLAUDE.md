@@ -2557,10 +2557,14 @@ public function toDTO(): CheckInDTO
     **Ordre des verrous** : ces événements sont verrouillés d'abord (`EventHistoryService::lockEventsOfExternal`,
     `EventRepository::lockManyForUpdate`, par identifiant croissant), puis l'externe. Une inscription et une saisie des
     présences verrouillent l'événement puis les externes qu'elles citent ; écrire dans l'historique d'un événement (clé
-    étrangère, `FOR KEY SHARE` sous PostgreSQL) en tenant déjà l'externe mettrait les deux en impasse. Reste possible : un
-    événement où l'externe arrive entre la lecture de ses événements et son verrou reçoit sa ligne sans avoir été verrouillé
-    d'abord ; une impasse n'y survient que si une autre écriture tient cet événement en attendant l'externe au même instant
-    (PostgreSQL annule alors l'une des deux, sans rien écrire).
+    étrangère, `FOR KEY SHARE` sous PostgreSQL) en tenant déjà l'externe mettrait les deux en impasse. Les événements sont
+    **relus une fois l'externe verrouillé**, et c'est cette lecture qui fait foi (`recordExternalDeleted`) : plus aucune
+    inscription ni saisie des présences ne peut alors le citer. La première lecture ne sert qu'à prendre les verrous dans le
+    bon ordre (revue de la PR). Reste possible : un événement où l'externe arrive entre ces deux lectures reçoit sa ligne
+    (testé) sans avoir été verrouillé d'abord ; une impasse n'y survient que si une autre écriture tient cet événement en
+    attendant l'externe au même instant (PostgreSQL annule alors l'une des deux, sans rien écrire). Les invités de toutes
+    les inscriptions concernées sont lus en une requête, et l'auteur une fois : le nombre de requêtes ne dépend pas du
+    nombre d'événements de l'externe (revue de la PR).
   - Hors historique : les changements de l'événement lui-même (titre, dates, cotisation, annulation : KAN-117), que la
     décision Q28 ne couvre pas.
 - **Lecture** : `GET /api/events/{event}/history?page=` (`EventHistoryController`, `ListEventHistoryAction`,
@@ -2573,17 +2577,19 @@ public function toDTO(): CheckInDTO
 - **Fiche d'un événement** (`EventDetailResource`) : `can.view_history`.
 - Requête Bruno `events/history` (seq 18 ; `cancellation`, `types-save`, `delete` et `places-delete` passent en 19 à 22).
 - **Vérifié** (branche `feature/kan-123-historique`) :
-  - tests : `EventHistoryTest` (32 : inscription créée avec motif, message et invités, inscription nue, modification réduite
+  - tests : `EventHistoryTest` (34 : inscription créée avec motif, message et invités, inscription nue, modification réduite
     à ce qui change, motif et message retirés, modification sans changement (invités dans un autre ordre compris),
     inscription annulée restée visible, reprise après une annulation ; paiement avec montant, jour et commentaire,
     annulation écrite une fois ; première saisie des présences (membres et externe), première saisie à 0 présent,
     correction, correction sans changement ; suppression d'un externe dans chaque événement, seul invité retiré, externe
-    présent nulle part, ses événements verrouillés avant lui (sous PostgreSQL) ; ordre et format exact d'une ligne, 20 par page, seul l'événement demandé ; six lecteurs (bureau,
+    présent nulle part, ses événements verrouillés avant lui (sous PostgreSQL), événement rejoint entre les verrous et
+    l'écriture qui reçoit quand même sa ligne, même nombre de requêtes pour un ou trois événements ; ordre et format exact
+    d'une ligne, 20 par page, seul l'événement demandé ; six lecteurs (bureau,
     admin, responsable, commission « gérer les événements », membre et compte sans rôle refusés), invité et compte en
     attente, lignes des paiements selon « suivre les cotisations », 404, 405 pour les quatre méthodes d'écriture, noms figés
     (membre renommé, auteur supprimé), `can.view_history`), `EventDetailTest`, `ListPageTest` ;
-  - suite complète sous SQLite (2269 réussis, 26 ignorés : verrous de PostgreSQL) et sous PostgreSQL (2295 réussis),
-    `vendor/bin/pint --test` ;
+  - suite complète sous SQLite (2271 réussis après la revue, 26 ignorés : verrous de PostgreSQL) et sous PostgreSQL (2297
+    réussis), `vendor/bin/pint --test` ;
   - base de dev : migration jouée ; appels réels par jetons d'essai (admin, membre) sur un concert d'essai : paiement
     enregistré puis annulé depuis l'écran (deux lignes, montant et jour), message de l'inscription modifié par le membre (une
     ligne « Message : Sans message → … »), même inscription renvoyée (rien d'écrit) ; historique 200 pour l'admin, 403 pour

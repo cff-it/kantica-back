@@ -121,8 +121,9 @@ class EventSubscriptionRepository
     }
 
     /**
-     * Inscriptions qui ont l'externe parmi leurs invités, avec le membre (prénoms), par événement (historique de la
-     * suppression d'un externe, KAN-123).
+     * Inscriptions qui ont l'externe parmi leurs invités, par événement, avec le membre (prénoms) et tous leurs invités par
+     * nom puis prénom (historique de la suppression d'un externe, KAN-123). Les invités de toutes ces inscriptions sont lus
+     * en une requête, et non une par inscription (revue de la PR).
      *
      * @return Collection<int, EventSubscription>
      */
@@ -130,9 +131,10 @@ class EventSubscriptionRepository
     {
         return EventSubscription::query()
             ->whereHas('guests', fn (Builder $guests) => $guests->where('externals.id', $externalId))
-            ->with('user.firstnames')
+            ->with(['user.firstnames', 'guests',])
             ->orderBy('event_id')
-            ->get();
+            ->get()
+            ->each(fn (EventSubscription $subscription) => $this->sortGuests($subscription));
     }
 
     /**

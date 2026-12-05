@@ -16,13 +16,17 @@ use App\Models\EventHistoryEntry;
 use App\Models\EventSubscription;
 use App\Models\External;
 use App\Models\User;
+use App\Repositories\EventRepository;
+use App\Repositories\EventSubscriptionRepository;
 use Carbon\Carbon;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\VoiceSeeder;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
+use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Member\Concerns\CreatesMembers;
 use Tests\TestCase;
@@ -400,6 +404,50 @@ class EventHistoryTest extends TestCase
         $this->assertSame(2, EventHistoryEntry::query()->count());
     }
 
+    // Les événements de l'externe sont lus deux fois : pour les verrouiller avant lui, puis, l'externe verrouillé, pour écrire
+    // leurs lignes. La seconde lecture fait foi : un événement qu'il rejoint entre les deux (inscription ou saisie des présences
+    // validée juste avant son verrou) reçoit sa ligne, sans avoir été verrouillé d'abord (revue de la PR)
+    public function test_an_event_joined_between_the_locks_and_the_record_still_gets_its_line(): void
+    {
+        $feno = $this->external('Rabe', 'Feno');
+        $this->subscription($this->nirina, [$feno,]);
+        $rehearsal = Event::factory()->startingAt('2026-12-04 14:00:00')->recorded()->create();
+        EventExternalCheck::create(['event_id' => $rehearsal->id, 'external_id' => $feno->id,]);
+        // Lecture des verrous faite avant que l'externe rejoigne les deux événements
+        $this->partialMock(EventSubscriptionRepository::class, function (MockInterface $subscriptions) {
+            $subscriptions->shouldReceive('eventIdsHostingExternal')->once()->andReturn([]);
+        });
+        $this->partialMock(EventRepository::class, function (MockInterface $events) {
+            $events->shouldReceive('eventIdsWithExternalPresent')->once()->andReturn([]);
+            $events->shouldReceive('eventIdsWithExternalPresent')->passthru();
+        });
+        Sanctum::actingAs($this->bureau);
+
+        $this->deleteJson("/api/externals/{$feno->id}")->assertNoContent();
+
+        $this->assertSame(
+            [['label' => 'Invités de Malala Nirina', 'old' => 'Feno Rabe', 'new' => 'Aucun invité',],],
+            $this->entries()[0]['lines'],
+        );
+        $this->assertSame(
+            [['label' => 'Présence', 'old' => 'Enregistrée', 'new' => 'Retirée',],],
+            $this->entries($rehearsal)[0]['lines'],
+        );
+    }
+
+    // Invités des inscriptions et auteur lus une fois, quel que soit le nombre d'événements de l'externe : seules les lignes
+    // écrites s'ajoutent, une par événement (revue de la PR)
+    public function test_deleting_an_external_reads_a_constant_number_of_queries(): void
+    {
+        Sanctum::actingAs($this->bureau);
+        // Les droits du compte sont lus à la première requête, puis gardés pour lui
+        $this->deleteJson("/api/externals/{$this->external('Zafy', 'Toky')->id}")->assertNoContent();
+        $few = $this->countDeletionReads($this->externalIn(1));
+
+        $this->assertSame($few, $this->countDeletionReads($this->externalIn(3)));
+        $this->assertSame(4, EventHistoryEntry::query()->count());
+    }
+
     // ── Lecture ─────────────────────────────────────────────────────────
 
     // Du plus récent au plus ancien ; dans une même seconde, de la dernière écrite à la première
@@ -637,6 +685,42 @@ class EventHistoryTest extends TestCase
     private function external(string $lastName, string $firstName): External
     {
         return External::create(['last_name' => $lastName, 'first_name' => $firstName, 'type' => ExternalType::Guest,]);
+    }
+
+    // Externe invité, avec un autre, par Malala Nirina à autant de nouveaux événements, et présent à chacun
+    private function externalIn(int $events): External
+    {
+        $external = $this->external('Rabe', 'Feno');
+
+        foreach (range(1, $events) as $day) {
+            $event = Event::factory()->startingAt(sprintf('2026-12-%02d 14:00:00', 20 + $day))->withSubscriptions()->create();
+            $subscription = EventSubscription::create([
+                'event_id'      => $event->id,
+                'user_id'       => $this->nirina->id,
+                'subscribed_at' => now()->subDays(3),
+            ]);
+            $subscription->guests()->attach([
+                $external->id                              => ['event_id' => $event->id,],
+                $this->external('Andry', "Aina {$day}")->id => ['event_id' => $event->id,],
+            ]);
+            EventExternalCheck::create(['event_id' => $event->id, 'external_id' => $external->id,]);
+        }
+
+        return $external;
+    }
+
+    // Requêtes de la suppression de l'externe, sans l'écriture des lignes de l'historique (une par événement)
+    private function countDeletionReads(External $external): int
+    {
+        $count = 0;
+        DB::listen(function (QueryExecuted $query) use (&$count) {
+            if (!str_starts_with($query->sql, 'insert into "event_history_entries"')) {
+                $count++;
+            }
+        });
+        $this->deleteJson("/api/externals/{$external->id}")->assertNoContent();
+
+        return $count;
     }
 
     /**

@@ -215,7 +215,9 @@ class EventHistoryService
     /**
      * Suppression d'un externe (KAN-115) : il quitte les invités et les présents des événements où il figurait. Une ligne par
      * événement, à son nom, pour que l'historique dise pourquoi une inscription a perdu un invité. À appeler avant la
-     * suppression, les événements verrouillés (`lockEventsOfExternal`), puis l'externe.
+     * suppression, les événements verrouillés (`lockEventsOfExternal`), puis l'externe. Ses événements sont relus ici, et
+     * c'est cette lecture qui fait foi : l'externe verrouillé, aucune inscription ni saisie des présences ne peut plus le
+     * citer ; celle de `lockEventsOfExternal` ne sert qu'à prendre les verrous dans le bon ordre (revue de la PR).
      */
     public function recordExternalDeleted(External $external, int $authorId, Carbon $at): void
     {
@@ -223,7 +225,7 @@ class EventHistoryService
         $lines = [];
 
         foreach ($this->subscriptions->hostingExternal($external->id) as $subscription) {
-            $guests = $this->subscriptions->guestsOf($subscription);
+            $guests = $subscription->guests;
             $lines[$subscription->event_id][] = $this->line(
                 'Invités de '.$this->memberName($subscription->user),
                 $this->externalNames($guests),
@@ -235,18 +237,16 @@ class EventHistoryService
             $lines[$eventId][] = $this->line('Présence', 'Enregistrée', 'Retirée');
         }
 
+        if ($lines === []) {
+            return;
+        }
+
         ksort($lines);
+        // Lu une fois pour tous les événements (revue de la PR)
+        $author = $this->authorName($authorId);
 
         foreach ($lines as $eventId => $eventLines) {
-            $this->history->create(
-                $eventId,
-                EventHistoryType::ExternalDeleted,
-                $authorId,
-                $this->authorName($authorId),
-                $name,
-                $eventLines,
-                $at,
-            );
+            $this->history->create($eventId, EventHistoryType::ExternalDeleted, $authorId, $author, $name, $eventLines, $at);
         }
     }
 
