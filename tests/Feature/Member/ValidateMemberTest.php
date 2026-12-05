@@ -9,6 +9,8 @@ use App\Models\User;
 use App\Notifications\AccountValidatedNotification;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\ChannelManager;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -72,6 +74,47 @@ class ValidateMemberTest extends TestCase
         Notification::assertNothingSent();
     }
 
+    // Membre ajouté par le bureau sans adresse email (correction du 5 décembre 2026) : son compte est déjà actif, la validation
+    // ne change rien et ne notifie personne
+    public function test_validating_a_member_added_without_mail_has_no_effect(): void
+    {
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
+        $uuid = $this->postJson('/api/members', ['last_name' => 'Rakoto', 'first_name' => 'Hanta',])
+            ->assertCreated()
+            ->json('data.uuid');
+
+        $this->postJson("/api/members/{$uuid}/validate")
+            ->assertOk()
+            ->assertJsonPath('data.status', UserStatus::Active->value)
+            ->assertJsonPath('data.mail', null);
+
+        Notification::assertNothingSent();
+    }
+
+    // Compte en attente sans adresse : aucune route n'en crée (l'inscription exige une adresse), mais sa validation ne doit pas
+    // échouer. La notification passe ici par le vrai canal (file synchrone, mails gardés en mémoire) : sans adresse, Laravel
+    // n'envoie rien (revue de la PR)
+    public function test_validating_a_pending_account_without_mail_sends_no_mail(): void
+    {
+        Notification::swap(new ChannelManager($this->app));
+        $withoutMail = User::factory()->pending()->create(['mail' => null,]);
+        $withoutMail->assignRole(RoleName::Member->value);
+        $withMail = $this->pendingMember();
+        Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
+
+        $this->postJson("/api/members/{$withoutMail->uuid}/validate")
+            ->assertOk()
+            ->assertJsonPath('data.status', UserStatus::Active->value);
+
+        $this->assertSame(UserStatus::Active, $withoutMail->refresh()->status);
+        $this->assertSame([], $this->mailRecipients());
+
+        // Témoin : le compte qui a une adresse reçoit le mail de validation
+        $this->postJson("/api/members/{$withMail->uuid}/validate")->assertOk();
+
+        $this->assertSame([$withMail->mail,], $this->mailRecipients());
+    }
+
     public function test_validating_an_unknown_member_returns_404(): void
     {
         Sanctum::actingAs($this->userWithRole(RoleName::Bureau));
@@ -131,5 +174,21 @@ class ValidateMemberTest extends TestCase
         $user->assignRole($role->value);
 
         return $user;
+    }
+
+    /**
+     * Destinataires des mails envoyés (transport `array` des tests).
+     *
+     * @return list<string>
+     */
+    private function mailRecipients(): array
+    {
+        return Mail::mailer()->getSymfonyTransport()->messages()
+            ->flatMap(fn ($sent) => array_map(
+                fn ($recipient) => $recipient->getAddress(),
+                $sent->getEnvelope()->getRecipients(),
+            ))
+            ->values()
+            ->all();
     }
 }

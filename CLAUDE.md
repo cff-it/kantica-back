@@ -547,14 +547,23 @@ public function toDTO(): CheckInDTO
     une fiche qui n'en a pas), `ListMembersTest`, `ExportMembersTest`, `ManageRolesTest` et `EventAttendancesTest` (compte sans
     email ni pupitre listé, compté, exporté avec des cellules vides, rôle changé, coché présent),
     `MemberRecordOptionalFieldsMigrationTest` (colonnes facultatives ; retour arrière arrêté en listant les fiches, puis
-    colonnes obligatoires et migration rejouée) ;
+    colonnes obligatoires et migration rejouée ; après la revue de la PR : `change()` redéfinissant toute la colonne, et
+    reconstruisant la table sous SQLite, clés étrangères et index des trois tables, dont la clé du pupitre vers
+    `voice_groups` et l'unicité de l'email, identiques après le retour en arrière comme après la migration, et toujours
+    appliqués par la base), `ValidateMemberTest` (après la revue : un membre ajouté sans email est déjà actif, sa validation
+    ne change rien ; un compte en attente sans adresse, qu'aucune route ne crée, est validé sans erreur et sans mail, par le
+    vrai canal de notification) ;
   - suite complète sous SQLite (2281 réussis, 26 ignorés) et sous PostgreSQL (2307 réussis), `vendor/bin/pint --test` ;
+    après la revue, ces deux fichiers sous SQLite et PostgreSQL (13 réussis) ;
   - base de dev : migration jouée ; appels réels par jetons de test (bureau, admin ; supprimés ensuite, avec les membres
     d'essai) : ajout avec nom et prénom seuls (201, sans invitation), refus attendus (422), modification (200), export CSV et
     « Gestion des rôles » avec un compte sans email ; écrans du front contre ce back (section « Ajout d'un membre » de
     `kantica-front/CLAUDE.md`).
 - **Limites** : l'import Excel exige toujours une adresse (hors de cette correction) ; un membre ajouté avec une adresse mais
-  une fiche incomplète devra remplir les champs obligatoires de sa propre fiche s'il l'ouvre (règles inchangées).
+  une fiche incomplète devra remplir les champs obligatoires de sa propre fiche s'il l'ouvre (règles inchangées). Aucun
+  contrôle des homonymes à l'ajout (revue de la PR) : l'import écarte une ligne dont le nom et les prénoms existent déjà, l'ajout
+  à la main ne l'a jamais fait, et sans email plus rien n'arrête un membre ajouté deux fois ; un avertissement qu'on peut passer
+  demanderait un écran de confirmation, laissé à une suite.
 - **Non vérifié** : la préprod Railway (après la fusion).
 
 ### Mot de passe oublié (KAN-85, lot 7)
