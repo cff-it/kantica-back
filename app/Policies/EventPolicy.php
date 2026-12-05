@@ -64,6 +64,13 @@ class EventPolicy
             || ($event?->manager_id !== null && $event->manager_id === $user->id);
     }
 
+    // Historique des modifications (KAN-123, décision Q28) : comme la liste des inscrits, le responsable de l'événement et le
+    // droit « gérer les événements ». Ses lignes des paiements demandent en plus « suivre les cotisations » (`trackDues`)
+    public function viewHistory(User $user, ?Event $event = null): bool
+    {
+        return $this->viewSubscriptions($user, $event);
+    }
+
     // Saisie des présences (KAN-12, US-11) : droit « saisir les présences » (KAN-114 ; avant, le bureau et l'admin)
     public function manageAttendances(User $user): bool
     {

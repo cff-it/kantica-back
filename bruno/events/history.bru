@@ -1,0 +1,49 @@
+meta {
+  name: history
+  type: http
+  seq: 18
+}
+
+get {
+  url: {{baseUrl}}/events/{{eventUuid}}/history?page=1
+  body: none
+  auth: bearer
+}
+
+params:query {
+  page: 1
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("historique des modifications", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data).to.be.an("array");
+    expect(res.body.meta).to.include.keys("current_page", "last_page", "total");
+    res.body.data.forEach(function (entry) {
+      expect(entry).to.have.all.keys("id", "type", "created_at", "author", "subject", "lines");
+      entry.lines.forEach(function (line) {
+        expect(line).to.have.all.keys("label", "old", "new");
+      });
+    });
+  });
+}
+
+docs {
+  Historique des modifications d'un événement (KAN-123, décision Q28), en lecture seule : le responsable de l'événement et
+  le droit « gérer les événements » (403 sinon ; fiche : `can.view_history`). Du plus récent au plus ancien, 20 lignes par
+  page (`page` de 1 à 100 000). Chaque ligne : `id`, `type` (`subscription_created`, `subscription_updated`,
+  `subscription_cancelled`, `subscription_resumed`, `payment_recorded`, `payment_cancelled`, `attendances_recorded`,
+  `attendances_corrected`, `external_deleted`), `created_at`, `author` (nom de qui a fait le changement), `subject` (la
+  personne concernée : le membre inscrit ou payé, l'externe supprimé ; null pour les présences) et `lines`
+  (`[{label, old, new}]` : chaque valeur avant et après, en texte, `old` à null pour une valeur qui n'existait pas). Noms,
+  montants et dates sont figés à l'écriture. Les lignes des paiements ne se lisent qu'avec, en plus, « suivre les
+  cotisations ».
+}

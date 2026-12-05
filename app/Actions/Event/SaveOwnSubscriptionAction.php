@@ -9,6 +9,7 @@ use App\Models\External;
 use App\Repositories\EventRepository;
 use App\Repositories\EventSubscriptionRepository;
 use App\Repositories\ExternalRepository;
+use App\Services\EventHistoryService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -17,7 +18,7 @@ use Illuminate\Validation\ValidationException;
  * Une inscription annulée reprend vie. L'événement est verrouillé le temps de l'écriture : deux inscriptions simultanées (ou
  * une inscription et la fermeture des inscriptions) passent l'une après l'autre, et un externe ne peut pas être invité par
  * deux membres à la fois. Les invités sont verrouillés en partage : un externe supprimé entre-temps donne un 422 plutôt
- * qu'une erreur 500 sur la clé étrangère.
+ * qu'une erreur 500 sur la clé étrangère. Le changement est écrit dans l'historique de l'événement (KAN-123).
  */
 readonly class SaveOwnSubscriptionAction
 {
@@ -25,6 +26,7 @@ readonly class SaveOwnSubscriptionAction
         private EventRepository $events,
         private EventSubscriptionRepository $subscriptions,
         private ExternalRepository $externals,
+        private EventHistoryService $history,
     ) {}
 
     public function __invoke(SubscriptionDTO $dto): void
@@ -36,7 +38,10 @@ readonly class SaveOwnSubscriptionAction
             $subscription = $this->subscriptions->findForUpdate($event->id, $dto->userId);
             $this->ensureGuestsAvailable($event->id, $dto->guestIds, $subscription?->id);
 
-            $this->subscriptions->save($subscription, $dto, now());
+            $before = $subscription === null ? null : $this->history->subscriptionState($subscription);
+            $now = now();
+            $this->subscriptions->save($subscription, $dto, $now);
+            $this->history->recordSubscriptionSaved($dto, $before, $now);
         });
     }
 

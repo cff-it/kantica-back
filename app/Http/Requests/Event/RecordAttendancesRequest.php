@@ -58,6 +58,7 @@ class RecordAttendancesRequest extends FormRequest
         return new RecordAttendancesDTO(
             eventId: (int) $this->route('event'),
             presentMemberIds: array_map('intval', array_values($this->input('present_member_ids'))),
+            recordedBy: (int) $this->user()->id,
             presentExternalIds: $this->has('present_external_ids')
                 ? array_map(intval(...), $this->validated('present_external_ids'))
                 : null,

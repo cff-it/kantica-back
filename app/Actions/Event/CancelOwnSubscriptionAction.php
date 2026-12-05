@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Repositories\EventRepository;
 use App\Repositories\EventSubscriptionRepository;
 use App\Repositories\MemberRepository;
+use App\Services\EventHistoryService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
@@ -18,6 +19,7 @@ use Illuminate\Validation\ValidationException;
  * « Annuler mon inscription » (KAN-119) : immédiat, jusqu'au début de l'événement, avec un message ; un courriel le transmet au
  * responsable de l'événement (décision du cadrage). Pas de responsable, ou le responsable lui-même qui annule : pas de
  * courriel. Le courriel part après la transaction, par la file d'attente : une annulation refusée n'en envoie aucun.
+ * L'annulation est écrite dans l'historique de l'événement (KAN-123) : l'inscription annulée y reste visible.
  */
 readonly class CancelOwnSubscriptionAction
 {
@@ -25,6 +27,7 @@ readonly class CancelOwnSubscriptionAction
         private EventRepository $events,
         private EventSubscriptionRepository $subscriptions,
         private MemberRepository $members,
+        private EventHistoryService $history,
     ) {}
 
     public function __invoke(SubscriptionCancellationDTO $dto): void
@@ -40,7 +43,10 @@ readonly class CancelOwnSubscriptionAction
             }
 
             $this->ensureUpcoming($event);
-            $this->subscriptions->cancel($subscription, $dto->message, now());
+            $before = $this->history->subscriptionState($subscription);
+            $now = now();
+            $this->subscriptions->cancel($subscription, $dto->message, $now);
+            $this->history->recordSubscriptionCancelled($event->id, $dto->userId, $before, $dto->message, $now);
 
             return $event;
         });

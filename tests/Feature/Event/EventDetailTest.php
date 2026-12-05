@@ -100,6 +100,7 @@ class EventDetailTest extends TestCase
                     'cancel_subscription' => false,
                     'view_subscriptions'  => false,
                     'track_dues'          => false,
+                    'view_history'        => false,
                 ],
             ],]);
     }
@@ -134,6 +135,7 @@ class EventDetailTest extends TestCase
                 'cancel_subscription' => false,
                 'view_subscriptions'  => true,
                 'track_dues'          => false,
+                'view_history'        => true,
             ]);
     }
 
@@ -199,6 +201,7 @@ class EventDetailTest extends TestCase
             'cancel_subscription' => false,
             'view_subscriptions'  => true,
             'track_dues'          => false,
+            'view_history'        => true,
         ]);
     }
 

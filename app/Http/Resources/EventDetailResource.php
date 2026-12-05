@@ -19,7 +19,8 @@ use Illuminate\Http\Request;
  * l'événement. `can.delete` suppose l'événement sans présence, inscription (même annulée) ni paiement (même annulé) ;
  * `can.record_attendances`, un événement non annulé dont le jour est arrivé (règle du jour J) ; `can.subscribe`, des
  * inscriptions ouvertes ; `can.cancel_subscription`, une inscription en cours et un événement à venir ; `can.track_dues`,
- * le droit « suivre les cotisations » et un événement qui demande une cotisation.
+ * le droit « suivre les cotisations » et un événement qui demande une cotisation ; `can.view_history`, l'historique des
+ * modifications (KAN-123 : le responsable et le droit « gérer les événements »).
  *
  * @mixin Event
  */
@@ -62,6 +63,7 @@ class EventDetailResource extends EventResource
                     && $this->status() === EventStatus::Upcoming,
                 'view_subscriptions'  => $user?->can('viewSubscriptions', $this->resource) ?? false,
                 'track_dues'          => ($user?->can('trackDues', Event::class) ?? false) && $this->dues_amount !== null,
+                'view_history'        => $user?->can('viewHistory', $this->resource) ?? false,
             ],
         ];
     }

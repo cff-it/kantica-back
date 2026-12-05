@@ -142,6 +142,19 @@ class EventRepository
         return Event::lockForUpdate()->findOrFail($id);
     }
 
+    /**
+     * Verrouille plusieurs événements jusqu'à la fin de la transaction, par identifiant croissant (suppression d'un externe,
+     * KAN-123) : deux transactions qui en verrouillent plusieurs les prennent dans le même ordre.
+     *
+     * @param  list<int>  $ids
+     */
+    public function lockManyForUpdate(array $ids): void
+    {
+        if ($ids !== []) {
+            Event::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->pluck('id');
+        }
+    }
+
     public function create(array $data): Event
     {
         return Event::create($data);
@@ -350,6 +363,16 @@ class EventRepository
     public function presentExternalIds(int $eventId): array
     {
         return EventExternalCheck::where('event_id', $eventId)->pluck('external_id')->map(intval(...))->all();
+    }
+
+    /**
+     * Événements où l'externe est présent (historique de sa suppression, KAN-123).
+     *
+     * @return list<int>
+     */
+    public function eventIdsWithExternalPresent(int $externalId): array
+    {
+        return EventExternalCheck::where('external_id', $externalId)->orderBy('event_id')->pluck('event_id')->map(intval(...))->all();
     }
 
     /**

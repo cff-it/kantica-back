@@ -8,6 +8,7 @@ use App\Http\Controllers\CommissionController;
 use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\EventDuesController;
+use App\Http\Controllers\EventHistoryController;
 use App\Http\Controllers\EventSubscriptionController;
 use App\Http\Controllers\EventTypeController;
 use App\Http\Controllers\ExternalController;
@@ -471,6 +472,12 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
             ->whereUuid('event')
             ->where('payment', '[0-9]{1,18}')
             ->can('trackDues', Event::class);
+        // Historique des modifications (KAN-123) : inscriptions, paiements et présences, du plus récent au plus ancien, en
+        // lecture seule (aucune route n'y écrit). Le responsable et le droit « gérer les événements », contrôlés par la
+        // requête avec l'événement ; les lignes des paiements, en plus avec « suivre les cotisations »
+        Route::get('/{event}/history', [EventHistoryController::class, 'index'])
+            ->whereUuid('event')
+            ->can('viewAny', Event::class);
     });
 
     // ── Types d'événements et lieux (KAN-117) ───────────────────────────
