@@ -14,10 +14,10 @@ use App\DTOs\Mass\MassProgramSlideDTO;
  * Garamond ou Source Sans 3, les deux polices de la charte), `size`, `bold`, `italic`, `color` (`#rrggbb`), `align` (left,
  * center, right), `uppercase`, `letter_spacing` (en points) et `line_height` (interligne, en multiple de la taille).
  *
- * Une diapositive générée reprend le gabarit du PPTX (MassSlideDeck) : surtitre doré en capitales, paroles en Cormorant
- * Garamond blanc ; le fond bleu nuit et le logo restent ceux du masque, communs à toutes les diapositives. Les positions sont
- * celles de l'aperçu du front, relevées sur la maquette (surtitre à 154 px du haut, 152 dans le PPTX) : le dessin de l'écran
- * fait foi, le PPTX s'y accorde (KAN-128).
+ * Une diapositive générée suit le gabarit du PPTX de KAN-19 : surtitre doré en capitales, paroles en Cormorant Garamond
+ * blanc ; le fond bleu nuit et le logo restent ceux du masque, communs à toutes les diapositives. Les positions sont celles de
+ * l'aperçu du front, relevées sur la maquette (surtitre à 154 px du haut) : le dessin de l'écran fait foi, et le PPTX
+ * (MassSlideDeck, KAN-128) décale chaque zone de texte pour que ses lignes tombent à la même hauteur qu'à l'écran.
  */
 final class SlideTemplate
 {
