@@ -255,6 +255,26 @@ class GenerateMassPptxTest extends TestCase
         );
     }
 
+    // Ordre choisi depuis les miniatures (KAN-126) : l'Envoi déplacé en tête, une diapositive ajoutée derrière lui, le dernier
+    // couplet supprimé ; le PPTX suit cet ordre
+    public function test_the_pptx_follows_the_order_chosen_from_the_thumbnails(): void
+    {
+        $this->composeMockupMass();
+        Sanctum::actingAs($this->member);
+        $slides = "/api/masses/{$this->mass->uuid}/slides";
+        $uuids = array_column($this->getJson($slides)->assertOk()->json('data'), 'uuid');
+        $this->postJson("{$slides}/{$uuids[5]}/move", ['after' => null,])->assertOk();
+        $this->postJson($slides, ['after' => $uuids[5], 'objects' => [$this->textObject('note', 'Annonces', 300),],])->assertCreated();
+        $this->deleteJson("{$slides}/{$uuids[3]}")->assertOk();
+
+        $response = $this->get($this->url())->assertOk();
+
+        $this->assertSame(
+            ['ENVOI', 'Annonces', 'CHANT D\'ENTRÉE · REFRAIN', 'CHANT D\'ENTRÉE · COUPLET 1', 'CHANT D\'ENTRÉE · REFRAIN', 'KYRIE',],
+            array_column($this->slides($response), 0),
+        );
+    }
+
     // Une messe sans chant (ou sans strophe cochée) ne donne pas un fichier vide
     public function test_a_mass_without_slide_is_refused(): void
     {

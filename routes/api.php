@@ -366,6 +366,15 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
         Route::delete('/{mass}/slides/{slide}', [MassSlideController::class, 'destroy'])
             ->whereUuid('slide')
             ->can('update', Mass::class);
+        // Diapositive ajoutée, déplacée ou remise de la corbeille (KAN-126) : posée derrière `after` (au début sans elle)
+        Route::post('/{mass}/slides', [MassSlideController::class, 'store'])
+            ->can('update', Mass::class);
+        Route::post('/{mass}/slides/{slide}/move', [MassSlideController::class, 'move'])
+            ->whereUuid('slide')
+            ->can('update', Mass::class);
+        Route::post('/{mass}/slides/{slide}/restore', [MassSlideController::class, 'restore'])
+            ->whereUuid('slide')
+            ->can('update', Mass::class);
     });
 
     // ── Membres & rôles ─────────────────────────────────────────────────

@@ -1,0 +1,63 @@
+meta {
+  name: slides-create
+  type: http
+  seq: 23
+}
+
+post {
+  url: {{baseUrl}}/masses/{{massUuid}}/slides
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "after": null,
+    "objects": []
+  }
+}
+
+script:pre-request {
+  // « Nouvelle diapositive » derrière la 1re diapositive, rangée par `slides`
+  req.setBody({ after: bru.getVar("slideUuid") || null, objects: [] });
+}
+
+script:post-response {
+  if (res.status === 201) {
+    bru.setVar("addedSlideUuid", res.body.meta.slide);
+  }
+}
+
+tests {
+  test("diapositive ajoutée juste derrière celle choisie", function () {
+    expect(res.status).to.equal(201);
+    const uuids = res.body.data.map((item) => item.uuid);
+    const index = uuids.indexOf(res.body.meta.slide);
+    expect(uuids[index - 1]).to.equal(bru.getVar("slideUuid"));
+    expect(res.body.data[index].origin).to.equal("added");
+    expect(res.body.data[index].objects).to.eql([]);
+  });
+}
+
+docs {
+  Diapositive ajoutée (KAN-126, « Nouvelle diapositive » ou « Dupliquer » depuis les miniatures) : droit « modifier les
+  messes ». Lancer d'abord `slides`, qui range `slideUuid`. Range l'UUID de la nouvelle dans `addedSlideUuid`, pour
+  `slides-move`.
+
+  - Corps : `after`, l'UUID de la diapositive derrière laquelle la poser (`null` : au début ; clé obligatoire), et
+    `objects`, ses objets, aux règles de `slides-update` : `[]` pour une diapositive vierge (le fond et le logo viennent du
+    gabarit), les objets de la diapositive copiée pour « Dupliquer »
+  - Une diapositive ajoutée (`origin` `added`) n'est jamais touchée par la mise à jour d'après la messe ; seul
+    `slides-reset` la retire
+  - 201, les diapositives de la messe et `meta.slide`, l'UUID de la nouvelle. 422 sur `after` si ce n'est pas une
+    diapositive actuelle de la messe (« Les diapositives ont changé entre-temps : rechargez la page. »), sur `objects.*`
+    comme `slides-update`, sur `slide` au-delà de 300 diapositives
+}

@@ -92,8 +92,8 @@ final class SlideTemplate
     }
 
     /**
-     * Forme enregistrée d'une liste de zones de texte (KAN-125 : objets reçus de l'éditeur, validés par
-     * UpdateMassSlideRequest) : les clés du gabarit dans son ordre, rien d'autre ; un texte vide (`null`) devient « », ses fins
+     * Forme enregistrée d'une liste de zones de texte (KAN-125 : objets reçus de l'éditeur ; KAN-126 : objets d'une
+     * diapositive ajoutée ; validés par ValidatesSlideObjects) : les clés du gabarit dans son ordre, rien d'autre ; un texte vide (`null`) devient « », ses fins
      * de ligne « \n » ; la couleur en minuscules ; un nombre entier reste entier (JSON ne distingue pas `1.0` de `1`). Deux
      * listes de même contenu ont la même forme : une diapositive générée qui revient à son gabarit n'est plus retouchée
      *

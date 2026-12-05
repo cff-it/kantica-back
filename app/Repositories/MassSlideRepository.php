@@ -24,6 +24,12 @@ class MassSlideRepository
             ->get();
     }
 
+    // Une diapositive de la messe, en corbeille comprise (KAN-126 : « Annuler » une suppression) ; 404 sinon
+    public function findOfMass(int $massId, string $uuid): MassSlide
+    {
+        return MassSlide::withTrashed()->where('mass_id', $massId)->where('uuid', $uuid)->firstOrFail();
+    }
+
     // Enregistre une mise à jour (MassSlideSync) : retire pour de bon ce qu'elle retire, puis écrit les diapositives nouvelles
     // ou changées, rien d'autre
     public function save(MassSlideSyncDTO $sync): void
@@ -53,6 +59,12 @@ class MassSlideRepository
     public function delete(MassSlide $slide): void
     {
         $slide->delete();
+    }
+
+    // Sortie de la corbeille (KAN-126), avec son contenu
+    public function restore(MassSlide $slide): void
+    {
+        $slide->restore();
     }
 
     // « Réinitialiser les diapositives » : toutes retirées pour de bon, corbeille comprise
