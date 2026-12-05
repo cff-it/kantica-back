@@ -1,0 +1,39 @@
+meta {
+  name: slides-refresh
+  type: http
+  seq: 20
+}
+
+post {
+  url: {{baseUrl}}/masses/{{massUuid}}/slides/{{slideUuid}}/refresh
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("la diapositive reprend le texte de la messe et n'est plus retouchée", function () {
+    expect(res.status).to.equal(200);
+    const slide = res.body.data.find((item) => item.uuid === bru.getVar("slideUuid"));
+    expect(slide.retouched).to.equal(false);
+    expect(slide.status).to.equal(null);
+  });
+}
+
+docs {
+  « Mettre à jour » une diapositive (KAN-124) : droit « modifier les messes ». Lancer d'abord `slides`, qui range
+  `slideUuid`.
+
+  - Une diapositive générée reprend le texte et le gabarit de sa source dans la messe ; ses retouches sont perdues
+  - Diapositive ajoutée à la main, ou générée dont la source a quitté la messe : 422 sur `slide` (« Cette diapositive a été
+    ajoutée à la main : elle n'a rien à mettre à jour. », « Cette diapositive a été retirée de la messe : elle ne peut plus
+    être mise à jour. »)
+  - Diapositive inconnue, supprimée ou d'une autre messe : 404. Réponse : toutes les diapositives de la messe
+}
