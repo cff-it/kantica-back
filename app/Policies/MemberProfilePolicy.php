@@ -11,18 +11,21 @@ use App\Services\UserRightsService;
  *
  * Aucune règle par fiche : seul le droit « gérer les membres » compte (KAN-114 ; avant, le bureau et l'admin), les abilities
  * sont donc appelées avec la classe (`->can('view', UserProfile::class)`). Seule exception, la liste des membres sans leurs
- * coordonnées, ouverte aussi au droit « régler les messes » (animateurs). Un membre consulte et modifie sa propre fiche via
- * `/api/me/profile`.
+ * coordonnées, ouverte aussi aux droits « régler les messes » (animateurs) et « gérer les événements » (responsable d'un
+ * événement). Un membre consulte et modifie sa propre fiche via `/api/me/profile`.
  */
 class MemberProfilePolicy
 {
     public function __construct(private readonly UserRightsService $rights) {}
 
-    // Liste des membres : qui gère les membres, et qui règle les messes, pour choisir les animateurs d'une messe (KAN-26) ;
-    // celui-ci n'y voit pas les coordonnées (viewContacts)
+    // Liste des membres : qui gère les membres, qui règle les messes, pour choisir les animateurs d'une messe (KAN-26), et qui
+    // gère les événements, pour choisir le responsable d'un événement (KAN-117) ; ces deux-là n'y voient pas les coordonnées
+    // (viewContacts)
     public function viewAny(User $user): bool
     {
-        return $this->manages($user) || $this->rights->has($user, PermissionName::ConfigureMasses);
+        return $this->manages($user)
+            || $this->rights->has($user, PermissionName::ConfigureMasses)
+            || $this->rights->has($user, PermissionName::ManageEvents);
     }
 
     // Téléphone et adresse de contact dans la liste des membres

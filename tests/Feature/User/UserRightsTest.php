@@ -324,13 +324,33 @@ class UserRightsTest extends TestCase
         $this->getJson('/api/events/abc/payments')->assertNotFound();
     }
 
-    // La liste des membres s'ouvre aussi au droit « régler les messes » (animateurs d'une messe), sans les coordonnées
-    public function test_configuring_the_masses_opens_the_member_list_without_contacts(): void
+    /**
+     * Droits qui ouvrent la liste des membres sans les coordonnées : choisir les animateurs d'une messe (KAN-26) et le
+     * responsable d'un événement (KAN-117).
+     *
+     * @return array<string, array{0: PermissionName}>
+     */
+    public static function memberListRights(): array
+    {
+        return [
+            'régler les messes'    => [PermissionName::ConfigureMasses,],
+            'gérer les événements' => [PermissionName::ManageEvents,],
+        ];
+    }
+
+    // La liste des membres s'ouvre aussi aux droits « régler les messes » (animateurs d'une messe) et « gérer les
+    // événements » (responsable d'un événement), sans les coordonnées
+    #[DataProvider('memberListRights')]
+    public function test_choosing_animators_or_a_manager_opens_the_member_list_without_contacts(PermissionName $right): void
     {
         $vola = $this->member('Rasoa', 'Vola');
         $member = $this->member('Rakoto', 'Fara', 'A');
-        $this->commission('Liturgie', [PermissionName::ConfigureMasses,], [$member,]);
+        $this->roleRights(RoleName::Member, []);
         Sanctum::actingAs($member);
+        $this->getJson('/api/members')->assertForbidden();
+
+        $this->commission('Commission', [$right,], [$member,]);
+        Sanctum::actingAs($member->fresh());
 
         $row = $this->getJson('/api/members?search=vola')->assertOk()->json('data.0');
         $this->assertSame($vola->uuid, $row['uuid']);

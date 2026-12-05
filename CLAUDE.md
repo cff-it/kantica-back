@@ -1967,7 +1967,8 @@ public function toDTO(): CheckInDTO
     `manager_id`, le responsable est le créateur s'il est membre de la chorale (jamais le compte administrateur originel) ;
     `null` : sans responsable. La modification est complète (un champ facultatif absent est effacé) et ne touche ni la
     saisie des présences ni l'annulation. Réponse : la fiche. `type`, `location`, `need_payment` et `payment_amount` ne
-    sont plus lus ;
+    sont plus lus. Pour choisir le responsable, la liste des membres (`GET /api/members`) s'ouvre aussi au droit « gérer
+    les événements », sans les coordonnées, comme au droit « régler les messes » (`MemberProfilePolicy::viewAny`) ;
   - `PUT /api/events/{event}/cancellation` (`SetEventCancellationAction`, `CancelEventRequest`, droit « gérer les
     événements ») : `{cancelled: true|false}` (422 « Dites si l'événement est annulé ou non. »). Annulé une seconde fois,
     il garde la date de la première annulation. Un événement annulé garde ses présences, inscriptions et paiements ; sa
