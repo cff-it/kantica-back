@@ -149,16 +149,73 @@ class UserRepository
     }
 
     // Nouveau mot de passe, déjà haché (mot de passe oublié, KAN-85). Les jetons de connexion du compte sont retirés : un appareil
-    // perdu, ou quelqu'un qui connaissait l'ancien mot de passe, n'y a plus accès
-    public function resetPassword(User $user, string $hashedPassword): void
+    // perdu, ou quelqu'un qui connaissait l'ancien mot de passe, n'y a plus accès.
+    // KAN-2 : ses comptes Google et Facebook liés partent aussi (vrai s'il en avait). Le lien du mail prouve que la personne
+    // tient la boîte du compte ; rien ne dit qui avait lié ces comptes : quelqu'un entré avec l'ancien mot de passe ou par une
+    // session ouverte, ou qui aurait créé le compte avec cette adresse avant elle. « Mot de passe oublié » suffit ainsi à
+    // reprendre un compte, comme avant les comptes liés ; ils se lient de nouveau ensuite, en une confirmation.
+    // Pour la même raison, une adresse jamais vérifiée le devient : le mot de passe du compte est désormais celui de la
+    // personne qui tient sa boîte, et une liaison par Google seul ne le lui retirera pas (takeOverUnverified)
+    public function resetPassword(User $user, string $hashedPassword): bool
     {
-        $user->forceFill(['password' => $hashedPassword,])->save();
+        $user->forceFill(['password' => $hashedPassword, 'email_verified_at' => $user->email_verified_at ?? now(),])->save();
         $user->tokens()->delete();
+
+        return $user->socialAccounts()->delete() > 0;
     }
 
     public function findByMail(string $mail): ?User
     {
         return User::where('mail', $mail)->first();
+    }
+
+    // Compte qui porte l'adresse donnée par Google ou Facebook (KAN-2) : l'adresse exacte d'abord, comme à la connexion, puis
+    // sans tenir compte de la casse (le fournisseur rend l'adresse dans la casse choisie chez lui), le plus ancien d'abord
+    public function findByMailIgnoringCase(string $mail): ?User
+    {
+        return $this->findByMail($mail)
+            ?? User::whereRaw('lower(mail) = ?', [Str::lower($mail),])->orderBy('id')->first();
+    }
+
+    // Compte verrouillé jusqu'à la fin de la transaction (KAN-2) : ses moyens de connexion (comptes liés, mot de passe)
+    // changent l'un après l'autre, et la règle « garder au moins un moyen de connexion » se lit sur un compte à jour. Sans
+    // effet sous SQLite, qui sérialise déjà les écritures
+    public function findForUpdate(int $id): User
+    {
+        return User::query()->lockForUpdate()->findOrFail($id);
+    }
+
+    // Compte créé par Google ou Facebook (KAN-2) : en attente de validation, comme une inscription, et sans mot de passe.
+    // L'adresse est tenue pour vérifiée quand le fournisseur fait foi pour elle ; sinon elle reste à vérifier par le mail
+    public function createFromProvider(string $mail, ?string $lastName, bool $mailVerified): User
+    {
+        $user = new User(['mail' => $mail, 'last_name' => $lastName, 'status' => UserStatus::Pending,]);
+        $user->forceFill(['email_verified_at' => $mailVerified ? now() : null,])->save();
+
+        return $user;
+    }
+
+    // Google vient de prouver que la personne tient l'adresse d'un compte qui ne l'avait jamais vérifiée (KAN-2). Tout ce qui
+    // permettait d'y entrer avant cette preuve est retiré : mot de passe, jetons de connexion, comptes liés. Celui qui aurait
+    // créé le compte avec l'adresse d'un autre, en attendant qu'il s'y connecte, n'y a plus accès
+    public function takeOverUnverified(User $user): void
+    {
+        $user->forceFill(['password' => null, 'email_verified_at' => now(),])->save();
+        $user->tokens()->delete();
+        $user->socialAccounts()->delete();
+    }
+
+    // Ferme les sessions du compte, sauf celle du jeton donné (KAN-2, déliaison d'un compte Google ou Facebook) : quelqu'un
+    // qui serait entré par le compte qu'on délie n'y reste pas. Les jetons de connexion n'expirent pas d'eux-mêmes
+    public function closeOtherSessions(User $user, ?int $keptTokenId): void
+    {
+        $tokens = $user->tokens();
+
+        if ($keptTokenId !== null) {
+            $tokens->whereKeyNot($keptTokenId);
+        }
+
+        $tokens->delete();
     }
 
     public function existsWithRole(string $role): bool

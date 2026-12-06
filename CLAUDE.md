@@ -187,7 +187,7 @@ public function toDTO(): CheckInDTO
 |---|---|
 | **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=` ; KAN-96 : `?libretto=`, tri par page, un nombre seul trouve la page ; KAN-98 : noms usuels cherchés, `matched_alias` ; KAN-99 : `?mass_setting=` ; KAN-101 : recherche en SQL dans tout le chant, `match` ; KAN-102 : `categories[]`, `with_score`, `with_video` ; KAN-108 : `suggest_category`, `suggest_season`, `suggested`), `RefreshSongSearchAction` (`app:refresh-song-search`, KAN-101), `ListMassSettingsAction`, `ShowMassSettingAction`, `CreateMassSettingAction`, `UpdateMassSettingAction`, `DeleteMassSettingAction` (`/api/mass-settings`, KAN-99 : messes chantées), `StoreSongScoreAction`, `UpdateSongScoreAction`, `DeleteSongScoreAction`, `OpenSongScoreAction` (partitions, KAN-100), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ListLibrettiAction`, `CreateLibrettoAction`, `UpdateLibrettoAction`, `DeleteLibrettoAction` (`/api/libretti`, KAN-96 : livrets et page d'un chant dans chacun), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
 | **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `ListMassStructureAction` et `UpdateMassStructureAction` (`GET` et `PUT /api/mass-structure`, KAN-107 : structure des messes de la chorale, recopiée par chaque nouvelle messe), `ShowChoirSettingsAction` et `UpdateChoirSettingsAction` (`GET` et `PATCH /api/choir-settings`, KAN-106 : heure habituelle des messes ; création et duplication reçoivent aussi l'heure et « Messe dominicale »), `FetchMassReadingsAction` (`POST /api/masses/{mass}/readings`, KAN-109 : lectures du jour de l'AELF, aussi récupérées à la création et à la duplication) et `ShowLiturgicalDayAction` (`GET /api/liturgical-days/{date}`, KAN-109 : nom du jour proposé), éléments d'une messe : `AddMassPartAction`, `UpdateMassPartAction`, `RemoveMassPartAction`, `SetMassPartOrderAction` (`POST /api/masses/{mass}/parts`, `PUT` et `DELETE …/parts/{part}`, `PUT …/parts/order`, KAN-107), `SetMassStatusAction` (`PUT /api/masses/{mass}/status`, KAN-110 : statut du programme, qui remplace le partage de KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{uuid}` et `/parts/{part}`, sans connexion, KAN-11, par UUID depuis KAN-105), `ResolveLegacyMassLinkAction` (`GET /api/public/masses/{token}` : ancien lien de partage vers l'UUID, KAN-105) ; toutes les routes `/api/masses/{mass}` désignent la messe par son UUID (KAN-105), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) (tous les éléments depuis KAN-112 : refrain du psaume, annonces et prières cochées « Projeter »), diapositives enregistrées (KAN-124) : `ShowMassSlidesAction`, `RefreshMassSlideAction`, `KeepMassSlideAction`, `DeleteMassSlideAction`, `ResetMassSlidesAction` (`/api/masses/{mass}/slides`), retouches depuis l'éditeur (KAN-125) : `UpdateMassSlideAction` (`PUT /api/masses/{mass}/slides/{slide}`), ordre des diapositives (KAN-126) : `CreateMassSlideAction`, `MoveMassSlideAction`, `RestoreMassSlideAction` (`POST /api/masses/{mass}/slides`, `…/slides/{slide}/move` et `…/restore`) |
-| **Compte** | `RegisterUserAction` (`POST /api/register`), `LoginAction` et `LogoutAction` (`POST /api/auth/login` et `/api/auth/logout`), `VerifyEmailAction` et `ResendEmailVerificationAction` (vérification de l'adresse), `SendPasswordResetLinkAction` et `ResetPasswordAction` (`POST /api/password/forgot` et `/api/password/reset`, KAN-85 : mot de passe oublié) |
+| **Compte** | `RegisterUserAction` (`POST /api/register`), `LoginAction` et `LogoutAction` (`POST /api/auth/login` et `/api/auth/logout`), `VerifyEmailAction` et `ResendEmailVerificationAction` (vérification de l'adresse), `SendPasswordResetLinkAction` et `ResetPasswordAction` (`POST /api/password/forgot` et `/api/password/reset`, KAN-85 : mot de passe oublié), connexion par Google et par Facebook (KAN-2) : `ListSocialProvidersAction`, `StartSocialLoginAction`, `CompleteSocialLoginAction`, `RegisterWithSocialAccountAction`, `LinkSocialAccountByTicketAction` (`/api/auth/providers`, `/api/auth/{provider}/redirect` et `/callback`, `/api/auth/social/register` et `/link`), comptes liés : `ListSocialAccountsAction`, `StartSocialLinkAction`, `CompleteSocialLinkAction`, `UnlinkSocialAccountAction` (`/api/me/social-accounts`), `LinkSocialIdentityAction` (règles communes de liaison) |
 | **Préférences** | `ShowPreferencesAction`, `UpdatePreferencesAction` (`GET` et `PATCH /api/me/preferences`, KAN-103 : informations de la liste du répertoire, thème, taille du texte des paroles) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : pupitre seul, 422 sans fiche, type de voix effacé si le pupitre change ; KAN-116 : `type`), `ValidateMemberAction` (`POST /api/members/{member}/validate`) ; `{member}` et `{user}` sont l'UUID du compte, rôle « Bureau » au lieu de « Secrétaire » (KAN-113) ; commissions et droits (KAN-114) : `ListCommissionsAction`, `CreateCommissionAction`, `UpdateCommissionAction`, `DeleteCommissionAction`, `SetCommissionMembersAction`, `SetCommissionRightsAction` (`/api/commissions`), `ListRoleRightsAction`, `SetRoleRightsAction` (`/api/roles`), `ShowCurrentUserAction` (`GET /api/me` avec `rights`) ; types de voix de chaque pupitre (KAN-116) : `ListVoiceTypesAction`, `CreateVoiceTypeAction`, `UpdateVoiceTypeAction`, `DeleteVoiceTypeAction` (`/api/voice-types`) ; externes (KAN-115 : famille, invités, musiciens, sans compte) : `ListExternalsAction`, `CreateExternalAction`, `UpdateExternalAction`, `DeleteExternalAction` (`/api/externals`) |
 | **Événements** | `ListEventsAction` (`GET /api/events?period=upcoming\|past&type=&page=`, KAN-118 : « À venir » et « Passés »), `GetEventAction` (`GET /api/events/{event}`, KAN-118 : fiche pour tout membre), `CreateEventAction` (`POST /api/events`, KAN-12 ; KAN-117 : type et lieu en table, responsable), `UpdateEventAction`, `SetEventCancellationAction` et `DeleteEventAction` (`PUT /api/events/{event}`, `PUT …/cancellation`, `DELETE /api/events/{event}`, KAN-117), `ListEventTypesAction` et `SaveEventTypesAction` (`GET` et `PUT /api/event-types`, KAN-117), `ListPlacesAction`, `SavePlaceAction`, `DeletePlaceAction` (`/api/places`, KAN-117) ; `{event}` est l'UUID de l'événement depuis KAN-117, inscriptions (KAN-119) : `SaveOwnSubscriptionAction`, `CancelOwnSubscriptionAction` (`PUT /api/events/{event}/subscription` et `…/subscription/cancellation`), `ListEventSubscriptionsAction` (`GET /api/events/{event}/subscriptions`), `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté), `ListEventHistoryAction` (`GET /api/events/{event}/history`, KAN-123 : historique des modifications, écrit par `EventHistoryService`) |
@@ -613,6 +613,10 @@ public function toDTO(): CheckInDTO
   - limites d'appels : 5 demandes par minute (`throttle:5,1,password-forgot`), 10 essais de nouveau mot de passe
     (`throttle:10,1,password-reset`), chacune avec son compteur : sans le préfixe, `throttle:5,1` partagerait celui de
     l'inscription.
+  - **depuis KAN-2**, un nouveau mot de passe **délie aussi les comptes Google et Facebook** du compte, et **vérifie son
+    adresse** si elle ne l'était pas ; quand il a délié quelque chose, la réponse le dit (« Votre mot de passe a été modifié.
+    Par sécurité, les comptes Google et Facebook liés à votre compte ont été déliés : vous pourrez les lier de nouveau. Vous
+    pouvez vous connecter avec votre mot de passe. »). Voir « Connexion par Google et par Facebook (KAN-2) ».
 - **Mail** (`ResetPasswordNotification`, mise en file et **chiffrée** dans la file : `ShouldBeEncrypted`, le jeton n'est
   jamais lisible dans la table `jobs`) : objet « Réinitialisez votre mot de passe Kantica », gabarit
   `resources/views/mail/password-reset.blade.php`, bouton « Choisir un nouveau mot de passe » vers
@@ -661,6 +665,178 @@ public function toDTO(): CheckInDTO
   `POST /api/password/forgot` sans corps 422, `POST /api/password/reset` avec un faux lien 422 et le message sur `token`.
 - **Non vérifié** : en préprod, un lien réel vers le front (aucune demande faite pour une adresse connue depuis que
   `KANTICA_FRONT_URL` y est définie) ; un envoi réel (aucun SMTP configuré).
+
+### Connexion par Google et par Facebook (KAN-2)
+
+- Décisions du cadrage (6 décembre 2026, validé par l'utilisateur) : la connexion et l'inscription passent aussi par
+  **Google** et par **Facebook** ; un compte Google ou Facebook **se lie à un compte Kantica existant** ; **jamais de fusion
+  silencieuse** : un compte existant n'est lié qu'après une confirmation de la personne, avec son mot de passe quand le
+  fournisseur ne fait pas foi pour son adresse ; un compte créé par un fournisseur suit le parcours d'une inscription (**en
+  attente de validation** par le bureau, fiche à remplir) ; un compte garde **au moins un moyen de connexion**. Le ticket ne
+  citait que Facebook, et Socialite : Google est ajouté, et les clients sont écrits à la main sur `Http` (Socialite passe par
+  Guzzle, que `Http::fake()` et `Http::preventStrayRequests()` ne voient pas, et apporte trois dépendances).
+- **Mécanisme** : OAuth 2.0, flux « code d'autorisation » **par redirection de la page**, sans SDK du fournisseur. L'API est
+  sans session (jeton Bearer) : le fournisseur renvoie le navigateur sur **un écran du front**
+  (`{KANTICA_FRONT_URL}/auth/{provider}/callback`, `SocialProviders::redirectUri`, construite d'après la configuration et
+  jamais d'après la requête), qui transmet le code et le `state` à l'API.
+  - **`state`** (`SocialStateStore`) : 48 caractères aléatoires créés par l'API, gardés dix minutes en cache avec le
+    fournisseur, l'intention (`SocialIntent` : `login` ou `link`), le compte pour une liaison, l'adresse de retour, le
+    vérificateur PKCE et le nonce. Il ne sert qu'une fois (`Cache::pull`, que le retour soit accepté ou non) et seulement à
+    la demande qui l'a créé : même fournisseur, même intention, même compte. La clé du cache est son empreinte SHA-256.
+    **Le front garde le `state` reçu et le compare à celui qui revient** : l'API, sans session, ne sait pas quel navigateur
+    a fait la demande, et c'est ce contrôle qui empêche de faire entrer quelqu'un dans le compte d'un autre.
+  - **PKCE** (S256, `App\Support\Pkce`) : toujours envoyé à Google ; à Facebook seulement si `FACEBOOK_PKCE` est vrai (Meta
+    ne le documente que pour sa variante OpenID Connect).
+  - **Ticket** (`SocialTicketStore`) : une identité qu'aucun compte ne porte encore attend quinze minutes en cache, sous 64
+    caractères aléatoires remis à l'écran. L'identité vérifiée ne repasse jamais par le navigateur ; cinq mots de passe
+    faux détruisent le ticket.
+  - `state` et ticket s'écrivent dans le cache, donc par la connexion de la base (`CACHE_STORE=database`) : **ne jamais les
+    appeler dans une transaction qui peut être annulée** (un `state` consommé reviendrait, un essai manqué ne serait pas
+    compté).
+  - Aucun jeton du fournisseur n'est gardé. Ni code, ni jeton, ni secret ne sont journalisés : un refus du fournisseur
+    journalise son statut et son type d'erreur (`Log::warning`), jamais son message, qui peut citer la requête.
+- **Fournisseurs** (`App\Enums\SocialProvider` : `google`, `facebook` ; `App\Services\Social\`) : proposés seulement quand
+  leurs deux clés sont définies (`SocialProviders::isEnabled`, `config/services.php`). Sans clés, un fournisseur n'existe pas
+  pour l'application : boutons masqués (`GET /api/auth/providers`), routes en 404.
+  - **Google** (`GoogleClient`) : OpenID Connect, portées `openid email profile`, `nonce`, `prompt=select_account` (sur un
+    appareil partagé, le compte Google ouvert n'est pas pris d'office). L'identité est lue dans le jeton d'identité rendu
+    par l'échange du code : reçu directement de Google en HTTPS, en réponse à une requête qui porte le secret, il est tenu
+    pour authentique sans contrôle de sa signature (guide OpenID Connect de Google) ; émetteur, destinataire, expiration,
+    nonce et identifiant sont contrôlés. **Google ne fait foi pour l'adresse** (`emailTrusted`) que si elle est vérifiée et
+    se termine par `@gmail.com`, ou vient d'un domaine Google Workspace (`hd`) : un compte Google créé avec l'adresse d'un
+    autre service ne prouve pas qu'on tient cette boîte.
+  - **Facebook** (`FacebookClient`) : Facebook Login, API Graph `v27.0` (`FACEBOOK_GRAPH_VERSION`), permissions
+    `public_profile` et `email`, `auth_type=rerequest` pour redemander une adresse refusée. Le code est échangé en POST (le
+    secret n'est dans aucune adresse), le profil lu sur `/me` avec `appsecret_proof`. L'identifiant rendu est propre à
+    l'application. L'adresse peut manquer, et Facebook ne dit pas si elle est vérifiée : **il ne fait jamais foi**.
+  - Rien n'est tenu pour acquis dans leurs réponses (`ReadsProviderValues`) : textes nettoyés et bornés à 255 caractères ;
+    une adresse mal formée, trop longue ou de forme rare (partie locale entre guillemets, domaine en adresse IP) est lue
+    comme absente. Elle est reprise dans des mails écrits en Markdown, où `"[cliquez](https://…)"@exemple.com` deviendrait
+    un lien.
+- **Modèle** : `user_social_accounts` (`UserSocialAccount`, migration `2026_12_06_200001`) : `user_id` (cascade), `provider`,
+  `provider_user_id` (255), `email` et `name` (pour l'affichage, rafraîchis à chaque connexion), et deux index uniques :
+  `(provider, provider_user_id)`, une identité n'est liée qu'à un compte, et `(user_id, provider)`, un compte n'a qu'un compte
+  lié par fournisseur. **Un compte se reconnaît à l'identifiant chez le fournisseur, jamais à l'adresse.** Migration
+  `2026_12_06_200002` : `users.password` devient facultatif (un compte créé par un fournisseur n'en a pas) et
+  `users.facebook_id` (petit entier du MCD, jamais lu ni écrit, où l'identifiant d'un compte Facebook ne tiendrait pas) est
+  retirée ; son `down()` s'arrête avant tout changement, en les listant, s'il existe des comptes sans mot de passe.
+- **Routes sans connexion** (`SocialAuthController`) :
+  - `GET /api/auth/providers` : `{data: ["google", "facebook"]}`, les fournisseurs proposés ;
+  - `POST /api/auth/{provider}/redirect` (`StartSocialLoginAction` ; `{rerequest}` facultatif, pour Facebook) : `{url,
+    state}`, l'adresse du fournisseur où envoyer le navigateur ;
+  - `POST /api/auth/{provider}/callback` (`CompleteSocialLoginAction`, `{code, state}`) : identité déjà liée,
+    `{status: "authenticated", token}` (un compte en attente reste en attente) ; sinon **rien n'est créé ni lié** :
+    `{status: "confirmation_required", ticket, provider, identity: {email, name}, account_exists, link_without_password,
+    can_register}` (`SocialLoginResultResource`, sans enveloppe `data`, comme la connexion). `account_exists` : un compte
+    porte l'adresse, sans tenir compte de la casse ; `link_without_password` : le fournisseur fait foi pour elle ;
+    `can_register` : l'adresse existe et aucun compte ne la porte ;
+  - `POST /api/auth/social/register` (`RegisterWithSocialAccountAction`, `{ticket}`) : 201 `{token, user}`, comme
+    l'inscription. Compte en attente, rôle Membre, **sans mot de passe**, adresse en minuscules, nom et prénoms repris du
+    fournisseur (la personne les corrige sur sa fiche) ; adresse vérifiée si le fournisseur fait foi, sinon le mail de
+    vérification part. Refusé sans adresse (422), et si un compte porte déjà l'adresse (409 : il se lie, il ne se double
+    pas) ;
+  - `POST /api/auth/social/link` (`LinkSocialAccountByTicketAction`, `{ticket, mail?, password?}`) : `{token}`. Avec
+    l'adresse et le mot de passe du compte, comme à la connexion (422 sur `password`, « Adresse email ou mot de passe
+    incorrect. ») ; sans eux, seulement si le fournisseur fait foi pour l'adresse du compte (la personne l'a confirmé à
+    l'écran), sinon 422 `SOCIAL_PASSWORD_REQUIRED`.
+- **Routes du compte connecté** (`SocialAccountController`, groupe `account.active` : compte validé, adresse vérifiée) :
+  - `GET /api/me/social-accounts` (`ListSocialAccountsAction`) : une ligne par fournisseur proposé, `{provider, available,
+    linked, email, name, linked_at, can_unlink}` (`SocialAccountResource`) ; un fournisseur sans clés n'est listé que s'il
+    porte encore un compte lié, pour qu'on puisse le délier ;
+  - `POST /api/me/social-accounts/{provider}/redirect` et `…/callback` (`StartSocialLinkAction`,
+    `CompleteSocialLinkAction`) : le même aller-retour ; le `state` ne vaut que pour le compte qui l'a demandé, et un
+    `state` de liaison ne sert jamais à la connexion (ni l'inverse). La session vaut preuve : pas d'autre confirmation.
+    Réponse : la liste ;
+  - `DELETE /api/me/social-accounts/{provider}` (`UnlinkSocialAccountAction`) : la liste ; 409 quand c'est le dernier moyen
+    de connexion (`can_unlink` faux), 404 sans compte lié.
+  `{provider}` est contraint à `google` ou `facebook` : un autre nom, ou une autre casse, donne un 404.
+- **Règles de liaison** (`LinkSocialIdentityAction`, compte verrouillé par `UserRepository::findForUpdate` : ses moyens de
+  connexion changent l'un après l'autre) :
+  - une identité liée ailleurs n'en change jamais d'elle-même (409 `SOCIAL_IDENTITY_ALREADY_LINKED`) ; un compte n'a qu'un
+    compte lié par fournisseur (409 `SOCIAL_PROVIDER_ALREADY_LINKED`) ; en cas de course, les index uniques font foi ;
+  - liaison prouvée par le mot de passe ou par la session, quand le fournisseur fait foi pour l'adresse du compte : une
+    adresse jamais vérifiée devient vérifiée ;
+  - **liaison prouvée par le fournisseur seul, sur un compte dont l'adresse n'a jamais été vérifiée**
+    (`UserRepository::takeOverUnverified`) : son mot de passe, ses jetons de connexion et ses comptes déjà liés sont
+    retirés, et l'adresse devient vérifiée. Quelqu'un a pu créer le compte avec l'adresse d'un autre, en attendant qu'il s'y
+    connecte. La reprise passe avant la règle « un compte par fournisseur » : un compte Google lié par cette personne ne
+    doit pas interdire au titulaire de l'adresse d'y entrer ;
+  - le compte reçoit un mail à chaque liaison et à chaque déliaison.
+- **Garder un moyen de connexion** (`SocialProviders::leavesLoginMethod`) : une adresse avec un mot de passe, ou un autre
+  compte lié dont le fournisseur est proposé. Un compte créé par Google qui veut un mot de passe passe par « Mot de passe
+  oublié ».
+- **Reprendre un compte** (durcissements décidés pendant le développement, à la relecture des parcours d'attaque) :
+  - **un nouveau mot de passe (KAN-85) délie tous les comptes Google et Facebook du compte**, et la réponse le dit
+    (`PasswordResetController::RESET_AND_UNLINKED`). Le lien du mail prouve qu'on tient la boîte du compte ; rien ne dit qui
+    avait lié ces comptes. « Mot de passe oublié » suffit ainsi à reprendre un compte, comme avant KAN-2 ; ils se lient de
+    nouveau ensuite, en une confirmation pour Google sur une adresse Gmail, avec le mot de passe sinon ;
+  - il **vérifie aussi l'adresse** du compte si elle ne l'était pas (`UserRepository::resetPassword`) : sans cela, une
+    liaison par Google seul retirerait ensuite le mot de passe que la personne vient de choisir ;
+  - **délier ferme les autres sessions du compte** (`UserRepository::closeOtherSessions` ; celle de la requête reste) : un
+    jeton de connexion n'expire pas de lui-même, quelqu'un entré par le compte délié resterait sinon connecté.
+- **Mails** (mis en file ; `resources/views/mail/social-account-linked.blade.php` et `social-account-unlinked.blade.php`) :
+  `SocialAccountLinkedNotification` (« Un compte Google est lié à votre compte Kantica », bouton « Voir mes comptes liés »
+  vers `{KANTICA_FRONT_URL}/profile/linked-accounts`, et comment reprendre la main si ce n'est pas soi) et
+  `SocialAccountUnlinkedNotification` (« Un compte Google n'est plus lié à votre compte Kantica »).
+- **Refus** (`App\Exceptions\SocialAuthException`, corps `{message, code}` ; les messages, en français, nomment le
+  fournisseur et s'affichent tels quels) : 404 `SOCIAL_PROVIDER_DISABLED` ; 422 `SOCIAL_STATE_INVALID` (expiré, déjà servi,
+  autre fournisseur, autre intention, autre compte) ; 503 `SOCIAL_PROVIDER_FAILED` (pas de réponse, code refusé, jeton
+  d'identité refusé) ; 422 `SOCIAL_TICKET_INVALID` (expiré, ou cinq mots de passe faux) ; 409
+  `SOCIAL_IDENTITY_ALREADY_LINKED` et `SOCIAL_PROVIDER_ALREADY_LINKED` ; 422 `SOCIAL_EMAIL_MISSING` ; 409
+  `SOCIAL_EMAIL_TAKEN` ; 422 `SOCIAL_PASSWORD_REQUIRED` ; 404 `SOCIAL_ACCOUNT_NOT_LINKED` ; 409 `SOCIAL_LAST_LOGIN_METHOD`.
+  Limites d'appels, chacune avec son compteur : 60 par minute pour la liste des fournisseurs, 30 pour chaque `redirect` et
+  chaque `callback`, 5 pour `social/register`, 10 pour `social/link`.
+- **Variables** : `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` (client OAuth « Application Web » de Google Cloud),
+  `FACEBOOK_CLIENT_ID` et `FACEBOOK_CLIENT_SECRET` (App ID et App Secret de l'application Meta for Developers) ;
+  facultatives : `FACEBOOK_GRAPH_VERSION` (`v27.0` ; Meta retire chaque version environ deux ans après sa sortie) et
+  `FACEBOOK_PKCE`. **Adresses de retour à déclarer telles quelles chez chaque fournisseur** :
+  `{KANTICA_FRONT_URL}/auth/google/callback` et `/auth/facebook/callback` (en local `http://localhost:5173/…`, sur la
+  préprod `https://kantica-front-preprod.up.railway.app/…`). Les secrets ne se commitent pas et ne quittent jamais le back.
+- Requêtes Bruno `auth/social-providers`, `social-redirect`, `social-callback`, `social-register`, `social-link` et
+  `me/social-accounts`, `social-accounts-redirect`, `social-accounts-callback`, `social-accounts-unlink` (variables
+  `socialProvider`, `socialState`, `socialCode`, `socialTicket` ; le code vient du navigateur, les requêtes qui en dépendent
+  sont sautées sans lui).
+- **Limites connues** :
+  - le lien de vérification de l'adresse s'ouvre sans session (`GET /api/email/verify/{user}/{hash}`) : il prouve qu'on lit
+    la boîte, pas qu'on a créé le compte. Un compte créé par quelqu'un d'autre avec l'adresse d'une personne, que cette
+    personne vérifie en cliquant le lien puis rejoint par Google, garde le mot de passe de son créateur jusqu'à un
+    « Mot de passe oublié ». Le mail « compte lié » dit comment reprendre la main ; lier la vérification à la session de qui
+    a créé le compte serait la suite ;
+  - `social/link` avec un mot de passe répond plus vite pour une adresse inconnue que pour un mot de passe faux (aucun
+    hachage) ; l'écart est borné par le ticket (cinq essais) et par la limite d'appels ;
+  - les compteurs par adresse IP sont communs à toutes les personnes derrière le proxy de Railway (limite relevée par
+    KAN-85, `trustProxies` absent) ;
+  - une identité Facebook sans adresse ne crée pas de compte : la personne autorise son adresse (`rerequest`) ou lie un
+    compte existant avec son mot de passe.
+- **Vérifié** (branche `feature/kan-2-connexion-google-facebook`) :
+  - tests (fournisseurs simulés par `Http::fake()`, trait `FakesSocialProviders` ; `Http::preventStrayRequests()` : aucun
+    appel réel) :
+    - `SocialLoginTest` (111) : fournisseurs proposés selon leurs clés ; adresse de départ de Google (`state`, nonce, PKCE)
+      et de Facebook (`rerequest`, PKCE seulement si configuré), adresse de retour lue dans la configuration ; échange du
+      code (secret, vérificateur, `appsecret_proof`) ; `state` inconnu, déjà servi, expiré ou d'un autre fournisseur ; jeton
+      d'identité refusé à chaque contrôle manqué ; réponses inutilisables ; panne journalisée sans secret ; adresse mal
+      formée ou porteuse de Markdown ignorée ; connexion d'une identité liée, reconnue à l'identifiant ; compte en attente ;
+      rien de lié au retour du fournisseur ; pour quelles adresses Google fait foi, Facebook jamais ; création d'un compte
+      (en attente, sans mot de passe, adresse vérifiée ou à vérifier, noms coupés, courses converties en refus) ; ticket
+      (une fois, quinze minutes) ; liaison par Google seul et reprise d'un compte jamais vérifié, compte Google lié avant
+      compris ; liaison par mot de passe, cinq essais, essais incomplets non comptés ; identité jamais déplacée, un compte par
+      fournisseur ; compteur propre à chaque route ;
+    - `SocialAccountsTest` (34) : liste, fournisseur sans clés listé tant qu'il porte un compte, dernier moyen de connexion
+      gardé ; compte validé exigé ; liaison par la session, sans rien retirer au compte ; demande envoyée deux fois : une
+      liaison, un mail ; `state` propre au compte et à l'intention ; déliaison, autres sessions fermées, aucune après un
+      refus ; verrou du compte (sous PostgreSQL) ; compte supprimé ; mails en file, en français ;
+    - `SocialAccountsMigrationTest` (6) : table et index uniques, mot de passe facultatif, colonne `facebook_id` retirée,
+      retour arrière arrêté sur des comptes sans mot de passe, puis rejoué ;
+    - `PkceTest` (2) ; `PasswordResetTest` (31, dont comptes déliés et annoncés, rien de délié après un refus, adresse
+      vérifiée par un nouveau mot de passe, date d'une adresse déjà vérifiée gardée) ;
+  - suite complète sous SQLite (2469 réussis, 28 ignorés : verrous de PostgreSQL) et sous PostgreSQL (2497 réussis),
+    `vendor/bin/pint --test` ;
+  - base de dev (copie `kantica_kan2`) : les deux migrations jouées ; sans clés, `GET /api/auth/providers` rend une liste
+    vide, à travers le proxy du front.
+- **Non vérifié** : une vraie connexion par Google et par Facebook (aucune clé créée au 6 décembre 2026 : la création du
+  client Google et de l'application Meta se fait avec l'utilisateur) ; ce que Meta accepte en mode « Development »
+  (adresse de retour `http://localhost`, `FACEBOOK_PKCE`, échange du code en POST) et Google en mode « Testing » ; la
+  préprod Railway (après la fusion, puis avec ses clés).
 
 ### Vocabulaire du répertoire (KAN-94, lot 5)
 
@@ -2823,6 +2999,11 @@ Le service `kantica-back` du projet Railway `kantica` (environnement `preprod`) 
   des services et incident du 5 décembre 2026 ».
 - Les mails partent dans les logs (`MAIL_MAILER=log`) tant qu'aucun SMTP n'est configuré, liens de réinitialisation du mot de passe
   compris (KAN-85).
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET` (KAN-2) : clés de la connexion par
+  Google et par Facebook. Un fournisseur n'est proposé que si ses deux clés sont définies ; **aucune n'est définie sur la
+  préprod au 6 décembre 2026** : les boutons n'y apparaissent pas. Les adresses de retour à déclarer chez chaque fournisseur
+  sont `{KANTICA_FRONT_URL}/auth/google/callback` et `/auth/facebook/callback`. Voir « Connexion par Google et par Facebook
+  (KAN-2) ».
 
 Vérifié en local (image construite, migrations, compte admin, connexion, worker démarré). L'envoi réel de mails
 et l'import de membres sur Railway ne sont pas vérifiés.

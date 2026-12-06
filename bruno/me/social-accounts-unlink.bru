@@ -1,0 +1,34 @@
+meta {
+  name: social-accounts-unlink
+  type: http
+  seq: 9
+}
+
+delete {
+  url: {{baseUrl}}/me/social-accounts/{{socialProvider}}
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+script:pre-request {
+  // Sans fournisseur choisi dans `socialProvider`, la requête est ignorée lors d'un « Run » de la collection
+  if (!bru.getVar("socialProvider") && bru.runner && bru.runner.skipRequest) {
+    bru.runner.skipRequest();
+  }
+}
+
+docs {
+  Délie le compte Google ou Facebook du compte connecté (KAN-2). Réponse : « Comptes liés », à jour. Les autres sessions du
+  compte sont fermées (celle de `token` reste ouverte) et le compte reçoit un mail.
+
+  404 `SOCIAL_ACCOUNT_NOT_LINKED` sans compte lié chez ce fournisseur ; 409 `SOCIAL_LAST_LOGIN_METHOD` si c'est le dernier
+  moyen de connexion du compte.
+}

@@ -1,0 +1,53 @@
+meta {
+  name: social-register
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/auth/social/register
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "ticket": "{{socialTicket}}"
+  }
+}
+
+script:pre-request {
+  if (!bru.getVar("socialTicket") && bru.runner && bru.runner.skipRequest) {
+    bru.runner.skipRequest();
+  }
+}
+
+script:post-response {
+  if (res.status === 201) {
+    bru.setVar("token", res.body.token);
+    bru.setVar("memberUuid", res.body.user.uuid);
+  }
+}
+
+tests {
+  test("compte créé, en attente de validation", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.token).to.be.a("string");
+    expect(res.body.user.status).to.equal("pending");
+  });
+}
+
+docs {
+  Crée un compte depuis l'identité gardée sous le ticket (KAN-2). Sans connexion, 5 requêtes par minute.
+
+  Le compte suit le parcours d'une inscription : en attente de validation, rôle membre, fiche à remplir (nom et prénom repris
+  du fournisseur). Il n'a pas de mot de passe. Son adresse est déjà vérifiée quand Google fait foi pour elle (adresse Gmail ou
+  Google Workspace vérifiée) ; sinon le mail de vérification part.
+
+  Refus : identité sans adresse (422 `SOCIAL_EMAIL_MISSING`), adresse déjà prise par un compte (409 `SOCIAL_EMAIL_TAKEN` :
+  le lier avec `social-link`), ticket expiré (422 `SOCIAL_TICKET_INVALID`).
+}

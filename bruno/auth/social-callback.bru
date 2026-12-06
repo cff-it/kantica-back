@@ -1,0 +1,58 @@
+meta {
+  name: social-callback
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/auth/{{socialProvider}}/callback
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "code": "{{socialCode}}",
+    "state": "{{socialState}}"
+  }
+}
+
+script:pre-request {
+  // Sans code collé dans `socialCode`, la requête est ignorée lors d'un « Run » de la collection
+  if (!bru.getVar("socialCode") && bru.runner && bru.runner.skipRequest) {
+    bru.runner.skipRequest();
+  }
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.status === "authenticated") {
+    bru.setVar("token", res.body.token);
+  }
+
+  if (res.status === 200 && res.body.status === "confirmation_required") {
+    bru.setVar("socialTicket", res.body.ticket);
+  }
+}
+
+tests {
+  test("connexion ou confirmation demandée", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.status).to.be.oneOf(["authenticated", "confirmation_required"]);
+  });
+}
+
+docs {
+  Retour du fournisseur (KAN-2) : le code est échangé contre l'identité. Sans connexion, 30 requêtes par minute.
+
+  - Identité déjà liée à un compte : `{status: "authenticated", token}`, le jeton est rangé dans `token`.
+  - Sinon rien n'est créé ni lié : `{status: "confirmation_required", ticket, provider, identity: {email, name},
+    account_exists, link_without_password, can_register}`. Le ticket (15 minutes) est rangé dans `socialTicket` : lancer
+    `social-register` (créer le compte) ou `social-link` (lier un compte existant).
+
+  `state` inconnu, expiré ou déjà servi : 422 `SOCIAL_STATE_INVALID`. Code refusé par le fournisseur, ou fournisseur
+  injoignable : 503 `SOCIAL_PROVIDER_FAILED`.
+}

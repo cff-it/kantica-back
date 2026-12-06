@@ -1,0 +1,39 @@
+meta {
+  name: social-accounts-redirect
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/me/social-accounts/{{socialProvider}}/redirect
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+script:pre-request {
+  if (!bru.getVar("socialProvider")) {
+    bru.setVar("socialProvider", "google");
+  }
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("socialState", res.body.state);
+  }
+}
+
+docs {
+  Départ vers Google ou Facebook pour lier un de ses comptes au compte connecté (KAN-2). Même réponse que
+  `auth/social-redirect` (`url`, `state` rangé dans `socialState`) ; le `state` ne vaut que pour ce compte.
+
+  409 `SOCIAL_PROVIDER_ALREADY_LINKED` si le compte a déjà un compte lié chez ce fournisseur. Après s'être identifié, copier
+  le `code` de l'adresse de retour dans `socialCode`, puis lancer `social-accounts-callback`.
+}
