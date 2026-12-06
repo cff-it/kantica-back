@@ -540,7 +540,11 @@ class MassSlidesTest extends TestCase
         $this->postJson($this->url('/slides'), ['after' => null, 'objects' => [],])->assertForbidden();
         $this->postJson($this->url('/slides/'.self::UNKNOWN_UUID.'/move'), ['after' => null,])->assertForbidden();
         $this->postJson($this->url('/slides/'.self::UNKNOWN_UUID.'/restore'), ['after' => null,])->assertForbidden();
+        // Images des diapositives (KAN-127)
+        $this->postJson($this->url('/slide-images'))->assertForbidden();
+        $this->getJson($this->url('/slide-images/'.self::UNKNOWN_UUID))->assertForbidden();
         $this->getJson('/api/masses/'.self::UNKNOWN_UUID.'/slides')->assertForbidden();
+        $this->postJson('/api/masses/'.self::UNKNOWN_UUID.'/slide-images')->assertForbidden();
         $this->assertSame(0, MassSlide::withTrashed()->count());
     }
 

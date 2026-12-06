@@ -9,11 +9,15 @@ use Illuminate\Validation\Validator;
 
 /**
  * Objets d'une diapositive : la liste complète, enregistrée depuis l'éditeur (KAN-125, UpdateMassSlideRequest) ou donnée à une
- * diapositive ajoutée (KAN-126, CreateMassSlideRequest). Des zones de texte au format de SlideTemplate, toutes leurs clés
- * obligatoires (une autre clé est ignorée). Nombres et booléens en vrais types JSON (`numeric:strict`, `boolean:strict`) :
- * « 20 » ou « true » sont refusés. Chaque zone doit tenir dans la diapositive. Le texte d'une zone n'est pas nettoyé de ses
- * espaces : `objects.*.text` est exclu de TrimStrings (`bootstrap/app.php`), une ligne vide en tête ou un retrait se gardent ;
- * « » arrive à `null` (ConvertEmptyStringsToNull) et s'enregistre « »
+ * diapositive ajoutée (KAN-126, CreateMassSlideRequest). Des objets au format de SlideTemplate : zones de texte, images et
+ * formes (KAN-127), toutes les clés de leur type obligatoires (une autre clé est ignorée). Nombres et booléens en vrais types
+ * JSON (`numeric:strict`, `boolean:strict`) : « 20 » ou « true » sont refusés. Chaque objet doit tenir dans la diapositive.
+ * Le texte d'une zone n'est pas nettoyé de ses espaces : `objects.*.text` est exclu de TrimStrings (`bootstrap/app.php`), une
+ * ligne vide en tête ou un retrait se gardent ; « » arrive à `null` (ConvertEmptyStringsToNull) et s'enregistre « ».
+ *
+ * Les règles propres à un type ne valent que pour lui (`exclude_unless`, dont l'astérisque désigne l'objet en cours) : les clés
+ * d'une zone de texte envoyées avec une image sont ignorées. L'image d'un objet image est l'UUID d'une image de la messe,
+ * vérifiée par l'action, messe verrouillée (MassSlideImageService::ensureAvailable)
  */
 trait ValidatesSlideObjects
 {
@@ -27,27 +31,38 @@ trait ValidatesSlideObjects
 
     private const int MAX_SIZE = 120;
 
+    // Types d'objets (KAN-127 : images et formes)
+    private const array TYPES = ['text', 'image', 'shape',];
+
     private function slideObjectsRules(): array
     {
+        $text = 'exclude_unless:objects.*.type,text';
+
         return [
             'objects'                  => ['present', 'array', 'list', 'max:'.self::MAX_OBJECTS,],
             'objects.*'                => ['required', 'array',],
             'objects.*.id'             => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9_-]+$/', 'distinct',],
-            'objects.*.type'           => ['required', 'string', 'in:text',],
+            'objects.*.type'           => ['required', 'string', 'in:'.implode(',', self::TYPES),],
             'objects.*.x'              => ['required', 'numeric:strict', 'min:0',],
             'objects.*.y'              => ['required', 'numeric:strict', 'min:0',],
             'objects.*.width'          => ['required', 'numeric:strict', 'min:1',],
             'objects.*.height'         => ['required', 'numeric:strict', 'min:1',],
-            'objects.*.text'           => ['present', 'nullable', 'string', 'max:'.self::TEXT_MAX_LENGTH,],
-            'objects.*.font'           => ['required', 'string', Rule::in(SlideTemplate::FONTS),],
-            'objects.*.size'           => ['required', 'integer:strict', 'between:'.self::MIN_SIZE.','.self::MAX_SIZE,],
-            'objects.*.bold'           => ['required', 'boolean:strict',],
-            'objects.*.italic'         => ['required', 'boolean:strict',],
-            'objects.*.color'          => ['required', 'string', 'regex:/^#[0-9a-fA-F]{6}$/',],
-            'objects.*.align'          => ['required', 'string', 'in:left,center,right',],
-            'objects.*.uppercase'      => ['required', 'boolean:strict',],
-            'objects.*.letter_spacing' => ['required', 'numeric:strict', 'between:0,20',],
-            'objects.*.line_height'    => ['required', 'numeric:strict', 'between:0.8,3',],
+            // Zone de texte
+            'objects.*.text'           => [$text, 'present', 'nullable', 'string', 'max:'.self::TEXT_MAX_LENGTH,],
+            'objects.*.font'           => [$text, 'required', 'string', Rule::in(SlideTemplate::FONTS),],
+            'objects.*.size'           => [$text, 'required', 'integer:strict', 'between:'.self::MIN_SIZE.','.self::MAX_SIZE,],
+            'objects.*.bold'           => [$text, 'required', 'boolean:strict',],
+            'objects.*.italic'         => [$text, 'required', 'boolean:strict',],
+            'objects.*.align'          => [$text, 'required', 'string', 'in:left,center,right',],
+            'objects.*.uppercase'      => [$text, 'required', 'boolean:strict',],
+            'objects.*.letter_spacing' => [$text, 'required', 'numeric:strict', 'between:0,20',],
+            'objects.*.line_height'    => [$text, 'required', 'numeric:strict', 'between:0.8,3',],
+            // Zone de texte et forme
+            'objects.*.color'          => ['exclude_if:objects.*.type,image', 'required', 'string', 'regex:/^#[0-9a-fA-F]{6}$/',],
+            // Image
+            'objects.*.image'          => ['exclude_unless:objects.*.type,image', 'required', 'string', 'uuid',],
+            // Forme
+            'objects.*.shape'          => ['exclude_unless:objects.*.type,shape', 'required', 'string', 'in:'.implode(',', SlideTemplate::SHAPES),],
         ];
     }
 
@@ -61,11 +76,11 @@ trait ValidatesSlideObjects
             'objects.*'                => 'Cet objet est invalide.',
             'objects.*.id.distinct'    => 'Deux objets de la diapositive ont le même identifiant.',
             'objects.*.id'             => 'L\'identifiant de cet objet est invalide.',
-            'objects.*.type'           => 'Une diapositive ne contient que des zones de texte.',
-            'objects.*.x'              => 'La position de cette zone de texte est invalide.',
-            'objects.*.y'              => 'La position de cette zone de texte est invalide.',
-            'objects.*.width'          => 'La largeur de cette zone de texte est invalide.',
-            'objects.*.height'         => 'La hauteur de cette zone de texte est invalide.',
+            'objects.*.type'           => 'Un objet est une zone de texte, une image ou une forme.',
+            'objects.*.x'              => 'La position de cet objet est invalide.',
+            'objects.*.y'              => 'La position de cet objet est invalide.',
+            'objects.*.width'          => 'La largeur de cet objet est invalide.',
+            'objects.*.height'         => 'La hauteur de cet objet est invalide.',
             'objects.*.text.max'       => 'Le texte d\'une zone ne peut pas dépasser '.self::TEXT_MAX_LENGTH.' caractères.',
             'objects.*.text'           => 'Le texte de cette zone est invalide.',
             'objects.*.font'           => 'La police doit être Cormorant Garamond ou Source Sans 3.',
@@ -78,10 +93,12 @@ trait ValidatesSlideObjects
             'objects.*.uppercase'      => 'Les capitales doivent être activées ou non.',
             'objects.*.letter_spacing' => 'L\'espacement des lettres doit être compris entre 0 et 20 points.',
             'objects.*.line_height'    => 'L\'interligne doit être compris entre 0,8 et 3.',
+            'objects.*.image'          => 'L\'image de cet objet est invalide.',
+            'objects.*.shape'          => 'La forme doit être un rectangle ou une ellipse.',
         ];
     }
 
-    // Chaque zone de texte tient dans la diapositive (1280 × 720), une fois tout le reste valide : à rendre par `after()`
+    // Chaque objet tient dans la diapositive (1280 × 720), une fois tout le reste valide : à rendre par `after()`
     private function slideObjectsFit(): Closure
     {
         return function (Validator $validator) {
@@ -91,7 +108,7 @@ trait ValidatesSlideObjects
 
             foreach (array_values($this->input('objects')) as $index => $object) {
                 if (!SlideTemplate::fits($object)) {
-                    $validator->errors()->add("objects.{$index}", 'Cette zone de texte dépasse de la diapositive.');
+                    $validator->errors()->add("objects.{$index}", 'Cet objet dépasse de la diapositive.');
                 }
             }
         };

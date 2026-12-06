@@ -132,8 +132,13 @@ class MassAddressTest extends TestCase
 
         foreach ($routes as $route) {
             foreach (array_diff($route->methods(), ['HEAD',]) as $method) {
-                // `{slide}` (diapositives, KAN-124) : un UUID quelconque, la messe inconnue répond d'abord
-                $uri = '/'.str_replace(['{mass}', '{part}', '{slide}',], [self::UNKNOWN_UUID, (string) $part->id, self::UNKNOWN_UUID,], $route->uri());
+                // `{slide}` (diapositives, KAN-124) et `{image}` (leurs images, KAN-127) : un UUID quelconque, la messe inconnue
+                // répond d'abord
+                $uri = '/'.str_replace(
+                    ['{mass}', '{part}', '{slide}', '{image}',],
+                    [self::UNKNOWN_UUID, (string) $part->id, self::UNKNOWN_UUID, self::UNKNOWN_UUID,],
+                    $route->uri(),
+                );
                 $status = $this->json($method, $uri, $body)->status();
 
                 $this->assertSame(404, $status, "{$method} {$uri} répond {$status} au lieu de 404.");

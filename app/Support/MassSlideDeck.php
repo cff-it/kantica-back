@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\MassSlide;
 use PhpOffice\PhpPresentation\PhpPresentation;
+use PhpOffice\PhpPresentation\Shape\AutoShape;
 use PhpOffice\PhpPresentation\Shape\Drawing\File;
 use PhpOffice\PhpPresentation\Shape\RichText;
 use PhpOffice\PhpPresentation\Shape\RichText\Paragraph;
@@ -12,13 +13,18 @@ use PhpOffice\PhpPresentation\Slide\Background\Color as BackgroundColor;
 use PhpOffice\PhpPresentation\Slide\SlideMaster;
 use PhpOffice\PhpPresentation\Style\Alignment;
 use PhpOffice\PhpPresentation\Style\Color;
+use PhpOffice\PhpPresentation\Style\Fill;
 
 /**
  * PPTX d'une messe (KAN-19) fait de ses diapositives enregistrées (KAN-128) : les diapositives dans leur ordre, les objets de
  * chacune dans l'ordre d'empilement (le premier dessous). Une zone de texte reprend la position, la taille, la police, la
  * taille de police, le gras, l'italique, la couleur, l'alignement, les capitales, l'espacement des lettres et l'interligne de
- * l'objet (SlideTemplate), un paragraphe par ligne. Format « Grand écran » de PowerPoint (16:9), celui des diapositives :
- * 1280 × 720 px à 96 ppp, positions et tailles en pixels comme les attend PhpPresentation, tailles de police en points.
+ * l'objet (SlideTemplate), un paragraphe par ligne. Une image (KAN-127) est montrée entière dans le cadre de l'objet, centrée
+ * (« contain », comme à l'écran), tournée selon son orientation EXIF ; chaque image n'est embarquée qu'une fois, même posée sur
+ * plusieurs diapositives (SlideImageDrawing), et une image sans fichier n'est pas dessinée. Une forme (KAN-127) est un
+ * rectangle ou une ellipse de la couleur de l'objet, remplissage plein, sans contour. Format « Grand écran » de PowerPoint
+ * (16:9), celui des diapositives : 1280 × 720 px à 96 ppp, positions et tailles en pixels entiers comme les attend
+ * PhpPresentation, tailles de police en points.
  *
  * Fond bleu nuit et logo de la CFF sur le masque, dont chaque diapositive hérite : le logo n'est embarqué qu'une fois (revue
  * de la PR de KAN-19). Les polices ne sont pas incluses : sur un ordinateur où elles manquent, PowerPoint les remplace
@@ -76,8 +82,9 @@ final class MassSlideDeck
 
     /**
      * @param  list<MassSlide>  $slides  dans leur ordre
+     * @param  array<string, SlideImageFile>  $images  images citées par les objets, par UUID
      */
-    public static function build(?string $title, array $slides): PhpPresentation
+    public static function build(?string $title, array $slides, array $images = []): PhpPresentation
     {
         $presentation = new PhpPresentation();
         $presentation->getLayout()->setDocumentLayout(self::SLIDE_SIZE);
@@ -91,9 +98,12 @@ final class MassSlideDeck
             $page = $index === 0 ? $presentation->getActiveSlide() : $presentation->createSlide();
 
             foreach ($slide->objects as $object) {
-                if (($object['type'] ?? null) === 'text') {
-                    self::text($page, $object);
-                }
+                match ($object['type'] ?? null) {
+                    'text'  => self::text($page, $object),
+                    'image' => self::image($page, $object, $images[$object['image'] ?? ''] ?? null),
+                    'shape' => self::shape($page, $object),
+                    default => null,
+                };
             }
         }
 
@@ -167,6 +177,58 @@ final class MassSlideDeck
                 ->setCharacterSpacing((float) ($object['letter_spacing'] ?? 0))
                 ->setPitchFamily(self::FONTS[$font]['pitchFamily']);
         }
+    }
+
+    /**
+     * Image entière dans le cadre de l'objet, centrée. Tournée d'un quart de tour, le dessin a les côtés des pixels (ceux de
+     * l'image affichée, échangés) et le même centre : une fois tourné, il occupe la place de l'image affichée
+     *
+     * @param  array<string, mixed>  $object
+     */
+    private static function image(Slide $slide, array $object, ?SlideImageFile $file): void
+    {
+        if ($file === null || $file->width < 1 || $file->height < 1) {
+            return;
+        }
+
+        $width = (float) $object['width'];
+        $height = (float) $object['height'];
+        $scale = min($width / $file->width, $height / $file->height);
+        $rotation = $file->rotation();
+        [$drawnWidth, $drawnHeight] = $rotation % 180 === 0
+            ? [$file->width * $scale, $file->height * $scale]
+            : [$file->height * $scale, $file->width * $scale];
+
+        $drawing = new SlideImageDrawing($file);
+        $drawing->setName('Image '.$object['id'])
+            ->setResizeProportional(false)
+            ->setWidth(max(1, (int) round($drawnWidth)))
+            ->setHeight(max(1, (int) round($drawnHeight)))
+            ->setOffsetX((int) round((float) $object['x'] + ($width - $drawnWidth) / 2))
+            ->setOffsetY((int) round((float) $object['y'] + ($height - $drawnHeight) / 2))
+            ->setRotation($rotation);
+        $slide->addShape($drawing);
+    }
+
+    /**
+     * Rectangle ou ellipse de la couleur de l'objet, sans contour (le trait de PhpPresentation reste sans remplissage :
+     * `a:noFill`)
+     *
+     * @param  array<string, mixed>  $object
+     */
+    private static function shape(Slide $slide, array $object): void
+    {
+        $shape = new AutoShape();
+        $shape->setType(($object['shape'] ?? null) === 'ellipse' ? AutoShape::TYPE_OVAL : AutoShape::TYPE_RECTANGLE)
+            ->setName('Forme '.$object['id'])
+            ->setOffsetX((int) round((float) $object['x']))
+            ->setOffsetY((int) round((float) $object['y']))
+            ->setWidth((int) round((float) $object['width']))
+            ->setHeight((int) round((float) $object['height']));
+        $shape->getFill()
+            ?->setFillType(Fill::FILL_SOLID)
+            ->setStartColor(new Color(self::color($object['color'] ?? null)));
+        $slide->addShape($shape);
     }
 
     // Écart, en pixels, entre la première ligne de base du navigateur (la hauteur de la police centrée dans l'interligne) et

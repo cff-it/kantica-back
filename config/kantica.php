@@ -71,6 +71,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Images des diapositives
+    |--------------------------------------------------------------------------
+    |
+    | Disque des images posées sur les diapositives d'une messe (KAN-127) : par défaut celui des partitions (`local` : sa
+    | racine storage/app/private est sur le volume durable de la préprod Railway). KANTICA_SLIDE_IMAGES_DISK pour les ranger
+    | ailleurs.
+    |
+    */
+
+    'slide_images' => [
+        'disk' => env('KANTICA_SLIDE_IMAGES_DISK', env('KANTICA_SCORES_DISK', 'local')),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Début des classements
     |--------------------------------------------------------------------------
     |
