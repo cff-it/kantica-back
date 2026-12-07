@@ -1832,7 +1832,12 @@ public function toDTO(): CheckInDTO
     un UUID en majuscules ; diapositive retouchée (en base, l'éditeur venant avec KAN-125) puis libellé de l'élément changé :
     elle passe « À mettre à jour » en gardant ses paroles, les autres suivent ; « Garder mes retouches », puis « Mettre à
     jour » qui rend le texte de la messe ; réinitialisation.
-- **Non vérifié** : la préprod Railway (après la fusion).
+- **Vérifié en préprod** (après la fusion) : commit de la fusion (`31078b4`) déployé le 5 décembre 2026 à 0 h 03 UTC ;
+  migration `2026_12_05_900001_create_mass_slides_table` jouée au démarrage à 0 h 04 UTC (journal du déploiement) ; à la
+  clôture du lot (7 décembre 2026, back `0a85162` en ligne d'après `/version.txt`), `GET /api/masses/{uuid}/slides`,
+  `POST …/slides/reset`, `POST …/slides/{uuid}/refresh` et `…/keep`, `DELETE …/slides/{uuid}` en 401 sans jeton (routes
+  présentes).
+- **Non vérifié** : en préprod, des appels avec un compte (diapositives générées puis suivies d'après la messe).
 
 ### PPTX fidèle aux diapositives (KAN-128, lot 9)
 
@@ -1888,8 +1893,10 @@ public function toDTO(): CheckInDTO
   - back de dev du lot 9, appel réel par un jeton de test du membre : PPTX d'une messe de 16 diapositives enregistrées (un
     couplet supprimé pendant la vérification de KAN-124 reste absent) : 16 diapositives dans le même ordre, aucune police
     incluse, fichier ouvert par Quick Look.
+- **Vérifié en préprod** (après la fusion) : commit de la fusion (`0419e9a`) déployé le 5 décembre 2026 à 6 h 37 UTC, sans
+  migration ; à la clôture du lot (back `0a85162`, qui contient ce ticket), `GET /api/masses/{uuid}/pptx` en 401 sans jeton.
 - **Non vérifié** : le côté PowerPoint du placement vertical (l'accès à PowerPoint n'a pas pu être demandé pendant le lot) ;
-  Keynote, Google Slides, PowerPoint pour Windows ; la préprod Railway (après la fusion).
+  Keynote, Google Slides, PowerPoint pour Windows ; en préprod, un PPTX téléchargé avec un compte.
 
 ### Retouches des diapositives (KAN-125, lot 9)
 
@@ -1944,7 +1951,10 @@ public function toDTO(): CheckInDTO
   - back de dev du lot 9, appels réels par un jeton de test du membre (messe de 16 diapositives) : retouche (une ligne vide
     en tête, des espaces, taille 44) enregistrée telle quelle et diapositive retouchée, puis retour au gabarit (plus
     retouchée), taille 7 refusée (422, message en français), diapositive inconnue en 404.
-- **Non vérifié** : la préprod Railway (après la fusion).
+- **Vérifié en préprod** (après la fusion) : commit de la fusion (`2d89187`) déployé le 5 décembre 2026 à 8 h 08 UTC, sans
+  migration ; à la clôture du lot (back `0a85162`), `PUT /api/masses/{uuid}/slides/{uuid}` en 401 sans jeton (route
+  présente).
+- **Non vérifié** : en préprod, une retouche enregistrée avec un compte.
 
 ### Ordre des diapositives (KAN-126, lot 9)
 
@@ -2011,7 +2021,10 @@ public function toDTO(): CheckInDTO
     départ retrouvé après le nettoyage ;
   - l'écran du front contre ce back (section du même ticket dans `kantica-front/CLAUDE.md`), dont l'ajout depuis une
     liste vide (201 avec la liste d'une seule diapositive) et sa remise depuis la corbeille par « Rétablir ».
-- **Non vérifié** : la préprod Railway (après la fusion).
+- **Vérifié en préprod** (après la fusion) : commit de la fusion (`d3bd3fc`) déployé le 5 décembre 2026 à 22 h 06 UTC, sans
+  migration (`/version.txt` relu le 6 décembre) ; à la clôture du lot (back `0a85162`), `POST /api/masses/{uuid}/slides`,
+  `POST …/slides/{uuid}/move` et `…/restore` en 401 sans jeton (routes présentes).
+- **Non vérifié** : en préprod, des appels avec un compte.
 
 ### Images et formes des diapositives (KAN-127, lot 9)
 
@@ -2157,7 +2170,12 @@ public function toDTO(): CheckInDTO
   - taille lue à la validation (troisième revue), back de dev du lot 9 par le jeton de test du membre : PNG coupé à 20 octets
     refusé (422 « Cette image est illisible : le fichier est peut-être abîmé. Choisissez-en un autre. »), PNG de 8001 pixels
     de large refusé (message des 8000 pixels), PNG de 8000 × 3 envoyé (201, 8000 × 3).
-- **Non vérifié** : PowerPoint (l'accès n'a pas pu être demandé pendant le lot) ; la préprod Railway (après la fusion).
+- **Vérifié en préprod** (7 décembre 2026, après la fusion) : `/version.txt` = `0a85162`, CI de `develop` verte, déploiement
+  Railway réussi ; migration `2026_12_06_900001_create_mass_slide_images_table` jouée au démarrage à 12 h 45 UTC (journal du
+  déploiement) ; `POST /api/masses/{uuid}/slide-images` et `GET …/slide-images/{uuid}` en 401 sans jeton (routes
+  présentes), un `PATCH` à la première adresse en 405, un UUID d'image mal formé en 404.
+- **Non vérifié** : PowerPoint (l'accès n'a pas pu être demandé pendant le lot) ; en préprod, un envoi d'image avec un compte
+  et le volume durable des images.
 
 ### Programme et PPTX d'une messe (KAN-5, KAN-19)
 
