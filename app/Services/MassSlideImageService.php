@@ -24,8 +24,9 @@ class MassSlideImageService
     public const int MAX_IMAGES = 100;
 
     // Une image n'est retirée qu'envoyée depuis ce délai : celle qu'on vient d'envoyer n'est pas encore posée sur sa diapositive
-    // (l'éditeur l'enregistre juste après)
-    public const int UNUSED_GRACE_MINUTES = 10;
+    // (l'éditeur l'enregistre juste après), et cet enregistrement peut attendre le retour du réseau. Large (revue de la PR) :
+    // un autre membre qui ouvre l'écran entre-temps ne doit pas la retirer ; le fichier en trop ne reste qu'un jour
+    public const int UNUSED_GRACE_HOURS = 24;
 
     // Poids des images d'un PPTX au plus (chacune comptée une fois) : le fichier se construit en mémoire (256 Mo pour PHP), et
     // un PPTX plus lourd se télécharge et s'ouvre mal
@@ -89,7 +90,7 @@ class MassSlideImageService
 
     /**
      * Retire les images qu'aucune diapositive de la messe ne cite plus, corbeille comprise (« Annuler » peut remettre une
-     * diapositive supprimée), envoyées depuis plus de 10 minutes : leurs lignes, puis leurs fichiers une fois la transaction
+     * diapositive supprimée), envoyées depuis plus de 24 heures : leurs lignes, puis leurs fichiers une fois la transaction
      * validée (annulée, les images restent avec leurs fichiers)
      */
     public function purgeUnused(int $massId): void
@@ -104,7 +105,7 @@ class MassSlideImageService
         $unused = $this->images->unusedOfMass(
             $massId,
             array_values(array_unique($used)),
-            now()->subMinutes(self::UNUSED_GRACE_MINUTES),
+            now()->subHours(self::UNUSED_GRACE_HOURS),
         );
 
         if ($unused->isEmpty()) {

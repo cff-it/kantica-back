@@ -2060,11 +2060,14 @@ public function toDTO(): CheckInDTO
     l'image ne se montre que dans l'application.
 - **Nettoyage** : à l'ouverture de l'écran (`GET …/slides`, `ShowMassSlidesAction`, dans la transaction de la mise à jour),
   après la corbeille qui ne bloque plus rien, les images qu'aucune diapositive ne cite, **corbeille comprise** (« Annuler »
-  remet une diapositive supprimée avec ses images), envoyées depuis plus de **10 minutes** (`UNUSED_GRACE_MINUTES` : celle
-  qu'on vient d'envoyer n'est pas encore posée), sont retirées : leurs lignes, puis leurs fichiers une fois la transaction
-  validée (`DB::afterCommit` ; annulée, tout reste). La suppression de la messe (`DeleteMassAction`) relit les chemins de ses
-  images, messe verrouillée, et retire les fichiers une fois la suppression validée (les lignes partent par la cascade). Un
-  fichier qui ne part pas est journalisé (« Images des diapositives : fichiers non supprimés du disque. »).
+  remet une diapositive supprimée avec ses images), envoyées depuis plus de **24 heures** (`UNUSED_GRACE_HOURS` : celle
+  qu'on vient d'envoyer n'est pas encore posée, et son enregistrement peut attendre le retour du réseau ; 10 minutes avant la
+  revue de la PR, trop court quand un autre membre ouvre l'écran entre-temps), sont retirées : leurs lignes, puis leurs
+  fichiers une fois la transaction validée (`DB::afterCommit` ; annulée, tout reste). Une image retirée d'une diapositive
+  part donc à la première ouverture de l'écran une fois ce délai passé : « Annuler » peut la remettre d'ici là. La
+  suppression de la messe (`DeleteMassAction`) relit les chemins de ses images, messe verrouillée, et retire les fichiers une
+  fois la suppression validée (les lignes partent par la cascade). Un fichier qui ne part pas est journalisé (« Images des
+  diapositives : fichiers non supprimés du disque. »).
 - **Orientation EXIF** (`App\Support\JpegOrientation`, sur les octets du fichier, sans l'extension exif ni GD, absents de la
   préprod pour le JPEG) : lue à l'envoi dans le premier répertoire EXIF du segment APP1 (ordre des octets `II` ou `MM`) ; le
   fichier rangé est celui envoyé, le navigateur applique l'orientation.
@@ -2090,12 +2093,13 @@ public function toDTO(): CheckInDTO
   `slideImageUuid`) et `slides-images-show` ; `slides`, `slides-update`, `slides-create` et `pptx` documentent les images et
   les formes.
 - **Vérifié** (branche `feature/kan-127-images-formes`) :
-  - tests : `MassSlideImagesTest` (34 : PNG rangé puis relu avec ses en-têtes ; JPEG tourné d'un quart de tour (taille
+  - tests : `MassSlideImagesTest` (35 : PNG rangé puis relu avec ses en-têtes ; JPEG tourné d'un quart de tour (taille
     affichée échangée), sans orientation ou d'un demi-tour (taille du fichier) ; sept fichiers refusés avec un seul message, dont un texte nommé `.png`, un PDF, un
     GIF, plus de 10 Mo et plus de 8000 pixels ; 10 Mo acceptés ; 100 images ; 30 envois par minute ; droits et 404 ; lecture
     par sa seule messe ; objets image et forme enregistrés à la forme enregistrée, clés d'un autre type ignorées ; diapositive
     ajoutée avec image et forme ; image d'une autre messe ou inconnue refusée ; dix objets invalides ; nettoyage à
-    l'ouverture après 10 minutes, images citées ou en corbeille gardées ; suppression de la messe ; fichiers retirés
+    l'ouverture après 24 heures, et sa borne (gardée à 24 heures tout juste, retirée une seconde après), images citées ou en
+    corbeille gardées ; suppression de la messe ; fichiers retirés
     seulement à la validation ; verrous sous PostgreSQL), `GenerateMassPptxTest` (6 de plus : image centrée dans son cadre,
     média, relation et type ; image de deux diapositives embarquée une fois ; JPEG tourné, embarqué remis droit ; fichier
     disparu omis et journalisé ; formes, couleurs, sans contour, empilement ; garde des 100 Mo), `JpegOrientationTest` (14),

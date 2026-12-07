@@ -303,21 +303,45 @@ class MassSlideImagesTest extends TestCase
         ];
     }
 
-    // À l'ouverture de l'écran, une image qu'aucune diapositive ne cite, envoyée depuis plus de 10 minutes, est retirée avec son
-    // fichier ; une image envoyée depuis moins longtemps reste (l'éditeur la pose sur sa diapositive juste après l'envoi)
+    // À l'ouverture de l'écran, une image qu'aucune diapositive ne cite, envoyée depuis plus de 24 heures, est retirée avec son
+    // fichier ; une image envoyée depuis moins longtemps reste (l'éditeur la pose sur sa diapositive juste après l'envoi, et
+    // cet enregistrement peut attendre le retour du réseau)
     public function test_an_image_no_slide_cites_is_removed_at_the_next_opening(): void
     {
         $this->openSlides();
         $this->upload('ancienne.png', self::png(2, 2))->assertCreated();
-        $this->travel(9)->minutes();
+        $this->travel(23)->hours();
         $recent = $this->upload('recente.png', self::png(3, 3))->assertCreated()->json('data.uuid');
-        $this->travel(2)->minutes();
+        $this->travel(2)->hours();
 
         $this->getJson($this->url('/slides'))->assertOk();
 
         $image = MassSlideImage::query()->sole();
         $this->assertSame($recent, $image->uuid);
         $this->assertSame([$image->path,], $this->disk()->allFiles());
+    }
+
+    // Borne du délai (revue de la PR) : envoyée depuis 24 heures moins une seconde, puis 24 heures tout juste, l'image reste ;
+    // une seconde plus tard, elle part. Heure figée sur une seconde pleine : l'heure d'envoi est rangée sans ses fractions
+    public function test_an_unused_image_is_kept_until_24_hours_after_its_upload(): void
+    {
+        $this->freezeSecond();
+        $this->openSlides();
+        $uuid = $this->upload('fond.png', self::png(2, 2))->assertCreated()->json('data.uuid');
+
+        $this->travel(24 * 3600 - 1)->seconds();
+        $this->getJson($this->url('/slides'))->assertOk();
+        $this->assertSame([$uuid,], MassSlideImage::query()->pluck('uuid')->all());
+
+        $this->travel(1)->seconds();
+        $this->getJson($this->url('/slides'))->assertOk();
+        $this->assertSame([$uuid,], MassSlideImage::query()->pluck('uuid')->all());
+        $this->assertCount(1, $this->disk()->allFiles());
+
+        $this->travel(1)->seconds();
+        $this->getJson($this->url('/slides'))->assertOk();
+        $this->assertSame(0, MassSlideImage::query()->count());
+        $this->assertSame([], $this->disk()->allFiles());
     }
 
     // Une image citée par une diapositive, ou par une diapositive générée en corbeille (« Annuler » peut la remettre), reste ;
@@ -336,7 +360,7 @@ class MassSlideImagesTest extends TestCase
             ->assertCreated()
             ->json('meta.slide');
         $this->deleteJson($this->slideUrl($added))->assertOk();
-        $this->travel(11)->minutes();
+        $this->travel(25)->hours();
 
         $this->getJson($this->url('/slides'))->assertOk();
 
