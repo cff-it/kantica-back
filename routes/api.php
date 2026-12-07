@@ -17,6 +17,7 @@ use App\Http\Controllers\LiturgicalDayController;
 use App\Http\Controllers\MassController;
 use App\Http\Controllers\MassSettingController;
 use App\Http\Controllers\MassSlideController;
+use App\Http\Controllers\MassSlideImageController;
 use App\Http\Controllers\MassStructureController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MemberProfileController;
@@ -374,6 +375,14 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
             ->can('update', Mass::class);
         Route::post('/{mass}/slides/{slide}/restore', [MassSlideController::class, 'restore'])
             ->whereUuid('slide')
+            ->can('update', Mass::class);
+        // Images des diapositives (KAN-127) : envoyées, puis citées par les objets image des diapositives ; lues avec le jeton
+        // par l'éditeur, les miniatures et la projection. `{image}` est l'UUID de l'image
+        Route::post('/{mass}/slide-images', [MassSlideImageController::class, 'store'])
+            ->middleware('throttle:30,1,slide-images')
+            ->can('update', Mass::class);
+        Route::get('/{mass}/slide-images/{image}', [MassSlideImageController::class, 'show'])
+            ->whereUuid('image')
             ->can('update', Mass::class);
     });
 

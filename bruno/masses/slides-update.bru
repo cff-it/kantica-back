@@ -53,6 +53,10 @@ docs {
     possible). Nombres et booléens en vrais types JSON. Chaque zone tient dans la diapositive (1280 × 720) ; `size` de 8 à
     120 points ; `font` `Cormorant Garamond` ou `Source Sans 3` ; `color` `#rrggbb` ; `align` `left`, `center` ou `right` ;
     `letter_spacing` de 0 à 20 ; `line_height` de 0,8 à 3 ; `text` gardé tel quel (une ligne vide en tête, des espaces)
+  - Images et formes (KAN-127) : une image a `id`, `type` (`image`), `x`, `y`, `width`, `height` et `image`, l'UUID d'une
+    image de la messe (`slides-images-upload` ; 422 « Cette image n'est plus disponible : retirez-la de la diapositive. »
+    sinon), montrée entière dans son cadre ; une forme a `id`, `type` (`shape`), `x`, `y`, `width`, `height`, `shape`
+    (`rectangle` ou `ellipse`) et `color` (`#rrggbb`). Les clés d'un autre type sont ignorées
   - Une diapositive générée devient **retouchée** dès qu'elle diffère de son gabarit (elle n'est plus changée par la messe) ;
     revenue à son gabarit, elle n'est plus retouchée et suit de nouveau la messe. Une diapositive ajoutée à la main n'est
     jamais « retouchée »

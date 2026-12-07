@@ -1,0 +1,32 @@
+meta {
+  name: slides-images-show
+  type: http
+  seq: 29
+}
+
+get {
+  url: {{baseUrl}}/masses/{{massUuid}}/slide-images/{{slideImageUuid}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("image relue", function () {
+    expect(res.status).to.equal(200);
+    expect(res.headers["content-type"]).to.equal("image/png");
+    expect(res.headers["cache-control"]).to.contain("private");
+  });
+}
+
+docs {
+  Fichier d'une image des diapositives (KAN-127), lu avec le jeton par l'éditeur, les miniatures et la projection : droit
+  « modifier les messes ». Lancer d'abord `slides-images-upload`, qui range `slideImageUuid`.
+
+  - Le fichier tel qu'envoyé, `inline`, avec son type (`Content-Type`), `X-Content-Type-Options: nosniff` et
+    `Cache-Control: private, max-age=31536000, immutable` (une image ne change jamais : une autre a un autre UUID)
+  - Image inconnue, d'une autre messe ou dont le fichier a disparu : 404
+}

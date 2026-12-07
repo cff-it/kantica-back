@@ -186,7 +186,7 @@ public function toDTO(): CheckInDTO
 | Module | Actions principales |
 |---|---|
 | **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=` ; KAN-96 : `?libretto=`, tri par page, un nombre seul trouve la page ; KAN-98 : noms usuels cherchés, `matched_alias` ; KAN-99 : `?mass_setting=` ; KAN-101 : recherche en SQL dans tout le chant, `match` ; KAN-102 : `categories[]`, `with_score`, `with_video` ; KAN-108 : `suggest_category`, `suggest_season`, `suggested`), `RefreshSongSearchAction` (`app:refresh-song-search`, KAN-101), `ListMassSettingsAction`, `ShowMassSettingAction`, `CreateMassSettingAction`, `UpdateMassSettingAction`, `DeleteMassSettingAction` (`/api/mass-settings`, KAN-99 : messes chantées), `StoreSongScoreAction`, `UpdateSongScoreAction`, `DeleteSongScoreAction`, `OpenSongScoreAction` (partitions, KAN-100), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ListLibrettiAction`, `CreateLibrettoAction`, `UpdateLibrettoAction`, `DeleteLibrettoAction` (`/api/libretti`, KAN-96 : livrets et page d'un chant dans chacun), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
-| **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `ListMassStructureAction` et `UpdateMassStructureAction` (`GET` et `PUT /api/mass-structure`, KAN-107 : structure des messes de la chorale, recopiée par chaque nouvelle messe), `ShowChoirSettingsAction` et `UpdateChoirSettingsAction` (`GET` et `PATCH /api/choir-settings`, KAN-106 : heure habituelle des messes ; création et duplication reçoivent aussi l'heure et « Messe dominicale »), `FetchMassReadingsAction` (`POST /api/masses/{mass}/readings`, KAN-109 : lectures du jour de l'AELF, aussi récupérées à la création et à la duplication) et `ShowLiturgicalDayAction` (`GET /api/liturgical-days/{date}`, KAN-109 : nom du jour proposé), éléments d'une messe : `AddMassPartAction`, `UpdateMassPartAction`, `RemoveMassPartAction`, `SetMassPartOrderAction` (`POST /api/masses/{mass}/parts`, `PUT` et `DELETE …/parts/{part}`, `PUT …/parts/order`, KAN-107), `SetMassStatusAction` (`PUT /api/masses/{mass}/status`, KAN-110 : statut du programme, qui remplace le partage de KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{uuid}` et `/parts/{part}`, sans connexion, KAN-11, par UUID depuis KAN-105), `ResolveLegacyMassLinkAction` (`GET /api/public/masses/{token}` : ancien lien de partage vers l'UUID, KAN-105) ; toutes les routes `/api/masses/{mass}` désignent la messe par son UUID (KAN-105), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) (tous les éléments depuis KAN-112 : refrain du psaume, annonces et prières cochées « Projeter »), diapositives enregistrées (KAN-124) : `ShowMassSlidesAction`, `RefreshMassSlideAction`, `KeepMassSlideAction`, `DeleteMassSlideAction`, `ResetMassSlidesAction` (`/api/masses/{mass}/slides`), retouches depuis l'éditeur (KAN-125) : `UpdateMassSlideAction` (`PUT /api/masses/{mass}/slides/{slide}`), ordre des diapositives (KAN-126) : `CreateMassSlideAction`, `MoveMassSlideAction`, `RestoreMassSlideAction` (`POST /api/masses/{mass}/slides`, `…/slides/{slide}/move` et `…/restore`) |
+| **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `ListMassStructureAction` et `UpdateMassStructureAction` (`GET` et `PUT /api/mass-structure`, KAN-107 : structure des messes de la chorale, recopiée par chaque nouvelle messe), `ShowChoirSettingsAction` et `UpdateChoirSettingsAction` (`GET` et `PATCH /api/choir-settings`, KAN-106 : heure habituelle des messes ; création et duplication reçoivent aussi l'heure et « Messe dominicale »), `FetchMassReadingsAction` (`POST /api/masses/{mass}/readings`, KAN-109 : lectures du jour de l'AELF, aussi récupérées à la création et à la duplication) et `ShowLiturgicalDayAction` (`GET /api/liturgical-days/{date}`, KAN-109 : nom du jour proposé), éléments d'une messe : `AddMassPartAction`, `UpdateMassPartAction`, `RemoveMassPartAction`, `SetMassPartOrderAction` (`POST /api/masses/{mass}/parts`, `PUT` et `DELETE …/parts/{part}`, `PUT …/parts/order`, KAN-107), `SetMassStatusAction` (`PUT /api/masses/{mass}/status`, KAN-110 : statut du programme, qui remplace le partage de KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{uuid}` et `/parts/{part}`, sans connexion, KAN-11, par UUID depuis KAN-105), `ResolveLegacyMassLinkAction` (`GET /api/public/masses/{token}` : ancien lien de partage vers l'UUID, KAN-105) ; toutes les routes `/api/masses/{mass}` désignent la messe par son UUID (KAN-105), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) (tous les éléments depuis KAN-112 : refrain du psaume, annonces et prières cochées « Projeter »), diapositives enregistrées (KAN-124) : `ShowMassSlidesAction`, `RefreshMassSlideAction`, `KeepMassSlideAction`, `DeleteMassSlideAction`, `ResetMassSlidesAction` (`/api/masses/{mass}/slides`), retouches depuis l'éditeur (KAN-125) : `UpdateMassSlideAction` (`PUT /api/masses/{mass}/slides/{slide}`), ordre des diapositives (KAN-126) : `CreateMassSlideAction`, `MoveMassSlideAction`, `RestoreMassSlideAction` (`POST /api/masses/{mass}/slides`, `…/slides/{slide}/move` et `…/restore`), images des diapositives (KAN-127) : `StoreMassSlideImageAction`, `OpenMassSlideImageAction` (`POST /api/masses/{mass}/slide-images`, `GET …/slide-images/{image}`) |
 | **Compte** | `RegisterUserAction` (`POST /api/register`), `LoginAction` et `LogoutAction` (`POST /api/auth/login` et `/api/auth/logout`), `VerifyEmailAction` et `ResendEmailVerificationAction` (vérification de l'adresse), `SendPasswordResetLinkAction` et `ResetPasswordAction` (`POST /api/password/forgot` et `/api/password/reset`, KAN-85 : mot de passe oublié) |
 | **Préférences** | `ShowPreferencesAction`, `UpdatePreferencesAction` (`GET` et `PATCH /api/me/preferences`, KAN-103 : informations de la liste du répertoire, thème, taille du texte des paroles) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : pupitre seul, 422 sans fiche, type de voix effacé si le pupitre change ; KAN-116 : `type`), `ValidateMemberAction` (`POST /api/members/{member}/validate`) ; `{member}` et `{user}` sont l'UUID du compte, rôle « Bureau » au lieu de « Secrétaire » (KAN-113) ; commissions et droits (KAN-114) : `ListCommissionsAction`, `CreateCommissionAction`, `UpdateCommissionAction`, `DeleteCommissionAction`, `SetCommissionMembersAction`, `SetCommissionRightsAction` (`/api/commissions`), `ListRoleRightsAction`, `SetRoleRightsAction` (`/api/roles`), `ShowCurrentUserAction` (`GET /api/me` avec `rights`) ; types de voix de chaque pupitre (KAN-116) : `ListVoiceTypesAction`, `CreateVoiceTypeAction`, `UpdateVoiceTypeAction`, `DeleteVoiceTypeAction` (`/api/voice-types`) ; externes (KAN-115 : famille, invités, musiciens, sans compte) : `ListExternalsAction`, `CreateExternalAction`, `UpdateExternalAction`, `DeleteExternalAction` (`/api/externals`) |
@@ -1860,8 +1860,8 @@ public function toDTO(): CheckInDTO
   paragraphe par ligne (une ligne vide garde sa hauteur), chacun avec le style de la zone : police (hors de la charte :
   Source Sans 3, comme à l'écran), taille arrondie au point, gras, italique, couleur (blanc si mal formée), alignement,
   capitales (texte mis en capitales), espacement des lettres, interligne **exact** (taille × interligne, arrondi au point :
-  PhpPresentation n'écrit que des points entiers), langue `fr-FR`, famille de la police (`pitchFamily`). Les objets d'un
-  autre type sont ignorés (KAN-127). Fond et logo restent sur le masque.
+  PhpPresentation n'écrit que des points entiers), langue `fr-FR`, famille de la police (`pitchFamily`). Images et formes
+  depuis KAN-127 (voir « Images et formes des diapositives (KAN-127, lot 9) »). Fond et logo restent sur le masque.
 - **Placement vertical** : le navigateur centre la hauteur de la police dans l'interligne ; PowerPoint, en interligne exact,
   est supposé poser la ligne de base au bas de l'interligne, moins la descente de la police. Chaque zone est décalée de la
   différence (`MassSlideDeck::verticalShift`) : surtitre à 154 px à l'écran, 158 dans le PPTX ; paroles à 215, 211 ; Source
@@ -1902,7 +1902,7 @@ public function toDTO(): CheckInDTO
   toute validation). Corps `{objects: [...]}` : la liste **complète** des objets, dans l'ordre d'empilement (le premier
   dessous), 50 au plus ; `[]` est permis (une diapositive vide garde le fond et le logo du masque). Réponse : la liste des
   diapositives, comme les autres routes.
-- **Validation** : des zones de texte seulement (`type` `text` ; images et formes avec KAN-127), toutes leurs clés
+- **Validation** : des zones de texte (`type` `text` ; images et formes depuis KAN-127, voir leur section), toutes leurs clés
   obligatoires, une autre clé ignorée : `id` (64 caractères au plus, lettres, chiffres, `-` et `_`, unique dans la
   diapositive), `x` et `y` (0 au moins), `width` et `height` (1 au moins), la zone tenant dans la diapositive
   (`SlideTemplate::fits`, contrôlé une fois le reste valide), `text` (20 000 caractères au plus, comme le texte d'un élément
@@ -2012,6 +2012,152 @@ public function toDTO(): CheckInDTO
   - l'écran du front contre ce back (section du même ticket dans `kantica-front/CLAUDE.md`), dont l'ajout depuis une
     liste vide (201 avec la liste d'une seule diapositive) et sa remise depuis la corbeille par « Rétablir ».
 - **Non vérifié** : la préprod Railway (après la fusion).
+
+### Images et formes des diapositives (KAN-127, lot 9)
+
+- Décisions du cadrage du lot 9 (5 décembre 2026) : en plus des zones de texte, une diapositive porte des **images** (PNG ou
+  JPEG de 10 Mo au plus, envoyées depuis l'éditeur avec la progression de l'envoi) et des **formes** (rectangle, ellipse,
+  d'une couleur) ; tout objet se déplace, se redimensionne, change de place dans l'empilement (« Premier plan »,
+  « Arrière-plan », « Avancer », « Reculer ») et se supprime. Premier temps (front seulement : la route de KAN-125
+  enregistrait déjà les cadres et l'ordre), puis ce second temps. Les images sont **dans une table à part**, citées par leur
+  UUID ; le fichier d'une image retirée est supprimé à la prochaine ouverture de l'écran (« Annuler » peut la remettre d'ici
+  là) et avec la messe.
+- **Modèle** (migration `2026_12_06_900001`) : `mass_slide_images` (`MassSlideImage`, `HasUuids` sur `uuid`) : `mass_id`
+  (cascade, index), `path`, `mime` (`image/png` ou `image/jpeg`), `width` et `height` (taille **affichée** en pixels : celle
+  du fichier, échangées quand l'orientation EXIF d'un JPEG le tourne d'un quart de tour), `orientation` (EXIF, 1 à 8 ; 1 pour
+  un PNG ou un JPEG qui n'en porte pas), `size` (octets). Fichiers sur le disque `kantica.slide_images.disk`
+  (`KANTICA_SLIDE_IMAGES_DISK`, par défaut celui des partitions : `local`, dont la racine `storage/app/private` est sur le
+  volume durable de la préprod), sous `slide-images/{uuid de la messe}/` et un nom aléatoire dont l'extension vient du
+  contenu (`MassSlideImageRepository`, seul à écrire sur ce disque).
+- **Objets** (`ValidatesSlideObjects`, `SlideTemplate::normalize`) : `type` `text`, `image` ou `shape` ; tous ont `id`, `x`,
+  `y`, `width` et `height`, aux règles de KAN-125, et tiennent dans la diapositive. Une **image** ajoute `image`, l'UUID d'une
+  image **de la messe** ; une **forme** ajoute `shape` (`rectangle` ou `ellipse`, `SlideTemplate::SHAPES`) et `color`
+  (`#rrggbb`). Les règles d'un type ne valent que pour lui (`exclude_unless:objects.*.type,…`, l'astérisque désignant l'objet
+  en cours) : les clés d'un autre type sont ignorées, et la forme enregistrée ne garde que celles du type, dans l'ordre
+  `id, type, x, y, width, height`, puis `image` (UUID en minuscules) ou `shape, color` (couleur en minuscules). Messages :
+  « Un objet est une zone de texte, une image ou une forme. », « L'image de cet objet est invalide. » (pas un UUID), « La
+  forme doit être un rectangle ou une ellipse. » ; ceux du cadre sont devenus communs (« La position de cet objet est
+  invalide. », « Cet objet dépasse de la diapositive. »…). L'image citée est contrôlée par l'action, messe verrouillée, dans
+  la transaction de l'enregistrement (`MassSlideImageService::ensureAvailable`, `UpdateMassSlideAction` et
+  `CreateMassSlideAction`) : retirée, d'une autre messe ou inconnue, 422 sur `objects.{n}.image` (« Cette image n'est plus
+  disponible : retirez-la de la diapositive. »). « Dupliquer » (`POST …/slides`) cite les mêmes images, sans recopier les
+  fichiers.
+- **Routes** (`MassSlideImageController`, droit « modifier les messes », `MassPolicy::update` avec la classe : 403 avant tout
+  404) :
+  - `POST /api/masses/{mass}/slide-images` (`StoreMassSlideImageAction`, `StoreMassSlideImageRequest`,
+    `throttle:30,1,slide-images`) : multipart `file`, PNG ou JPEG reconnu sur le contenu (`mimes`), 10 Mo et 8000 pixels de
+    côté au plus, un seul message par refus (`bail` : un texte renommé en `.png` n'a pas non plus de taille) : « Choisissez
+    une image. », « L'image doit être un PNG ou un JPEG. », « L'image ne peut pas dépasser 10 Mo. », « Cette image est
+    illisible : le fichier est peut-être abîmé. Choisissez-en un autre. », « … 8000 pixels de côté. ». La taille est lue
+    **une seule fois**, par la dernière règle de la requête (`getimagesize`), et passée à l'action
+    (`StoreMassSlideImageDTO`) : un PNG ou un JPEG coupé, reconnu par `mimes` sur son début mais sans taille lisible, reçoit
+    son propre message (revue de la PR : la règle `dimensions` lui donnait celui des 8000 pixels, et l'action relisait la
+    taille). **100 images par messe** au plus, posées ou non (`MassSlideImageService::MAX_IMAGES`, 422 sur `file` « Une
+    messe ne peut pas avoir plus de 100 images. Les images qu'aucune diapositive n'utilise sont retirées un jour après leur
+    envoi, à la prochaine ouverture des diapositives. ») : les images inutilisées comptent, la limite bornant ce que la messe
+    garde sur le disque (sinon des envois jamais posés y échapperaient), et le message dit quand elles libèrent leur place
+    (revue de la PR). Ni l'envoi ni aucune route ne les retirent plus tôt : « Annuler », dans un éditeur ouvert, doit
+    pouvoir remettre une image retirée de sa diapositive. Le
+    fichier est rangé **avant** la transaction (son écriture ne tient pas le verrou de la messe), la ligne créée messe
+    verrouillée ; si elle n'est pas écrite (limite atteinte, messe supprimée, erreur), le fichier est retiré. 201,
+    `MassSlideImageResource` : `{uuid, mime, width, height, size}`. L'image n'est posée sur aucune diapositive : l'éditeur
+    l'ajoute ensuite à ses objets (`PUT …/slides/{slide}`) ;
+  - `GET /api/masses/{mass}/slide-images/{image}` (`OpenMassSlideImageAction`, `{image}` est l'UUID, `whereUuid`, majuscules
+    acceptées) : le fichier tel qu'envoyé, `inline`, sous le type relevé à l'envoi, avec `X-Content-Type-Options: nosniff` et
+    `Cache-Control: private, max-age=31536000, immutable` (le contenu d'un UUID ne change jamais). Image inconnue, d'une autre
+    messe, retirée, ou fichier disparu du disque : 404. Lu avec le jeton (le front en fait un `Blob`), sans adresse signée :
+    l'image ne se montre que dans l'application.
+- **Nettoyage** : à l'ouverture de l'écran (`GET …/slides`, `ShowMassSlidesAction`, dans la transaction de la mise à jour),
+  après la corbeille qui ne bloque plus rien, les images qu'aucune diapositive ne cite, **corbeille comprise** (« Annuler »
+  remet une diapositive supprimée avec ses images), envoyées depuis plus de **24 heures** (`UNUSED_GRACE_HOURS` : celle
+  qu'on vient d'envoyer n'est pas encore posée, et son enregistrement peut attendre le retour du réseau ; 10 minutes avant la
+  revue de la PR, trop court quand un autre membre ouvre l'écran entre-temps), sont retirées : leurs lignes, puis leurs
+  fichiers une fois la transaction validée (`DB::afterCommit` ; annulée, tout reste). Une image retirée d'une diapositive
+  part donc à la première ouverture de l'écran une fois ce délai passé : « Annuler » peut la remettre d'ici là. Limite
+  connue (revue de la PR) : un éditeur resté ouvert plus d'un jour sans avoir enregistré l'image qu'il a envoyée (onglet en
+  veille, réseau coupé) reçoit ensuite le 422 « Cette image n'est plus disponible : retirez-la de la diapositive. » si
+  l'écran a été ouvert entre-temps ; l'image est alors à retirer puis à renvoyer. La suppression de la messe
+  (`DeleteMassAction`) relit les chemins de ses images, messe verrouillée, et retire les fichiers une fois la suppression
+  validée (les lignes partent par la cascade). Un fichier qui ne part pas est journalisé (« Images des diapositives :
+  fichiers non supprimés du disque. »).
+- **Orientation EXIF** (`App\Support\JpegOrientation`, sur les octets du fichier, sans l'extension exif ni GD, absents de la
+  préprod pour le JPEG) : lue à l'envoi dans le premier répertoire EXIF du segment APP1 (ordre des octets `II` ou `MM`) ; le
+  fichier rangé est celui envoyé, le navigateur applique l'orientation.
+- **PPTX** (`GenerateMassPptxAction`, `MassSlideDeck`) : les images citées par les diapositives exportées sont relevées dans la
+  transaction de la mise à jour (`MassSlideImageService::ofDeck`), leurs fichiers lus ensuite (`files`) :
+  - une image est **embarquée une fois**, même posée sur plusieurs diapositives (`SlideImageDrawing`, média
+    `kantica-image-{uuid}.png` ou `.jpg`) ; montrée **entière dans son cadre**, centrée, comme `object-fit: contain` à l'écran
+    (échelle : le plus petit des rapports largeur et hauteur du cadre sur celles de l'image) ;
+  - un JPEG tourné est embarqué avec son orientation remise à 1 (`JpegOrientation::reset`, deux octets changés : selon sa
+    version, PowerPoint applique l'EXIF ou non) et dessiné tourné de 90, 180 ou 270 degrés (`rot`), côtés échangés pour un
+    quart de tour, même centre (`SlideImageFile::rotation`). Les orientations en miroir (2, 4, 5, 7) gardent leur rotation,
+    sans le miroir (limite) ;
+  - fichier disparu du disque : l'image est omise et journalisée (« Images des diapositives : fichier absent du disque, image
+    omise du PPTX. »), le reste part ;
+  - **100 Mo d'images au plus** par PPTX (`MAX_DECK_IMAGE_BYTES`, chacune comptée une fois, la corbeille non comptée) : 422
+    sur `mass` « Le PPTX dépasserait 100 Mo d'images : retirez des images des diapositives ou remplacez-les par des images
+    plus légères. », contrôlé avant toute lecture et hors de la transaction (un 422 dans la transaction annulerait la mise à
+    jour des diapositives). Le fichier se construit en mémoire (256 Mo pour PHP) : la présentation, en cycle de références,
+    est libérée (`gc_collect_cycles`) avant la relecture du fichier ;
+  - **mémoire** (revue de la PR) : PptMedia écrit les octets d'une image pour chacun de ses dessins, et
+    `ZipArchive::addFromString` garde une copie de chaque écriture jusqu'à la fermeture de l'archive. Mesuré avant la
+    correction : 229,9 Mo pour 100 Mo d'images posées une fois chacune (26 Mo sous les 256 Mo de PHP), et deux images de
+    10 Mo posées sur les 16 diapositives d'une messe finissaient en erreur 500 (« Allowed memory size … exhausted »), bien
+    sous le plafond. `SlideDeckZipAdapter` (archive donnée à l'écrivain par `setZipAdapter`) n'écrit une image qu'une fois,
+    depuis un fichier temporaire que l'archive lit à sa fermeture (`ZipArchive::addFile`, hors de la mémoire de PHP) ; les
+    autres entrées passent par `addFromString`. Ses fichiers temporaires sont retirés à la fermeture, ou à la destruction de
+    l'archive si l'écriture s'arrête avant (rien n'est alors écrit). Après la correction : 138,8 Mo au pire cas du plafond,
+    52 Mo pour les deux images sur 16 diapositives. Limite connue : une erreur fatale de PHP (mémoire épuisée) saute le
+    `finally` de l'action, et son fichier temporaire du PPTX reste dans `/tmp` (constaté pendant les mesures d'avant la
+    correction) ;
+  - une forme devient une forme automatique (`rect` ou `ellipse`) à sa place, remplie de sa couleur, sans contour ;
+    l'empilement est celui des objets.
+- Requêtes Bruno `masses/slides-images-upload` (fichier `masses/image-diapositive.png` de la collection, range
+  `slideImageUuid`) et `slides-images-show` ; `slides`, `slides-update`, `slides-create` et `pptx` documentent les images et
+  les formes.
+- **Vérifié** (branche `feature/kan-127-images-formes`) :
+  - tests : `MassSlideImagesTest` (40 : PNG rangé puis relu avec ses en-têtes ; JPEG tourné d'un quart de tour (taille
+    affichée échangée), sans orientation ou d'un demi-tour (taille du fichier) ; neuf fichiers refusés avec un seul message,
+    dont un texte nommé `.png`, un PDF, un GIF, plus de 10 Mo, plus de 8000 pixels, un PNG et un JPEG abîmés (revue de la
+    PR ; ces deux cas recevaient le message des 8000 pixels) ; 10 Mo et 8000 pixels de côté acceptés ; 100 images, dont les
+    images inutilisées, refusées encore après un jour sans ouverture, puis place libérée par l'ouverture des diapositives
+    (revue de la PR) ; 30 envois par minute ; droits et 404 ; lecture
+    par sa seule messe ; objets image et forme enregistrés à la forme enregistrée, clés d'un autre type ignorées ; diapositive
+    ajoutée avec image et forme ; image d'une autre messe ou inconnue refusée ; dix objets invalides ; nettoyage à
+    l'ouverture après 24 heures, et sa borne (gardée à 24 heures tout juste, retirée une seconde après), images citées ou en
+    corbeille gardées ; image que seule citait une diapositive en corbeille, retirée à l'ouverture qui vide la corbeille
+    (revue de la PR ; le test échoue si les images sont purgées avant la corbeille) ; suppression de la messe ; fichiers retirés
+    seulement à la validation ; verrous sous PostgreSQL), `GenerateMassPptxTest` (7 de plus : image centrée dans son cadre,
+    média, relation et type ; image de deux diapositives embarquée une fois ; JPEG tourné, embarqué remis droit ; fichier
+    disparu omis et journalisé ; formes, couleurs, sans contour, empilement ; garde des 100 Mo ; image de 8 Mo posée sur
+    toutes les diapositives tenue une fois en mémoire, moins de 24 Mo de pic, 58 Mo sans `SlideDeckZipAdapter`),
+    `SlideDeckZipAdapterTest` (4 : image écrite pour chaque dessin ajoutée une fois avec ses octets, fichier temporaire retiré
+    à la fermeture, archive jamais fermée sans rien écrire ni laisser, entrée sans compression), `JpegOrientationTest` (14),
+    `UpdateMassSlideTest`, `MassSlideOrderTest`, `MassAddressTest` et `MassSlidesTest` (messages, routes et 403 des
+    images) ;
+  - suites complètes : SQLite (2365 réussis, 28 ignorés : verrous de PostgreSQL) ; PostgreSQL (`kantica_test_lot9`, 2392
+    réussis ; le test des verrous des images, qui lisait mal ses requêtes, corrigé puis rejoué avec son fichier : 34
+    réussis) ; `vendor/bin/pint --test` (839 fichiers) ; après la seconde revue (mémoire du PPTX, corbeille vidée) :
+    SQLite 2372 réussis (28 ignorés), PostgreSQL 2400 réussis, `pint --test` (841 fichiers) ; après la troisième (taille lue
+    à la validation, images inutilisées) : SQLite 2376 réussis (28 ignorés), PostgreSQL 2404 réussis, `pint --test` (842
+    fichiers) ;
+  - back de dev du lot 9 (migration jouée), appels réels par un jeton de test du membre (messe de 16 diapositives) : PNG de
+    la collection envoyé (201, 320 × 180) ; JPEG de 4 × 2 pixels à l'orientation 6 (201, 2 × 4) ; texte nommé `.png` refusé
+    (422, message en français) ; image relue par un UUID en majuscules (200, type, `immutable`, `nosniff`, mêmes octets),
+    inconnue en 404 ; deux images et une ellipse posées sur la 1re diapositive (retouchée, clés d'un autre type écartées,
+    UUID et couleur en minuscules), image inconnue refusée (422) ; PPTX : les deux médias, leurs types, le JPEG tourné d'un
+    quart de tour et embarqué remis droit, l'ellipse et sa couleur ; retour au gabarit (plus retouchée) ; images vieillies de
+    11 minutes en base, puis ouverture de l'écran : lignes et fichiers retirés du disque, images en 404 ;
+  - mémoire du PPTX (revue de la PR), back de dev du lot 9 (`php -S`, 256 Mo comme PHP-FPM en préprod, sans tampon de
+    sortie dans les deux cas) : messe d'essai dupliquée de celle du lot, puis supprimée avec ses images. Dix images
+    incompressibles (cinq PNG de 10,4 Mo, cinq JPEG de 10,3 Mo à l'orientation 6), 103 758 414 octets, 99 % du plafond,
+    posées sur une diapositive : PPTX de 101,8 Mo, 200 en 5,3 s ; pic de la requête (noyau HTTP de l'application, réponse
+    envoyée) 229,9 Mo avant la correction, dont 100 Mo de copies pendant l'écriture, et 138,8 Mo après. Deux PNG de 10,4 Mo
+    sur les 16 diapositives : 500 avant la correction, 200 en 0,9 s après (52 Mo de pic). Aucun fichier temporaire ne reste ;
+  - taille lue à la validation (troisième revue), back de dev du lot 9 par le jeton de test du membre : PNG coupé à 20 octets
+    refusé (422 « Cette image est illisible : le fichier est peut-être abîmé. Choisissez-en un autre. »), PNG de 8001 pixels
+    de large refusé (message des 8000 pixels), PNG de 8000 × 3 envoyé (201, 8000 × 3).
+- **Non vérifié** : PowerPoint (l'accès n'a pas pu être demandé pendant le lot) ; la préprod Railway (après la fusion).
 
 ### Programme et PPTX d'une messe (KAN-5, KAN-19)
 
