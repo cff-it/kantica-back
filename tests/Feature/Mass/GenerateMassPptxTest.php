@@ -528,6 +528,42 @@ class GenerateMassPptxTest extends TestCase
         );
     }
 
+    // Une image posée sur toutes les diapositives n'est tenue qu'une fois en mémoire (revue de la PR) : PptMedia l'écrit pour
+    // chacun de ses dessins, et ZipArchive::addFromString gardait une copie de chaque écriture jusqu'à la fermeture de
+    // l'archive (deux images de 10 Mo sur 16 diapositives dépassaient les 256 Mo de PHP). Octets quelconques : le PPTX ne
+    // décode pas une image, il la recopie
+    public function test_an_image_on_every_slide_is_held_once_in_memory(): void
+    {
+        $this->composeMockupMass();
+        Sanctum::actingAs($this->member);
+        $bytes = 8 * 1024 * 1024;
+        $path = 'slide-images/'.$this->mass->uuid.'/'.Str::random(40).'.png';
+        Storage::disk(config('kantica.slide_images.disk'))->put($path, random_bytes($bytes));
+        $uuid = MassSlideImage::create([
+            'mass_id' => $this->mass->id, 'path' => $path, 'mime' => 'image/png', 'width' => 4, 'height' => 2,
+            'orientation' => 1, 'size' => $bytes,
+        ])->uuid;
+        $count = count($this->getJson("/api/masses/{$this->mass->uuid}/slides")->assertOk()->json('data'));
+        $this->assertGreaterThanOrEqual(6, $count);
+
+        foreach (range(0, $count - 1) as $index) {
+            $this->setObjects($index, [self::imageObject('photo', $uuid),]);
+        }
+
+        gc_collect_cycles();
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $response = $this->get($this->url())->assertOk();
+        $peak = memory_get_peak_usage() - $before;
+
+        // L'image lue, puis le fichier relu (elle relâchée) : jamais une copie par diapositive
+        $this->assertLessThan(3 * $bytes, $peak, sprintf('Pic de %.1f Mo pour une image de 8 Mo', $peak / 1048576));
+        $this->assertSame(
+            Storage::disk(config('kantica.slide_images.disk'))->get($path),
+            $this->files($response)["ppt/media/kantica-image-{$uuid}.png"],
+        );
+    }
+
     // Plus de 100 Mo d'images dans le PPTX : 422 qui le dit. Une image posée deux fois ne compte qu'une fois ; une image restée
     // sur une diapositive en corbeille ne compte pas
     public function test_more_than_100_mb_of_images_is_refused(): void

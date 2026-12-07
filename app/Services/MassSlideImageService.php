@@ -28,8 +28,9 @@ class MassSlideImageService
     // un autre membre qui ouvre l'écran entre-temps ne doit pas la retirer ; le fichier en trop ne reste qu'un jour
     public const int UNUSED_GRACE_HOURS = 24;
 
-    // Poids des images d'un PPTX au plus (chacune comptée une fois) : le fichier se construit en mémoire (256 Mo pour PHP), et
-    // un PPTX plus lourd se télécharge et s'ouvre mal
+    // Poids des images d'un PPTX au plus (chacune comptée une fois, même posée sur plusieurs diapositives : SlideDeckZipAdapter ne
+    // l'écrit qu'une fois) : le fichier se construit en mémoire, et un PPTX plus lourd se télécharge et s'ouvre mal. Mesuré à 99 %
+    // de ce plafond (dix images incompressibles, dont cinq JPEG tournés) : 139 Mo au plus, pour les 256 Mo de PHP (revue de la PR)
     public const int MAX_DECK_IMAGE_BYTES = 100 * 1024 * 1024;
 
     public function __construct(

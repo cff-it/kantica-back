@@ -9,10 +9,11 @@ use App\Repositories\MassRepository;
 use App\Services\MassSlideImageService;
 use App\Services\MassSlideService;
 use App\Support\MassSlideDeck;
+use App\Support\SlideDeckZipAdapter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use PhpOffice\PhpPresentation\IOFactory;
+use PhpOffice\PhpPresentation\Writer\PowerPoint2007;
 use RuntimeException;
 
 /**
@@ -26,8 +27,9 @@ use RuntimeException;
  * fichier vide. Un fichier temporaire impossible à créer ou à relire est une erreur (500), jamais un PPTX vide.
  *
  * Images (KAN-127) : celles que citent les diapositives sont lues avec elles (messe verrouillée), leurs fichiers ensuite, verrou
- * rendu ; plus de 100 Mo d'images, un 422 (MassSlideImageService::files). Elles sont relâchées dès le fichier écrit, avant
- * qu'il soit relu : la mémoire ne les porte pas deux fois.
+ * rendu ; plus de 100 Mo d'images, un 422 (MassSlideImageService::files). Chacune n'est écrite qu'une fois dans l'archive,
+ * sans copie en mémoire, même posée sur plusieurs diapositives (SlideDeckZipAdapter), et elles sont relâchées dès le fichier
+ * écrit, avant qu'il soit relu : la mémoire ne les porte jamais deux fois.
  */
 readonly class GenerateMassPptxAction
 {
@@ -62,7 +64,9 @@ readonly class GenerateMassPptxAction
         }
 
         try {
-            IOFactory::createWriter(MassSlideDeck::build($mass->liturgical_name, $slides, $files), 'PowerPoint2007')->save($path);
+            (new PowerPoint2007(MassSlideDeck::build($mass->liturgical_name, $slides, $files)))
+                ->setZipAdapter(new SlideDeckZipAdapter())
+                ->save($path);
             // La présentation se référence elle-même (diapositives et document) : sans ramasse-miettes, ses images resteraient en
             // mémoire pendant la relecture du fichier
             unset($files);

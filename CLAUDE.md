@@ -2090,34 +2090,56 @@ public function toDTO(): CheckInDTO
     plus légères. », contrôlé avant toute lecture et hors de la transaction (un 422 dans la transaction annulerait la mise à
     jour des diapositives). Le fichier se construit en mémoire (256 Mo pour PHP) : la présentation, en cycle de références,
     est libérée (`gc_collect_cycles`) avant la relecture du fichier ;
+  - **mémoire** (revue de la PR) : PptMedia écrit les octets d'une image pour chacun de ses dessins, et
+    `ZipArchive::addFromString` garde une copie de chaque écriture jusqu'à la fermeture de l'archive. Mesuré avant la
+    correction : 229,9 Mo pour 100 Mo d'images posées une fois chacune (26 Mo sous les 256 Mo de PHP), et deux images de
+    10 Mo posées sur les 16 diapositives d'une messe finissaient en erreur 500 (« Allowed memory size … exhausted »), bien
+    sous le plafond. `SlideDeckZipAdapter` (archive donnée à l'écrivain par `setZipAdapter`) n'écrit une image qu'une fois,
+    depuis un fichier temporaire que l'archive lit à sa fermeture (`ZipArchive::addFile`, hors de la mémoire de PHP) ; les
+    autres entrées passent par `addFromString`. Ses fichiers temporaires sont retirés à la fermeture, ou à la destruction de
+    l'archive si l'écriture s'arrête avant (rien n'est alors écrit). Après la correction : 138,8 Mo au pire cas du plafond,
+    52 Mo pour les deux images sur 16 diapositives. Limite connue : une erreur fatale de PHP (mémoire épuisée) saute le
+    `finally` de l'action, et son fichier temporaire du PPTX reste dans `/tmp` (constaté pendant les mesures d'avant la
+    correction) ;
   - une forme devient une forme automatique (`rect` ou `ellipse`) à sa place, remplie de sa couleur, sans contour ;
     l'empilement est celui des objets.
 - Requêtes Bruno `masses/slides-images-upload` (fichier `masses/image-diapositive.png` de la collection, range
   `slideImageUuid`) et `slides-images-show` ; `slides`, `slides-update`, `slides-create` et `pptx` documentent les images et
   les formes.
 - **Vérifié** (branche `feature/kan-127-images-formes`) :
-  - tests : `MassSlideImagesTest` (35 : PNG rangé puis relu avec ses en-têtes ; JPEG tourné d'un quart de tour (taille
+  - tests : `MassSlideImagesTest` (36 : PNG rangé puis relu avec ses en-têtes ; JPEG tourné d'un quart de tour (taille
     affichée échangée), sans orientation ou d'un demi-tour (taille du fichier) ; sept fichiers refusés avec un seul message, dont un texte nommé `.png`, un PDF, un
     GIF, plus de 10 Mo et plus de 8000 pixels ; 10 Mo acceptés ; 100 images ; 30 envois par minute ; droits et 404 ; lecture
     par sa seule messe ; objets image et forme enregistrés à la forme enregistrée, clés d'un autre type ignorées ; diapositive
     ajoutée avec image et forme ; image d'une autre messe ou inconnue refusée ; dix objets invalides ; nettoyage à
     l'ouverture après 24 heures, et sa borne (gardée à 24 heures tout juste, retirée une seconde après), images citées ou en
-    corbeille gardées ; suppression de la messe ; fichiers retirés
-    seulement à la validation ; verrous sous PostgreSQL), `GenerateMassPptxTest` (6 de plus : image centrée dans son cadre,
+    corbeille gardées ; image que seule citait une diapositive en corbeille, retirée à l'ouverture qui vide la corbeille
+    (revue de la PR ; le test échoue si les images sont purgées avant la corbeille) ; suppression de la messe ; fichiers retirés
+    seulement à la validation ; verrous sous PostgreSQL), `GenerateMassPptxTest` (7 de plus : image centrée dans son cadre,
     média, relation et type ; image de deux diapositives embarquée une fois ; JPEG tourné, embarqué remis droit ; fichier
-    disparu omis et journalisé ; formes, couleurs, sans contour, empilement ; garde des 100 Mo), `JpegOrientationTest` (14),
+    disparu omis et journalisé ; formes, couleurs, sans contour, empilement ; garde des 100 Mo ; image de 8 Mo posée sur
+    toutes les diapositives tenue une fois en mémoire, moins de 24 Mo de pic, 58 Mo sans `SlideDeckZipAdapter`),
+    `SlideDeckZipAdapterTest` (4 : image écrite pour chaque dessin ajoutée une fois avec ses octets, fichier temporaire retiré
+    à la fermeture, archive jamais fermée sans rien écrire ni laisser, entrée sans compression), `JpegOrientationTest` (14),
     `UpdateMassSlideTest`, `MassSlideOrderTest`, `MassAddressTest` et `MassSlidesTest` (messages, routes et 403 des
     images) ;
   - suites complètes : SQLite (2365 réussis, 28 ignorés : verrous de PostgreSQL) ; PostgreSQL (`kantica_test_lot9`, 2392
     réussis ; le test des verrous des images, qui lisait mal ses requêtes, corrigé puis rejoué avec son fichier : 34
-    réussis) ; `vendor/bin/pint --test` (839 fichiers) ;
+    réussis) ; `vendor/bin/pint --test` (839 fichiers) ; après la seconde revue (mémoire du PPTX, corbeille vidée) :
+    SQLite 2372 réussis (28 ignorés), PostgreSQL 2400 réussis, `pint --test` (841 fichiers) ;
   - back de dev du lot 9 (migration jouée), appels réels par un jeton de test du membre (messe de 16 diapositives) : PNG de
     la collection envoyé (201, 320 × 180) ; JPEG de 4 × 2 pixels à l'orientation 6 (201, 2 × 4) ; texte nommé `.png` refusé
     (422, message en français) ; image relue par un UUID en majuscules (200, type, `immutable`, `nosniff`, mêmes octets),
     inconnue en 404 ; deux images et une ellipse posées sur la 1re diapositive (retouchée, clés d'un autre type écartées,
     UUID et couleur en minuscules), image inconnue refusée (422) ; PPTX : les deux médias, leurs types, le JPEG tourné d'un
     quart de tour et embarqué remis droit, l'ellipse et sa couleur ; retour au gabarit (plus retouchée) ; images vieillies de
-    11 minutes en base, puis ouverture de l'écran : lignes et fichiers retirés du disque, images en 404.
+    11 minutes en base, puis ouverture de l'écran : lignes et fichiers retirés du disque, images en 404 ;
+  - mémoire du PPTX (revue de la PR), back de dev du lot 9 (`php -S`, 256 Mo comme PHP-FPM en préprod, sans tampon de
+    sortie dans les deux cas) : messe d'essai dupliquée de celle du lot, puis supprimée avec ses images. Dix images
+    incompressibles (cinq PNG de 10,4 Mo, cinq JPEG de 10,3 Mo à l'orientation 6), 103 758 414 octets, 99 % du plafond,
+    posées sur une diapositive : PPTX de 101,8 Mo, 200 en 5,3 s ; pic de la requête (noyau HTTP de l'application, réponse
+    envoyée) 229,9 Mo avant la correction, dont 100 Mo de copies pendant l'écriture, et 138,8 Mo après. Deux PNG de 10,4 Mo
+    sur les 16 diapositives : 500 avant la correction, 200 en 0,9 s après (52 Mo de pic). Aucun fichier temporaire ne reste.
 - **Non vérifié** : PowerPoint (l'accès n'a pas pu être demandé pendant le lot) ; la préprod Railway (après la fusion).
 
 ### Programme et PPTX d'une messe (KAN-5, KAN-19)

@@ -5,6 +5,7 @@ namespace Tests\Feature\Mass;
 use App\Actions\Mass\DeleteMassAction;
 use App\Enums\RoleName;
 use App\Models\Mass;
+use App\Models\MassSlide;
 use App\Models\MassSlideImage;
 use App\Models\User;
 use Closure;
@@ -367,6 +368,35 @@ class MassSlideImagesTest extends TestCase
         $kept = MassSlideImage::query()->orderBy('id')->get();
         $this->assertSame([$onSlide, $inTrash,], $kept->pluck('uuid')->all());
         $this->assertEqualsCanonicalizing($kept->pluck('path')->all(), $this->disk()->allFiles());
+    }
+
+    // Une image que seule cite une diapositive en corbeille part à l'ouverture qui vide la corbeille (revue de la PR) : la
+    // diapositive retirée pour de bon d'abord, puis l'image qu'elle était seule à citer. Tant que la source de la diapositive
+    // existe, la corbeille la garde, et l'image avec elle
+    public function test_an_image_cited_only_by_the_emptied_trash_goes_at_the_same_opening(): void
+    {
+        $song = $this->venezDivinMessie();
+        $this->assignSong($this->mass, 'Chant d\'entrée', $song);
+        $slides = $this->getJson($this->url('/slides'))->assertOk()->json('data');
+        $uuid = $this->upload('fond.png', self::png(2, 2))->assertCreated()->json('data.uuid');
+        $this->putJson($this->slideUrl($slides[1]['uuid']), ['objects' => [self::imageObject('photo', $uuid),],])->assertOk();
+        $this->deleteJson($this->slideUrl($slides[1]['uuid']))->assertOk();
+        $this->travel(25)->hours();
+
+        $this->getJson($this->url('/slides'))->assertOk();
+
+        $this->assertSame(1, MassSlide::onlyTrashed()->where('uuid', $slides[1]['uuid'])->count());
+        $this->assertSame([$uuid,], MassSlideImage::query()->pluck('uuid')->all());
+
+        // Le premier couplet décoché : sa diapositive n'a plus de source
+        [$chorus, $verse1, $verse2, $verse3] = $song->sections->all();
+        $this->orderSections($this->mass, 'Chant d\'entrée', [[$chorus, true,], [$verse1, false,], [$verse2, true,], [$verse3, true,],]);
+
+        $this->getJson($this->url('/slides'))->assertOk();
+
+        $this->assertSame(0, MassSlide::withTrashed()->where('uuid', $slides[1]['uuid'])->count());
+        $this->assertSame(0, MassSlideImage::query()->count());
+        $this->assertSame([], $this->disk()->allFiles());
     }
 
     // Supprimer la messe retire ses images et leurs fichiers ; ceux d'une autre messe restent
