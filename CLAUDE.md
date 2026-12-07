@@ -2046,9 +2046,18 @@ public function toDTO(): CheckInDTO
   404) :
   - `POST /api/masses/{mass}/slide-images` (`StoreMassSlideImageAction`, `StoreMassSlideImageRequest`,
     `throttle:30,1,slide-images`) : multipart `file`, PNG ou JPEG reconnu sur le contenu (`mimes`), 10 Mo et 8000 pixels de
-    côté au plus, un seul message par refus (`bail` : un texte renommé en `.png` n'a pas non plus de dimensions) : « Choisissez
-    une image. », « L'image doit être un PNG ou un JPEG. », « L'image ne peut pas dépasser 10 Mo. », « … 8000 pixels de
-    côté. » ; **100 images par messe** au plus, citées ou non (`MassSlideImageService::MAX_IMAGES`, 422 sur `file`). Le
+    côté au plus, un seul message par refus (`bail` : un texte renommé en `.png` n'a pas non plus de taille) : « Choisissez
+    une image. », « L'image doit être un PNG ou un JPEG. », « L'image ne peut pas dépasser 10 Mo. », « Cette image est
+    illisible : le fichier est peut-être abîmé. Choisissez-en un autre. », « … 8000 pixels de côté. ». La taille est lue
+    **une seule fois**, par la dernière règle de la requête (`getimagesize`), et passée à l'action
+    (`StoreMassSlideImageDTO`) : un PNG ou un JPEG coupé, reconnu par `mimes` sur son début mais sans taille lisible, reçoit
+    son propre message (revue de la PR : la règle `dimensions` lui donnait celui des 8000 pixels, et l'action relisait la
+    taille). **100 images par messe** au plus, posées ou non (`MassSlideImageService::MAX_IMAGES`, 422 sur `file` « Une
+    messe ne peut pas avoir plus de 100 images. Les images qu'aucune diapositive n'utilise sont retirées un jour après leur
+    envoi, à la prochaine ouverture des diapositives. ») : les images inutilisées comptent, la limite bornant ce que la messe
+    garde sur le disque (sinon des envois jamais posés y échapperaient), et le message dit quand elles libèrent leur place
+    (revue de la PR). Ni l'envoi ni aucune route ne les retirent plus tôt : « Annuler », dans un éditeur ouvert, doit
+    pouvoir remettre une image retirée de sa diapositive. Le
     fichier est rangé **avant** la transaction (son écriture ne tient pas le verrou de la messe), la ligne créée messe
     verrouillée ; si elle n'est pas écrite (limite atteinte, messe supprimée, erreur), le fichier est retiré. 201,
     `MassSlideImageResource` : `{uuid, mime, width, height, size}`. L'image n'est posée sur aucune diapositive : l'éditeur
@@ -2107,9 +2116,12 @@ public function toDTO(): CheckInDTO
   `slideImageUuid`) et `slides-images-show` ; `slides`, `slides-update`, `slides-create` et `pptx` documentent les images et
   les formes.
 - **Vérifié** (branche `feature/kan-127-images-formes`) :
-  - tests : `MassSlideImagesTest` (36 : PNG rangé puis relu avec ses en-têtes ; JPEG tourné d'un quart de tour (taille
-    affichée échangée), sans orientation ou d'un demi-tour (taille du fichier) ; sept fichiers refusés avec un seul message, dont un texte nommé `.png`, un PDF, un
-    GIF, plus de 10 Mo et plus de 8000 pixels ; 10 Mo acceptés ; 100 images ; 30 envois par minute ; droits et 404 ; lecture
+  - tests : `MassSlideImagesTest` (40 : PNG rangé puis relu avec ses en-têtes ; JPEG tourné d'un quart de tour (taille
+    affichée échangée), sans orientation ou d'un demi-tour (taille du fichier) ; neuf fichiers refusés avec un seul message,
+    dont un texte nommé `.png`, un PDF, un GIF, plus de 10 Mo, plus de 8000 pixels, un PNG et un JPEG abîmés (revue de la
+    PR ; ces deux cas recevaient le message des 8000 pixels) ; 10 Mo et 8000 pixels de côté acceptés ; 100 images, dont les
+    images inutilisées, refusées encore après un jour sans ouverture, puis place libérée par l'ouverture des diapositives
+    (revue de la PR) ; 30 envois par minute ; droits et 404 ; lecture
     par sa seule messe ; objets image et forme enregistrés à la forme enregistrée, clés d'un autre type ignorées ; diapositive
     ajoutée avec image et forme ; image d'une autre messe ou inconnue refusée ; dix objets invalides ; nettoyage à
     l'ouverture après 24 heures, et sa borne (gardée à 24 heures tout juste, retirée une seconde après), images citées ou en
@@ -2126,7 +2138,9 @@ public function toDTO(): CheckInDTO
   - suites complètes : SQLite (2365 réussis, 28 ignorés : verrous de PostgreSQL) ; PostgreSQL (`kantica_test_lot9`, 2392
     réussis ; le test des verrous des images, qui lisait mal ses requêtes, corrigé puis rejoué avec son fichier : 34
     réussis) ; `vendor/bin/pint --test` (839 fichiers) ; après la seconde revue (mémoire du PPTX, corbeille vidée) :
-    SQLite 2372 réussis (28 ignorés), PostgreSQL 2400 réussis, `pint --test` (841 fichiers) ;
+    SQLite 2372 réussis (28 ignorés), PostgreSQL 2400 réussis, `pint --test` (841 fichiers) ; après la troisième (taille lue
+    à la validation, images inutilisées) : SQLite 2376 réussis (28 ignorés), PostgreSQL 2404 réussis, `pint --test` (842
+    fichiers) ;
   - back de dev du lot 9 (migration jouée), appels réels par un jeton de test du membre (messe de 16 diapositives) : PNG de
     la collection envoyé (201, 320 × 180) ; JPEG de 4 × 2 pixels à l'orientation 6 (201, 2 × 4) ; texte nommé `.png` refusé
     (422, message en français) ; image relue par un UUID en majuscules (200, type, `immutable`, `nosniff`, mêmes octets),
@@ -2139,7 +2153,10 @@ public function toDTO(): CheckInDTO
     incompressibles (cinq PNG de 10,4 Mo, cinq JPEG de 10,3 Mo à l'orientation 6), 103 758 414 octets, 99 % du plafond,
     posées sur une diapositive : PPTX de 101,8 Mo, 200 en 5,3 s ; pic de la requête (noyau HTTP de l'application, réponse
     envoyée) 229,9 Mo avant la correction, dont 100 Mo de copies pendant l'écriture, et 138,8 Mo après. Deux PNG de 10,4 Mo
-    sur les 16 diapositives : 500 avant la correction, 200 en 0,9 s après (52 Mo de pic). Aucun fichier temporaire ne reste.
+    sur les 16 diapositives : 500 avant la correction, 200 en 0,9 s après (52 Mo de pic). Aucun fichier temporaire ne reste ;
+  - taille lue à la validation (troisième revue), back de dev du lot 9 par le jeton de test du membre : PNG coupé à 20 octets
+    refusé (422 « Cette image est illisible : le fichier est peut-être abîmé. Choisissez-en un autre. »), PNG de 8001 pixels
+    de large refusé (message des 8000 pixels), PNG de 8000 × 3 envoyé (201, 8000 × 3).
 - **Non vérifié** : PowerPoint (l'accès n'a pas pu être demandé pendant le lot) ; la préprod Railway (après la fusion).
 
 ### Programme et PPTX d'une messe (KAN-5, KAN-19)

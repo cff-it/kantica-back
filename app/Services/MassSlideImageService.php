@@ -79,12 +79,16 @@ class MassSlideImageService
         }
     }
 
-    // Une image de plus est permise ; sinon 422 sur le fichier
+    // Une image de plus est permise ; sinon 422 sur le fichier. Toutes les images comptent, posées ou non (la limite borne ce
+    // qu'une messe garde sur le disque) ; le message dit quand une image inutilisée libère sa place (purgeUnused, revue de la
+    // PR). L'envoi ne la retire pas lui-même : « Annuler », dans un éditeur ouvert, peut encore remettre l'image sur sa
+    // diapositive
     public function ensureRoom(int $massId): void
     {
         if ($this->images->countOfMass($massId) >= self::MAX_IMAGES) {
             throw ValidationException::withMessages([
-                'file' => 'Une messe ne peut pas avoir plus de '.self::MAX_IMAGES.' images.',
+                'file' => 'Une messe ne peut pas avoir plus de '.self::MAX_IMAGES.' images. Les images qu\'aucune diapositive '
+                    .'n\'utilise sont retirées un jour après leur envoi, à la prochaine ouverture des diapositives.',
             ]);
         }
     }

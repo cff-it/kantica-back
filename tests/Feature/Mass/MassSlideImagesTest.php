@@ -34,6 +34,9 @@ class MassSlideImagesTest extends TestCase
 
     private const string UNAVAILABLE = 'Cette image n\'est plus disponible : retirez-la de la diapositive.';
 
+    private const string FULL = 'Une messe ne peut pas avoir plus de 100 images. Les images qu\'aucune diapositive n\'utilise '
+        .'sont retirées un jour après leur envoi, à la prochaine ouverture des diapositives.';
+
     // GIF d'un pixel : une image, mais ni un PNG ni un JPEG
     private const string GIF = 'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
@@ -104,8 +107,8 @@ class MassSlideImagesTest extends TestCase
         $this->assertSame([1, 3,], MassSlideImage::query()->orderBy('id')->pluck('orientation')->all());
     }
 
-    // Un fichier qui n'est pas un PNG ou un JPEG de 10 Mo et 8000 pixels de côté au plus : refusé, un seul message, rien n'est
-    // rangé
+    // Un fichier qui n'est pas un PNG ou un JPEG lisible, de 10 Mo et 8000 pixels de côté au plus : refusé, un seul message,
+    // rien n'est rangé
     #[DataProvider('invalidFiles')]
     public function test_a_file_that_is_not_an_allowed_image_is_refused(Closure $body, string $message): void
     {
@@ -122,6 +125,7 @@ class MassSlideImagesTest extends TestCase
     public static function invalidFiles(): array
     {
         $type = 'L\'image doit être un PNG ou un JPEG.';
+        $unreadable = 'Cette image est illisible : le fichier est peut-être abîmé. Choisissez-en un autre.';
 
         return [
             'aucun fichier'          => [fn () => [], 'Choisissez une image.',],
@@ -131,6 +135,10 @@ class MassSlideImagesTest extends TestCase
             'image GIF'              => [fn () => ['file' => self::imageFile('anime.gif', base64_decode(self::GIF)),], $type,],
             'plus de 10 Mo'          => [fn () => ['file' => self::imageFile('lourde.png', self::png(4, 4).str_repeat("\0", 10 * 1024 * 1024)),], 'L\'image ne peut pas dépasser 10 Mo.',],
             'plus de 8000 pixels'    => [fn () => ['file' => self::imageFile('large.png', self::png(8001, 1)),], 'L\'image ne peut pas dépasser 8000 pixels de côté.',],
+            // Type reconnu sur le début du fichier, taille illisible : PNG ou JPEG coupé (revue de la PR, qui donnait le message
+            // des 8000 pixels)
+            'PNG abîmé'              => [fn () => ['file' => self::imageFile('abimee.png', substr(self::png(4, 4), 0, 20)),], $unreadable,],
+            'JPEG abîmé'             => [fn () => ['file' => self::imageFile('abimee.jpg', substr(base64_decode(self::JPEG), 0, 20)),], $unreadable,],
         ];
     }
 
@@ -142,6 +150,13 @@ class MassSlideImagesTest extends TestCase
         $this->upload('lourde.png', $png.str_repeat("\0", 10 * 1024 * 1024 - strlen($png)))->assertCreated();
     }
 
+    // 8000 pixels de côté tout juste, en largeur comme en hauteur : acceptée, avec la taille lue à la validation
+    public function test_an_image_of_8000_pixels_is_accepted(): void
+    {
+        $this->upload('large.png', self::png(8000, 1))->assertCreated()->assertJsonPath('data.width', 8000)->assertJsonPath('data.height', 1);
+        $this->upload('haute.png', self::png(1, 8000))->assertCreated()->assertJsonPath('data.width', 1)->assertJsonPath('data.height', 8000);
+    }
+
     // 100 images par messe au plus : la 101e est refusée et son fichier retiré ; une autre messe a les siennes
     public function test_a_mass_has_at_most_100_images(): void
     {
@@ -149,13 +164,40 @@ class MassSlideImagesTest extends TestCase
             $this->imageRow($this->mass);
         }
 
-        $this->upload('fond.png', self::png(4, 4))
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['file' => 'Une messe ne peut pas avoir plus de 100 images.',]);
+        $response = $this->upload('fond.png', self::png(4, 4))->assertUnprocessable();
 
+        $this->assertSame([self::FULL,], $response->json('errors.file'));
         $this->assertSame(100, MassSlideImage::query()->count());
         $this->assertSame([], $this->disk()->allFiles());
         $this->upload('fond.png', self::png(4, 4), $this->createMass($this->member, '2026-12-06'))->assertCreated();
+    }
+
+    // Les images qu'aucune diapositive n'utilise comptent dans les 100 (revue de la PR) : la limite borne ce que la messe garde
+    // sur le disque, et le message dit quand elles libèrent leur place. L'envoi ne les retire pas lui-même (« Annuler » peut
+    // encore remettre une image retirée) ; l'ouverture des diapositives, un jour après leur envoi, les retire, et l'envoi
+    // suivant passe. Les images posées restent
+    public function test_unused_images_free_their_place_at_the_opening_a_day_after_their_upload(): void
+    {
+        $slides = $this->openSlides();
+        $images = array_map(fn () => $this->imageRow($this->mass), range(1, 100));
+        $placed = [$images[0]->uuid, $images[1]->uuid,];
+        $this->putJson($this->slideUrl($slides[0]['uuid']), ['objects' => [
+            self::imageObject('photo', $placed[0]),
+            self::imageObject('logo', $placed[1], ['x' => 600,]),
+        ],])->assertOk();
+
+        $this->assertSame([self::FULL,], $this->upload('fond.png', self::png(4, 4))->assertUnprocessable()->json('errors.file'));
+
+        $this->travel(25)->hours();
+
+        $this->assertSame([self::FULL,], $this->upload('fond.png', self::png(4, 4))->assertUnprocessable()->json('errors.file'));
+        $this->assertSame(100, MassSlideImage::query()->count());
+
+        $this->getJson($this->url('/slides'))->assertOk();
+
+        $this->assertSame($placed, MassSlideImage::query()->orderBy('id')->pluck('uuid')->all());
+        $this->upload('fond.png', self::png(4, 4))->assertCreated();
+        $this->assertSame(3, MassSlideImage::query()->count());
     }
 
     // 30 envois par minute au plus

@@ -13,9 +13,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 // `$image` l'UUID de l'image
 class MassSlideImageController extends Controller
 {
-    public function store(StoreMassSlideImageRequest $request, int $mass, StoreMassSlideImageAction $action): JsonResponse
+    public function store(StoreMassSlideImageRequest $request, StoreMassSlideImageAction $action): JsonResponse
     {
-        return MassSlideImageResource::make($action($mass, $request->uploadedImage()))->response()->setStatusCode(201);
+        return MassSlideImageResource::make($action($request->toDTO()))->response()->setStatusCode(201);
     }
 
     public function show(int $mass, string $image, OpenMassSlideImageAction $action): StreamedResponse

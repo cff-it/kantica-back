@@ -43,12 +43,14 @@ docs {
   `slides-images-show` et pour un objet image de `slides-update`. Le fichier envoyé est `masses/image-diapositive.png` de la
   collection (320 × 180, un disque doré sur fond bleu nuit).
 
-  - `file` : PNG ou JPEG de 10 Mo et 8000 pixels de côté au plus, type reconnu sur le contenu (422 « L'image doit être un
-    PNG ou un JPEG. », « … ne peut pas dépasser 10 Mo. », « … ne peut pas dépasser 8000 pixels de côté. », un seul message) ;
-    100 images par messe au plus (422 « Une messe ne peut pas avoir plus de 100 images. ») ; 30 envois par minute
+  - `file` : PNG ou JPEG lisible, de 10 Mo et 8000 pixels de côté au plus, type reconnu sur le contenu (422 « L'image doit
+    être un PNG ou un JPEG. », « … ne peut pas dépasser 10 Mo. », « Cette image est illisible : le fichier est peut-être
+    abîmé. Choisissez-en un autre. », « … ne peut pas dépasser 8000 pixels de côté. », un seul message) ; 100 images par
+    messe au plus, posées ou non (422 « Une messe ne peut pas avoir plus de 100 images. Les images qu'aucune diapositive
+    n'utilise sont retirées un jour après leur envoi, à la prochaine ouverture des diapositives. ») ; 30 envois par minute
   - Réponse : `{uuid, mime, width, height, size}`, `width` et `height` étant la taille affichée (échangées pour un JPEG tourné
     d'un quart de tour par son orientation EXIF)
   - L'image n'est posée sur aucune diapositive : l'éditeur l'ajoute ensuite à ses objets (`slides-update`). Une image
-    qu'aucune diapositive ne cite, corbeille comprise, est retirée à l'ouverture suivante de l'écran (`slides`), passé 10
-    minutes après son envoi ; elle part aussi avec la messe
+    qu'aucune diapositive ne cite, corbeille comprise, est retirée à l'ouverture suivante de l'écran (`slides`), passé 24
+    heures après son envoi ; elle part aussi avec la messe
 }
