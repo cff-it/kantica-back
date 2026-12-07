@@ -2064,10 +2064,13 @@ public function toDTO(): CheckInDTO
   qu'on vient d'envoyer n'est pas encore posée, et son enregistrement peut attendre le retour du réseau ; 10 minutes avant la
   revue de la PR, trop court quand un autre membre ouvre l'écran entre-temps), sont retirées : leurs lignes, puis leurs
   fichiers une fois la transaction validée (`DB::afterCommit` ; annulée, tout reste). Une image retirée d'une diapositive
-  part donc à la première ouverture de l'écran une fois ce délai passé : « Annuler » peut la remettre d'ici là. La
-  suppression de la messe (`DeleteMassAction`) relit les chemins de ses images, messe verrouillée, et retire les fichiers une
-  fois la suppression validée (les lignes partent par la cascade). Un fichier qui ne part pas est journalisé (« Images des
-  diapositives : fichiers non supprimés du disque. »).
+  part donc à la première ouverture de l'écran une fois ce délai passé : « Annuler » peut la remettre d'ici là. Limite
+  connue (revue de la PR) : un éditeur resté ouvert plus d'un jour sans avoir enregistré l'image qu'il a envoyée (onglet en
+  veille, réseau coupé) reçoit ensuite le 422 « Cette image n'est plus disponible : retirez-la de la diapositive. » si
+  l'écran a été ouvert entre-temps ; l'image est alors à retirer puis à renvoyer. La suppression de la messe
+  (`DeleteMassAction`) relit les chemins de ses images, messe verrouillée, et retire les fichiers une fois la suppression
+  validée (les lignes partent par la cascade). Un fichier qui ne part pas est journalisé (« Images des diapositives :
+  fichiers non supprimés du disque. »).
 - **Orientation EXIF** (`App\Support\JpegOrientation`, sur les octets du fichier, sans l'extension exif ni GD, absents de la
   préprod pour le JPEG) : lue à l'envoi dans le premier répertoire EXIF du segment APP1 (ordre des octets `II` ou `MM`) ; le
   fichier rangé est celui envoyé, le navigateur applique l'orientation.
