@@ -1,0 +1,56 @@
+meta {
+  name: slides-images-upload
+  type: http
+  seq: 28
+}
+
+post {
+  url: {{baseUrl}}/masses/{{massUuid}}/slide-images
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:multipart-form {
+  file: @file(masses/image-diapositive.png)
+}
+
+script:post-response {
+  if (res.status === 201) {
+    bru.setVar("slideImageUuid", res.body.data.uuid);
+  }
+}
+
+tests {
+  test("image envoyée", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.data.mime).to.equal("image/png");
+    expect(res.body.data.width).to.equal(320);
+    expect(res.body.data.height).to.equal(180);
+  });
+}
+
+docs {
+  Image envoyée pour les diapositives de la messe (KAN-127, « Image » dans l'éditeur) : droit « modifier les messes » (403
+  avant tout 404). Lancer d'abord `create` (range `massUuid`). Range l'UUID de l'image dans `slideImageUuid`, pour
+  `slides-images-show` et pour un objet image de `slides-update`. Le fichier envoyé est `masses/image-diapositive.png` de la
+  collection (320 × 180, un disque doré sur fond bleu nuit).
+
+  - `file` : PNG ou JPEG lisible, de 10 Mo et 8000 pixels de côté au plus, type reconnu sur le contenu (422 « L'image doit
+    être un PNG ou un JPEG. », « … ne peut pas dépasser 10 Mo. », « Cette image est illisible : le fichier est peut-être
+    abîmé. Choisissez-en un autre. », « … ne peut pas dépasser 8000 pixels de côté. », un seul message) ; 100 images par
+    messe au plus, posées ou non (422 « Une messe ne peut pas avoir plus de 100 images. Les images qu'aucune diapositive
+    n'utilise sont retirées un jour après leur envoi, à la prochaine ouverture des diapositives. ») ; 30 envois par minute
+  - Réponse : `{uuid, mime, width, height, size}`, `width` et `height` étant la taille affichée (échangées pour un JPEG tourné
+    d'un quart de tour par son orientation EXIF)
+  - L'image n'est posée sur aucune diapositive : l'éditeur l'ajoute ensuite à ses objets (`slides-update`). Une image
+    qu'aucune diapositive ne cite, corbeille comprise, est retirée à l'ouverture suivante de l'écran (`slides`), passé 24
+    heures après son envoi ; elle part aussi avec la messe
+}

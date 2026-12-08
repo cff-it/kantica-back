@@ -334,9 +334,9 @@ class MassSlideOrderTest extends TestCase
     {
         return [
             'objets absents'     => [null, 'objects', 'Les objets de la diapositive sont obligatoires.',],
-            'image'              => [[self::textBox('photo', ['type' => 'image',]),], 'objects.0.type', 'Une diapositive ne contient que des zones de texte.',],
+            'type inconnu'       => [[self::textBox('photo', ['type' => 'video',]),], 'objects.0.type', 'Un objet est une zone de texte, une image ou une forme.',],
             'taille en texte'    => [[self::textBox('note', ['size' => '40',]),], 'objects.0.size', 'La taille du texte doit être un nombre entier de 8 à 120 points.',],
-            'zone qui dépasse'   => [[self::textBox('note', ['x' => 200,]),], 'objects.0', 'Cette zone de texte dépasse de la diapositive.',],
+            'zone qui dépasse'   => [[self::textBox('note', ['x' => 200,]),], 'objects.0', 'Cet objet dépasse de la diapositive.',],
             'identifiant double' => [[self::textBox('note'), self::textBox('note'),], 'objects.1.id', 'Deux objets de la diapositive ont le même identifiant.',],
         ];
     }

@@ -7,12 +7,17 @@ use App\Enums\RoleName;
 use App\Enums\SectionType;
 use App\Models\Mass;
 use App\Models\MassSlide;
+use App\Models\MassSlideImage;
 use App\Models\Song;
 use App\Models\User;
+use App\Support\JpegOrientation;
 use Database\Seeders\RoleSeeder;
 use DOMDocument;
 use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -20,10 +25,11 @@ use Tests\TestCase;
 use ZipArchive;
 
 // GET /api/masses/{mass}/pptx (KAN-19, KAN-128) : le PPTX de la messe, fait de ses diapositives enregistrées (KAN-124), qui
-// sont générées au premier fichier ; polices nommées, pas encore incluses (second temps de KAN-128)
+// sont générées au premier fichier ; polices nommées, pas encore incluses (second temps de KAN-128) ; images et formes (KAN-127)
 class GenerateMassPptxTest extends TestCase
 {
     use ComposesMasses;
+    use MakesSlideImages;
     use RefreshDatabase;
 
     private const string NS_DRAWING = 'http://schemas.openxmlformats.org/drawingml/2006/main';
@@ -41,6 +47,7 @@ class GenerateMassPptxTest extends TestCase
     {
         parent::setUp();
 
+        Storage::fake(config('kantica.slide_images.disk'));
         $this->seed(RoleSeeder::class);
         $this->member = $this->userWithRole(RoleName::Member);
         $this->mass = $this->createMass($this->member);
@@ -393,6 +400,204 @@ class GenerateMassPptxTest extends TestCase
         $this->getJson($this->url())->assertForbidden();
     }
 
+    // Une image (KAN-127) est montrée entière dans le cadre de son objet, centrée (« contain ») : 40 × 20 dans 400 × 400 donne
+    // 400 × 200 au milieu ; son fichier est embarqué tel quel, sous un nom tiré de son UUID
+    public function test_an_image_is_drawn_whole_and_centered_in_its_frame(): void
+    {
+        $this->composeMockupMass();
+        Sanctum::actingAs($this->member);
+        $png = self::png(40, 20);
+        $uuid = $this->uploadImage('fond.png', $png);
+        $this->setObjects(0, [self::imageObject('photo', $uuid, ['height' => 400,]),]);
+
+        $files = $this->files($this->get($this->url())->assertOk());
+
+        $this->assertSame($png, $files["ppt/media/kantica-image-{$uuid}.png"]);
+        $this->assertSame(
+            [['name' => 'Image photo', 'frame' => $this->emu([100, 200, 400, 200,]), 'rot' => '',],],
+            $this->pictures($files['ppt/slides/slide1.xml']),
+        );
+        $this->assertStringContainsString('Target="../media/kantica-image-'.$uuid.'.png"', $files['ppt/slides/_rels/slide1.xml.rels']);
+        $this->assertStringContainsString('<Default Extension="png" ContentType="image/png"/>', $files['[Content_Types].xml']);
+    }
+
+    // Une image posée sur deux diapositives n'est embarquée qu'une fois : deux médias avec le logo, deux dessins qui les citent
+    public function test_an_image_on_two_slides_is_embedded_once(): void
+    {
+        $this->composeMockupMass();
+        Sanctum::actingAs($this->member);
+        $uuid = $this->uploadImage('fond.png', self::png(40, 20));
+        $this->setObjects(0, [self::imageObject('photo', $uuid),]);
+        $this->setObjects(1, [self::imageObject('photo', $uuid, ['x' => 700,]),]);
+
+        $response = $this->get($this->url())->assertOk();
+        $files = $this->files($response);
+
+        $media = array_values(array_filter($this->entries($response), fn (string $name) => str_starts_with($name, 'ppt/media/')));
+        $this->assertCount(2, $media);
+        $this->assertContains("ppt/media/kantica-image-{$uuid}.png", $media);
+
+        foreach ([1, 2,] as $slide) {
+            $this->assertStringContainsString('Target="../media/kantica-image-'.$uuid.'.png"', $files["ppt/slides/_rels/slide{$slide}.xml.rels"]);
+            $this->assertCount(1, $this->pictures($files["ppt/slides/slide{$slide}.xml"]));
+        }
+    }
+
+    // Un JPEG tourné d'un quart de tour par son EXIF (orientation 6, affiché 2 × 4) : embarqué avec l'orientation remise à 1,
+    // dessiné aux côtés de ses pixels (400 × 200) et tourné de 90°, pour occuper la place de l'image affichée (200 × 400 au
+    // milieu de 400 × 400) ; le fichier rangé garde son orientation
+    public function test_a_turned_jpeg_is_embedded_upright_and_rotated(): void
+    {
+        $this->composeMockupMass();
+        Sanctum::actingAs($this->member);
+        $jpeg = self::withOrientation(base64_decode(self::JPEG), 6);
+        $uuid = $this->uploadImage('photo.jpg', $jpeg);
+        $this->setObjects(0, [self::imageObject('photo', $uuid, ['height' => 400,]),]);
+
+        $files = $this->files($this->get($this->url())->assertOk());
+
+        $embedded = $files["ppt/media/kantica-image-{$uuid}.jpg"];
+        $this->assertSame(1, JpegOrientation::read($embedded));
+        $this->assertSame(JpegOrientation::reset($jpeg), $embedded);
+        $this->assertSame(
+            [['name' => 'Image photo', 'frame' => $this->emu([100, 200, 400, 200,]), 'rot' => '5400000',],],
+            $this->pictures($files['ppt/slides/slide1.xml']),
+        );
+        $this->assertStringContainsString('<Default Extension="jpg" ContentType="image/jpeg"/>', $files['[Content_Types].xml']);
+        $stored = Storage::disk(config('kantica.slide_images.disk'))->get(MassSlideImage::query()->value('path'));
+        $this->assertSame(6, JpegOrientation::read($stored));
+    }
+
+    // Image dont le fichier a disparu du disque : le PPTX se fait sans elle, et l'oubli est journalisé
+    public function test_an_image_whose_file_is_gone_is_left_out(): void
+    {
+        $this->composeMockupMass();
+        Sanctum::actingAs($this->member);
+        $uuid = $this->uploadImage('fond.png', self::png(40, 20));
+        $this->setObjects(0, [$this->textObject('note', 'Annonces', 300), self::imageObject('photo', $uuid),]);
+        Storage::disk(config('kantica.slide_images.disk'))->delete(MassSlideImage::query()->value('path'));
+        Log::spy();
+
+        $files = $this->files($this->get($this->url())->assertOk());
+
+        $this->assertSame([], $this->pictures($files['ppt/slides/slide1.xml']));
+        $this->assertSame(['Annonces',], array_column($this->shapes($files['ppt/slides/slide1.xml']), 'text'));
+        $this->assertArrayNotHasKey("ppt/media/kantica-image-{$uuid}.png", $files);
+        Log::shouldHaveReceived('warning')->once()->withArgs(
+            fn (string $message, array $context) => $message === 'Images des diapositives : fichier absent du disque, image omise du PPTX.'
+                && $context['image'] === $uuid,
+        );
+    }
+
+    // Une forme (KAN-127) : rectangle ou ellipse de sa couleur, remplissage plein, sans contour, à sa place dans l'empilement
+    public function test_shapes_are_drawn_in_their_color_without_outline(): void
+    {
+        $this->composeMockupMass();
+        Sanctum::actingAs($this->member);
+        $this->setObjects(0, [
+            self::shapeObject('bandeau', ['color' => '#E7C766',]),
+            $this->textObject('note', 'Annonces', 300),
+            self::shapeObject('rond', ['shape' => 'ellipse', 'x' => 540, 'y' => 260, 'width' => 200, 'height' => 200, 'color' => '#112233',]),
+        ]);
+
+        $xpath = $this->xpath($this->files($this->get($this->url())->assertOk())['ppt/slides/slide1.xml']);
+        $shapes = [];
+
+        foreach ($xpath->query('//p:spTree/p:sp') as $shape) {
+            $offset = $xpath->query('p:spPr/a:xfrm/a:off', $shape)->item(0);
+            $extent = $xpath->query('p:spPr/a:xfrm/a:ext', $shape)->item(0);
+            $shapes[] = [
+                'geometry' => $xpath->query('p:spPr/a:prstGeom', $shape)->item(0)?->getAttribute('prst'),
+                'fill'     => $xpath->query('p:spPr/a:solidFill/a:srgbClr', $shape)->item(0)?->getAttribute('val'),
+                'outline'  => $xpath->query('p:spPr/a:ln/a:noFill', $shape)->length === 1 ? 'aucun' : 'trait',
+                'frame'    => array_map('intval', [
+                    $offset->getAttribute('x'), $offset->getAttribute('y'), $extent->getAttribute('cx'), $extent->getAttribute('cy'),
+                ]),
+                'text'     => trim($shape->textContent),
+            ];
+        }
+
+        $this->assertSame(['', 'Annonces', '',], array_column($shapes, 'text'));
+        $this->assertSame(
+            ['geometry' => 'rect', 'fill' => 'E7C766', 'outline' => 'aucun', 'frame' => $this->emu([0, 600, 1280, 120,]), 'text' => '',],
+            $shapes[0],
+        );
+        $this->assertSame(
+            ['geometry' => 'ellipse', 'fill' => '112233', 'outline' => 'aucun', 'frame' => $this->emu([540, 260, 200, 200,]), 'text' => '',],
+            $shapes[2],
+        );
+    }
+
+    // Une image posée sur toutes les diapositives n'est tenue qu'une fois en mémoire (revue de la PR) : PptMedia l'écrit pour
+    // chacun de ses dessins, et ZipArchive::addFromString gardait une copie de chaque écriture jusqu'à la fermeture de
+    // l'archive (deux images de 10 Mo sur 16 diapositives dépassaient les 256 Mo de PHP). Octets quelconques : le PPTX ne
+    // décode pas une image, il la recopie
+    public function test_an_image_on_every_slide_is_held_once_in_memory(): void
+    {
+        $this->composeMockupMass();
+        Sanctum::actingAs($this->member);
+        $bytes = 8 * 1024 * 1024;
+        $path = 'slide-images/'.$this->mass->uuid.'/'.Str::random(40).'.png';
+        Storage::disk(config('kantica.slide_images.disk'))->put($path, random_bytes($bytes));
+        $uuid = MassSlideImage::create([
+            'mass_id' => $this->mass->id, 'path' => $path, 'mime' => 'image/png', 'width' => 4, 'height' => 2,
+            'orientation' => 1, 'size' => $bytes,
+        ])->uuid;
+        $count = count($this->getJson("/api/masses/{$this->mass->uuid}/slides")->assertOk()->json('data'));
+        $this->assertGreaterThanOrEqual(6, $count);
+
+        foreach (range(0, $count - 1) as $index) {
+            $this->setObjects($index, [self::imageObject('photo', $uuid),]);
+        }
+
+        gc_collect_cycles();
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $response = $this->get($this->url())->assertOk();
+        $peak = memory_get_peak_usage() - $before;
+
+        // L'image lue, puis le fichier relu (elle relâchée) : jamais une copie par diapositive
+        $this->assertLessThan(3 * $bytes, $peak, sprintf('Pic de %.1f Mo pour une image de 8 Mo', $peak / 1048576));
+        $this->assertSame(
+            Storage::disk(config('kantica.slide_images.disk'))->get($path),
+            $this->files($response)["ppt/media/kantica-image-{$uuid}.png"],
+        );
+    }
+
+    // Plus de 100 Mo d'images dans le PPTX : 422 qui le dit. Une image posée deux fois ne compte qu'une fois ; une image restée
+    // sur une diapositive en corbeille ne compte pas
+    public function test_more_than_100_mb_of_images_is_refused(): void
+    {
+        $this->composeMockupMass();
+        Sanctum::actingAs($this->member);
+        $heavy = function (): string {
+            $path = 'slide-images/'.$this->mass->uuid.'/'.Str::random(40).'.png';
+            Storage::disk(config('kantica.slide_images.disk'))->put($path, self::png(4, 2));
+
+            return MassSlideImage::create([
+                'mass_id' => $this->mass->id, 'path' => $path, 'mime' => 'image/png', 'width' => 4, 'height' => 2,
+                'orientation' => 1, 'size' => 60 * 1024 * 1024,
+            ])->uuid;
+        };
+        [$first, $second] = [$heavy(), $heavy(),];
+        $this->setObjects(0, [self::imageObject('photo', $first),]);
+        $this->setObjects(1, [self::imageObject('photo', $first),]);
+        $this->get($this->url())->assertOk();
+
+        $this->setObjects(2, [self::imageObject('photo', $second),]);
+
+        $this->getJson($this->url())
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'mass' => 'Le PPTX dépasserait 100 Mo d\'images : retirez des images des diapositives ou remplacez-les par des images plus légères.',
+            ]);
+
+        $third = $this->getJson("/api/masses/{$this->mass->uuid}/slides")->assertOk()->json('data.2.uuid');
+        $this->deleteJson("/api/masses/{$this->mass->uuid}/slides/{$third}")->assertOk();
+
+        $this->get($this->url())->assertOk();
+    }
+
     public function test_a_guest_cannot_download_the_pptx(): void
     {
         $this->getJson($this->url())->assertUnauthorized();
@@ -550,6 +755,89 @@ class GenerateMassPptxTest extends TestCase
         }
 
         return $shapes;
+    }
+
+    // Image envoyée pour la messe (KAN-127) ; renvoie son UUID
+    private function uploadImage(string $name, string $content): string
+    {
+        return $this->post(
+            "/api/masses/{$this->mass->uuid}/slide-images",
+            ['file' => self::imageFile($name, $content),],
+            ['Accept' => 'application/json',],
+        )->assertCreated()->json('data.uuid');
+    }
+
+    /**
+     * Objets d'une diapositive (par son rang), enregistrés depuis l'éditeur
+     *
+     * @param  list<array<string, mixed>>  $objects
+     */
+    private function setObjects(int $index, array $objects): void
+    {
+        $uuid = $this->getJson("/api/masses/{$this->mass->uuid}/slides")->assertOk()->json("data.{$index}.uuid");
+
+        $this->putJson("/api/masses/{$this->mass->uuid}/slides/{$uuid}", ['objects' => $objects,])->assertOk();
+    }
+
+    /**
+     * Pixels en EMU
+     *
+     * @param  list<int>  $pixels
+     * @return list<int>
+     */
+    private function emu(array $pixels): array
+    {
+        return array_map(fn (int $value) => $value * self::EMU, $pixels);
+    }
+
+    /**
+     * Noms des fichiers de l'archive, dans l'ordre, doublons compris
+     *
+     * @return list<string>
+     */
+    private function entries(TestResponse $response): array
+    {
+        $path = tempnam(sys_get_temp_dir(), 'pptx-test-');
+        file_put_contents($path, $response->getContent());
+        $zip = new ZipArchive();
+        $this->assertTrue($zip->open($path));
+        $names = [];
+
+        for ($index = 0; $index < $zip->numFiles; $index++) {
+            $names[] = $zip->getNameIndex($index);
+        }
+
+        $zip->close();
+        unlink($path);
+
+        return $names;
+    }
+
+    /**
+     * Images d'une diapositive, dans l'ordre d'empilement : nom, cadre en EMU (x, y, largeur, hauteur) et rotation (en
+     * 60 000es de degré, '' sans rotation)
+     *
+     * @return list<array{name: string, frame: list<int>, rot: string}>
+     */
+    private function pictures(string $xml): array
+    {
+        $xpath = $this->xpath($xml);
+        $pictures = [];
+
+        foreach ($xpath->query('//p:pic') as $picture) {
+            $transform = $xpath->query('p:spPr/a:xfrm', $picture)->item(0);
+            $offset = $xpath->query('a:off', $transform)->item(0);
+            $extent = $xpath->query('a:ext', $transform)->item(0);
+            $pictures[] = [
+                'name'  => $xpath->query('p:nvPicPr/p:cNvPr', $picture)->item(0)->getAttribute('name'),
+                'frame' => array_map('intval', [
+                    $offset->getAttribute('x'), $offset->getAttribute('y'), $extent->getAttribute('cx'), $extent->getAttribute('cy'),
+                ]),
+                'rot'   => $transform->getAttribute('rot'),
+            ];
+        }
+
+        return $pictures;
     }
 
     private function xpath(string $xml): DOMXPath

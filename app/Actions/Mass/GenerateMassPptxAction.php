@@ -6,12 +6,14 @@ use App\DTOs\Mass\GeneratedFileDTO;
 use App\DTOs\Mass\MassSlideStateDTO;
 use App\Models\Mass;
 use App\Repositories\MassRepository;
+use App\Services\MassSlideImageService;
 use App\Services\MassSlideService;
 use App\Support\MassSlideDeck;
+use App\Support\SlideDeckZipAdapter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use PhpOffice\PhpPresentation\IOFactory;
+use PhpOffice\PhpPresentation\Writer\PowerPoint2007;
 use RuntimeException;
 
 /**
@@ -23,6 +25,11 @@ use RuntimeException;
  *
  * Rien à projeter (aucun chant ni texte coché, ou toutes les diapositives supprimées) : un 422 qui dit pourquoi, plutôt qu'un
  * fichier vide. Un fichier temporaire impossible à créer ou à relire est une erreur (500), jamais un PPTX vide.
+ *
+ * Images (KAN-127) : celles que citent les diapositives sont lues avec elles (messe verrouillée), leurs fichiers ensuite, verrou
+ * rendu ; plus de 100 Mo d'images, un 422 (MassSlideImageService::files). Chacune n'est écrite qu'une fois dans l'archive,
+ * sans copie en mémoire, même posée sur plusieurs diapositives (SlideDeckZipAdapter), et elles sont relâchées dès le fichier
+ * écrit, avant qu'il soit relu : la mémoire ne les porte jamais deux fois.
  */
 readonly class GenerateMassPptxAction
 {
@@ -32,20 +39,23 @@ readonly class GenerateMassPptxAction
         private MassSlideService $slides,
         private MassRepository $masses,
         private BuildMassProgramAction $buildProgram,
+        private MassSlideImageService $images,
     ) {}
 
     public function __invoke(int $massId): GeneratedFileDTO
     {
         // La mise à jour verrouille la messe le temps de l'enregistrement ; le fichier se fait ensuite, verrou rendu
-        [$states, $mass] = DB::transaction(fn (): array => [
-            $this->slides->synchronize($massId)->states,
-            $this->masses->findById($massId),
-        ]);
-        $slides = array_map(fn (MassSlideStateDTO $state) => $state->slide, $states);
+        [$slides, $mass, $images] = DB::transaction(function () use ($massId): array {
+            $slides = array_map(fn (MassSlideStateDTO $state) => $state->slide, $this->slides->synchronize($massId)->states);
+
+            return [$slides, $this->masses->findById($massId), $this->images->ofDeck($massId, $slides),];
+        });
 
         if ($slides === []) {
             throw ValidationException::withMessages(['mass' => $this->nothingToProject($massId),]);
         }
+
+        $files = $this->images->files($images);
 
         $path = tempnam(sys_get_temp_dir(), 'kantica-pptx-');
 
@@ -54,7 +64,13 @@ readonly class GenerateMassPptxAction
         }
 
         try {
-            IOFactory::createWriter(MassSlideDeck::build($mass->liturgical_name, $slides), 'PowerPoint2007')->save($path);
+            (new PowerPoint2007(MassSlideDeck::build($mass->liturgical_name, $slides, $files)))
+                ->setZipAdapter(new SlideDeckZipAdapter())
+                ->save($path);
+            // La présentation se référence elle-même (diapositives et document) : sans ramasse-miettes, ses images resteraient en
+            // mémoire pendant la relecture du fichier
+            unset($files);
+            gc_collect_cycles();
             $content = file_get_contents($path);
         } finally {
             @unlink($path);

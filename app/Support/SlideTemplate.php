@@ -14,6 +14,10 @@ use App\DTOs\Mass\MassProgramSlideDTO;
  * Garamond ou Source Sans 3, les deux polices de la charte), `size`, `bold`, `italic`, `color` (`#rrggbb`), `align` (left,
  * center, right), `uppercase`, `letter_spacing` (en points) et `line_height` (interligne, en multiple de la taille).
  *
+ * Une image (`type` « image », KAN-127) : `id`, `x`, `y`, `width`, `height` et `image`, l'UUID d'une image envoyée pour la
+ * messe (`mass_slide_images`), montrée entière dans son cadre (« contain »). Une forme (`type` « shape ») : `id`, `x`, `y`,
+ * `width`, `height`, `shape` (`rectangle` ou `ellipse`) et `color` (`#rrggbb`, remplissage plein, sans contour).
+ *
  * Une diapositive générée suit le gabarit du PPTX de KAN-19 : surtitre doré en capitales, paroles en Cormorant Garamond
  * blanc ; le fond bleu nuit et le logo restent ceux du masque, communs à toutes les diapositives. Les positions sont celles de
  * l'aperçu du front, relevées sur la maquette (surtitre à 154 px du haut) : le dessin de l'écran fait foi, et le PPTX
@@ -31,6 +35,9 @@ final class SlideTemplate
 
     /** @var list<string> */
     public const array FONTS = [self::HEADING_FONT, self::BODY_FONT,];
+
+    /** @var list<string> */
+    public const array SHAPES = ['rectangle', 'ellipse',];
 
     private const int MARGIN_LEFT = 90;
 
@@ -92,34 +99,41 @@ final class SlideTemplate
     }
 
     /**
-     * Forme enregistrée d'une liste de zones de texte (KAN-125 : objets reçus de l'éditeur ; KAN-126 : objets d'une
-     * diapositive ajoutée ; validés par ValidatesSlideObjects) : les clés du gabarit dans son ordre, rien d'autre ; un texte vide (`null`) devient « », ses fins
-     * de ligne « \n » ; la couleur en minuscules ; un nombre entier reste entier (JSON ne distingue pas `1.0` de `1`). Deux
-     * listes de même contenu ont la même forme : une diapositive générée qui revient à son gabarit n'est plus retouchée
+     * Forme enregistrée d'une liste d'objets (KAN-125 : objets reçus de l'éditeur ; KAN-126 : objets d'une diapositive
+     * ajoutée ; validés par ValidatesSlideObjects) : les clés de son type dans l'ordre du gabarit, rien d'autre ; un texte vide
+     * (`null`) devient « », ses fins de ligne « \n » ; couleur et UUID de l'image en minuscules ; un nombre entier reste
+     * entier (JSON ne distingue pas `1.0` de `1`). Deux listes de même contenu ont la même forme : une diapositive générée qui
+     * revient à son gabarit n'est plus retouchée
      *
      * @param  list<array<string, mixed>>  $objects
      * @return list<array<string, mixed>>
      */
     public static function normalize(array $objects): array
     {
-        return array_map(fn (array $object) => [
-            'id'             => (string) $object['id'],
-            'type'           => 'text',
-            'x'              => self::number($object['x']),
-            'y'              => self::number($object['y']),
-            'width'          => self::number($object['width']),
-            'height'         => self::number($object['height']),
-            'text'           => preg_replace('/\r\n?/', "\n", (string) ($object['text'] ?? '')),
-            'font'           => (string) $object['font'],
-            'size'           => self::number($object['size']),
-            'bold'           => $object['bold'] === true,
-            'italic'         => $object['italic'] === true,
-            'color'          => strtolower((string) $object['color']),
-            'align'          => (string) $object['align'],
-            'uppercase'      => $object['uppercase'] === true,
-            'letter_spacing' => self::number($object['letter_spacing']),
-            'line_height'    => self::number($object['line_height']),
-        ], array_values($objects));
+        return array_map(fn (array $object) => match ($object['type']) {
+            'image' => [
+                ...self::frame($object, 'image'),
+                'image' => strtolower((string) $object['image']),
+            ],
+            'shape' => [
+                ...self::frame($object, 'shape'),
+                'shape' => (string) $object['shape'],
+                'color' => strtolower((string) $object['color']),
+            ],
+            default => [
+                ...self::frame($object, 'text'),
+                'text'           => preg_replace('/\r\n?/', "\n", (string) ($object['text'] ?? '')),
+                'font'           => (string) $object['font'],
+                'size'           => self::number($object['size']),
+                'bold'           => $object['bold'] === true,
+                'italic'         => $object['italic'] === true,
+                'color'          => strtolower((string) $object['color']),
+                'align'          => (string) $object['align'],
+                'uppercase'      => $object['uppercase'] === true,
+                'letter_spacing' => self::number($object['letter_spacing']),
+                'line_height'    => self::number($object['line_height']),
+            ],
+        }, array_values($objects));
     }
 
     /**
@@ -139,6 +153,24 @@ final class SlideTemplate
         return $object['x'] >= 0 && $object['y'] >= 0 && $object['width'] >= 1 && $object['height'] >= 1
             && $object['x'] + $object['width'] <= self::WIDTH
             && $object['y'] + $object['height'] <= self::HEIGHT;
+    }
+
+    /**
+     * Clés communes à tous les objets : identifiant, type, cadre
+     *
+     * @param  array<string, mixed>  $object
+     * @return array<string, mixed>
+     */
+    private static function frame(array $object, string $type): array
+    {
+        return [
+            'id'     => (string) $object['id'],
+            'type'   => $type,
+            'x'      => self::number($object['x']),
+            'y'      => self::number($object['y']),
+            'width'  => self::number($object['width']),
+            'height' => self::number($object['height']),
+        ];
     }
 
     // `1.0` devient `1` ; un nombre à virgule reste tel quel

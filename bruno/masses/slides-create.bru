@@ -54,7 +54,8 @@ docs {
 
   - Corps : `after`, l'UUID de la diapositive derrière laquelle la poser (`null` : au début ; clé obligatoire), et
     `objects`, ses objets, aux règles de `slides-update` : `[]` pour une diapositive vierge (le fond et le logo viennent du
-    gabarit), les objets de la diapositive copiée pour « Dupliquer »
+    gabarit), les objets de la diapositive copiée pour « Dupliquer » (une image copiée cite la même image de la messe, sans
+    recopier son fichier : KAN-127)
   - Une diapositive ajoutée (`origin` `added`) n'est jamais touchée par la mise à jour d'après la messe ; seul
     `slides-reset` la retire
   - 201, les diapositives de la messe et `meta.slide`, l'UUID de la nouvelle. 422 sur `after` si ce n'est pas une
