@@ -12,7 +12,9 @@ use App\Notifications\VerifyEmailNotification;
 use App\Repositories\UserRepository;
 use App\Support\Pkce;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Contracts\Hashing\Hasher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Hashing\HashManager;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
@@ -1245,6 +1247,150 @@ class SocialLoginTest extends TestCase
         $this->assertSame(1, $user->socialAccounts()->count());
     }
 
+    // ── Mots de passe faux comptés par adresse (revue de la PR) ─────────
+
+    public function test_ten_wrong_passwords_make_an_address_wait_whatever_the_ticket(): void
+    {
+        $this->freezeSecond();
+        $user = User::factory()->create(['mail' => 'hery@yahoo.fr',]);
+
+        // Deux tickets, cinq mots de passe faux chacun : chaque ticket est détruit, l'adresse garde le compte
+        $this->failLinkTenTimes('hery@yahoo.fr');
+
+        // Troisième ticket, tout neuf, et le bon mot de passe : l'adresse attend la fin des quinze minutes
+        $ticket = $this->ticketOf($this->facebookLogin());
+
+        $this->postJson('/api/auth/social/link', ['ticket' => $ticket, 'mail' => 'hery@yahoo.fr', 'password' => 'password',])
+            ->assertTooManyRequests()
+            ->assertHeader('Retry-After', '778')
+            ->assertExactJson([
+                'message' => 'Trop de mots de passe faux pour cette adresse : réessayez dans 13 minutes, ou choisissez un nouveau '
+                    .'mot de passe avec « Mot de passe oublié ».',
+                'code' => SocialAuthException::TOO_MANY_ATTEMPTS,
+            ]);
+
+        $this->assertSame(0, $user->socialAccounts()->count());
+        $this->assertSame(0, $user->tokens()->count());
+        Notification::assertNothingSent();
+
+        // Le délai passé, le même ticket sert : le refus ne l'a ni compté ni détruit
+        $this->travel(779)->seconds();
+
+        $this->postJson('/api/auth/social/link', ['ticket' => $ticket, 'mail' => 'hery@yahoo.fr', 'password' => 'password',])->assertOk();
+        $this->assertSame(1, $user->socialAccounts()->count());
+    }
+
+    public function test_an_address_that_waits_leaves_the_ticket_to_another_account(): void
+    {
+        $this->freezeSecond();
+        $target = User::factory()->create(['mail' => 'hery@yahoo.fr',]);
+        $other = User::factory()->create(['mail' => 'autre@example.com',]);
+
+        $this->failLinkTenTimes('hery@yahoo.fr');
+        $ticket = $this->ticketOf($this->facebookLogin());
+
+        $this->postJson('/api/auth/social/link', ['ticket' => $ticket, 'mail' => 'hery@yahoo.fr', 'password' => 'mauvais',])
+            ->assertTooManyRequests();
+
+        // Le compteur est celui de l'adresse visée, pas celui de la personne : un autre compte se lie
+        $this->postJson('/api/auth/social/link', ['ticket' => $ticket, 'mail' => 'autre@example.com', 'password' => 'password',])->assertOk();
+
+        $this->assertSame(0, $target->socialAccounts()->count());
+        $this->assertSame(1, $other->socialAccounts()->count());
+    }
+
+    public function test_wrong_passwords_are_counted_the_same_for_an_address_without_account(): void
+    {
+        $this->freezeSecond();
+
+        $this->failLinkTenTimes('inconnu@example.com');
+
+        // Même refus que pour une adresse qui a un compte : il ne dit pas si elle en a un
+        $this->postJson('/api/auth/social/link', [
+            'ticket'   => $this->ticketOf($this->facebookLogin()),
+            'mail'     => 'inconnu@example.com',
+            'password' => 'password',
+        ])->assertTooManyRequests()->assertJsonPath('code', SocialAuthException::TOO_MANY_ATTEMPTS);
+    }
+
+    public function test_changing_the_case_of_an_address_gives_no_more_attempts(): void
+    {
+        $this->freezeSecond();
+        $user = User::factory()->create(['mail' => 'hery@yahoo.fr',]);
+
+        // L'adresse est comparée telle quelle, comme à la connexion : dans une autre casse, le bon mot de passe est refusé, et
+        // l'essai compte pour la même adresse
+        $this->failLinkTenTimes('HERY@Yahoo.fr', 'password');
+
+        $this->postJson('/api/auth/social/link', [
+            'ticket'   => $this->ticketOf($this->facebookLogin()),
+            'mail'     => 'hery@yahoo.fr',
+            'password' => 'password',
+        ])->assertTooManyRequests()->assertJsonPath('code', SocialAuthException::TOO_MANY_ATTEMPTS);
+
+        $this->assertSame(0, $user->socialAccounts()->count());
+    }
+
+    public function test_the_right_password_clears_the_count_of_its_address(): void
+    {
+        $this->freezeSecond();
+        $user = User::factory()->create(['mail' => 'hery@yahoo.fr',]);
+
+        // Neuf mots de passe faux, puis le bon : le compte Facebook est lié
+        $this->failLink($this->ticketOf($this->facebookLogin()), 'hery@yahoo.fr', 5);
+        $this->travel(61)->seconds();
+        $ticket = $this->ticketOf($this->facebookLogin());
+        $this->failLink($ticket, 'hery@yahoo.fr', 4);
+        $this->postJson('/api/auth/social/link', ['ticket' => $ticket, 'mail' => 'hery@yahoo.fr', 'password' => 'password',])->assertOk();
+        $this->travel(61)->seconds();
+
+        // Neuf autres dans le même quart d'heure, avec un compte Google : sans remise à zéro, l'adresse attendrait
+        $this->failLink($this->ticketOf($this->googleLogin()), 'hery@yahoo.fr', 5);
+        $this->travel(61)->seconds();
+        $ticket = $this->ticketOf($this->googleLogin());
+        $this->failLink($ticket, 'hery@yahoo.fr', 4);
+        $this->postJson('/api/auth/social/link', ['ticket' => $ticket, 'mail' => 'hery@yahoo.fr', 'password' => 'password',])->assertOk();
+
+        $this->assertSame(2, $user->socialAccounts()->count());
+    }
+
+    public function test_the_count_of_an_address_lasts_fifteen_minutes(): void
+    {
+        $this->freezeSecond();
+        $user = User::factory()->create(['mail' => 'hery@yahoo.fr',]);
+
+        // Neuf mots de passe faux, puis un dixième un quart d'heure après le premier : le compte a recommencé à un
+        $this->failLink($this->ticketOf($this->facebookLogin()), 'hery@yahoo.fr', 5);
+        $this->travel(61)->seconds();
+        $this->failLink($this->ticketOf($this->facebookLogin()), 'hery@yahoo.fr', 4);
+        $this->travel(840)->seconds();
+        $ticket = $this->ticketOf($this->facebookLogin());
+        $this->failLink($ticket, 'hery@yahoo.fr', 1);
+
+        $this->postJson('/api/auth/social/link', ['ticket' => $ticket, 'mail' => 'hery@yahoo.fr', 'password' => 'password',])->assertOk();
+        $this->assertSame(1, $user->socialAccounts()->count());
+    }
+
+    public function test_a_password_is_hashed_whether_or_not_an_account_can_be_proved_by_it(): void
+    {
+        User::factory()->create(['mail' => 'hery@yahoo.fr',]);
+        User::factory()->create(['mail' => 'hanta@gmail.com', 'password' => null,]);
+        $ticket = $this->ticketOf($this->facebookLogin());
+        $hasher = $this->countHashes();
+
+        // Compte avec mot de passe, adresse sans compte, compte sans mot de passe (créé par un fournisseur) : un hachage à
+        // chaque fois, pour que la durée de la réponse ne dise pas lequel des trois c'est
+        foreach (['hery@yahoo.fr' => ['check',], 'inconnu@example.com' => ['make',], 'hanta@gmail.com' => ['make',],] as $mail => $calls) {
+            $hasher->calls = [];
+
+            $this->postJson('/api/auth/social/link', ['ticket' => $ticket, 'mail' => $mail, 'password' => 'mauvais',])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['password' => 'Adresse email ou mot de passe incorrect.',]);
+
+            $this->assertSame($calls, $hasher->calls, $mail);
+        }
+    }
+
     public function test_an_account_without_password_is_not_linked_by_a_password(): void
     {
         // Compte créé par Google, sans mot de passe : aucun mot de passe ne le prouve
@@ -1365,5 +1511,75 @@ class SocialLoginTest extends TestCase
         $this->postJson('/api/auth/google/redirect')->assertOk();
         $this->postJson('/api/register', [])->assertUnprocessable();
         $this->getJson('/api/auth/providers')->assertOk();
+    }
+
+    // ── Outils ──────────────────────────────────────────────────────────
+
+    // Mots de passe refusés pour une adresse, avec un même ticket (cinq au plus : le cinquième le détruit)
+    private function failLink(string $ticket, string $mail, int $times, string $password = 'mauvais'): void
+    {
+        for ($i = 0; $i < $times; $i++) {
+            $this->postJson('/api/auth/social/link', ['ticket' => $ticket, 'mail' => $mail, 'password' => $password,])
+                ->assertUnprocessable();
+        }
+    }
+
+    // Dix mots de passe refusés pour une adresse, en deux tickets. Une minute passe après chacun : la limite d'appels de la
+    // route (dix par minute, par adresse IP) n'est pas celle que ces tests regardent
+    private function failLinkTenTimes(string $mail, string $password = 'mauvais'): void
+    {
+        for ($round = 0; $round < 2; $round++) {
+            $this->failLink($this->ticketOf($this->facebookLogin()), $mail, 5, $password);
+            $this->travel(61)->seconds();
+        }
+    }
+
+    // Remplace le hacheur par un témoin qui note chaque hachage (`make`) et chaque comparaison (`check`), puis les laisse
+    // faire. Les comptes sont créés avant : leur fabrique hache aussi
+    private function countHashes(): object
+    {
+        $hasher = new class(Hash::getFacadeRoot()) implements Hasher
+        {
+            /** @var list<string> */
+            public array $calls = [];
+
+            public function __construct(private readonly HashManager $hasher) {}
+
+            public function info($hashedValue): array
+            {
+                return $this->hasher->info($hashedValue);
+            }
+
+            public function make(#[\SensitiveParameter] $value, array $options = []): string
+            {
+                $this->calls[] = 'make';
+
+                return $this->hasher->make($value, $options);
+            }
+
+            public function check(#[\SensitiveParameter] $value, $hashedValue, array $options = []): bool
+            {
+                $this->calls[] = 'check';
+
+                return $this->hasher->check($value, $hashedValue, $options);
+            }
+
+            public function needsRehash($hashedValue, array $options = []): bool
+            {
+                return $this->hasher->needsRehash($hashedValue, $options);
+            }
+
+            /**
+             * @param  array<int, mixed>  $arguments
+             */
+            public function __call(string $method, array $arguments): mixed
+            {
+                return $this->hasher->{$method}(...$arguments);
+            }
+        };
+
+        Hash::swap($hasher);
+
+        return $hasher;
     }
 }

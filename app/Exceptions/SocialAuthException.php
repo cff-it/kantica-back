@@ -33,12 +33,18 @@ class SocialAuthException extends HttpException
 
     public const string LAST_LOGIN_METHOD = 'SOCIAL_LAST_LOGIN_METHOD';
 
+    public const string TOO_MANY_ATTEMPTS = 'SOCIAL_TOO_MANY_ATTEMPTS';
+
+    /**
+     * @param  array<string, string>  $headers
+     */
     private function __construct(
         int $status,
         string $message,
         public readonly string $errorCode,
+        array $headers = [],
     ) {
-        parent::__construct($status, $message);
+        parent::__construct($status, $message, null, $headers);
     }
 
     // Fournisseur sans clés (`config/services.php`) : il n'est pas proposé
@@ -77,6 +83,20 @@ class SocialAuthException extends HttpException
     public static function tooManyAttempts(): self
     {
         return new self(422, 'Trop d\'essais : recommencez la connexion.', self::TICKET_INVALID);
+    }
+
+    // Trop de mots de passe faux pour une même adresse, quels que soient les tickets : elle attend. Le ticket reste valable
+    public static function tooManyPasswordAttempts(int $seconds): self
+    {
+        $minutes = max(1, (int) ceil($seconds / 60));
+
+        return new self(
+            429,
+            'Trop de mots de passe faux pour cette adresse : réessayez dans '.$minutes.' minute'.($minutes > 1 ? 's' : '')
+            .', ou choisissez un nouveau mot de passe avec « Mot de passe oublié ».',
+            self::TOO_MANY_ATTEMPTS,
+            ['Retry-After' => (string) max(1, $seconds),],
+        );
     }
 
     // Une identité n'est liée qu'à un seul compte Kantica, et n'en change jamais d'elle-même
@@ -145,6 +165,10 @@ class SocialAuthException extends HttpException
 
     public function render(): JsonResponse
     {
-        return response()->json(['message' => $this->getMessage(), 'code' => $this->errorCode,], $this->getStatusCode());
+        return response()->json(
+            ['message' => $this->getMessage(), 'code' => $this->errorCode,],
+            $this->getStatusCode(),
+            $this->getHeaders(),
+        );
     }
 }

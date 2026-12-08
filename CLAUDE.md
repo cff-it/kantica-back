@@ -738,7 +738,15 @@ public function toDTO(): CheckInDTO
   - `POST /api/auth/social/link` (`LinkSocialAccountByTicketAction`, `{ticket, mail?, password?}`) : `{token}`. Avec
     l'adresse et le mot de passe du compte, comme à la connexion (422 sur `password`, « Adresse email ou mot de passe
     incorrect. ») ; sans eux, seulement si le fournisseur fait foi pour l'adresse du compte (la personne l'a confirmé à
-    l'écran), sinon 422 `SOCIAL_PASSWORD_REQUIRED`.
+    l'écran), sinon 422 `SOCIAL_PASSWORD_REQUIRED`. **Les mots de passe faux sont aussi comptés par adresse visée** (revue
+    de la PR) : un ticket s'obtient à volonté avec son propre compte Google ou Facebook, et la limite d'appels de la route
+    compte par adresse IP. Dix mots de passe faux en quinze minutes pour une adresse, quels que soient les tickets
+    (`RateLimiter`, clé : l'empreinte de l'adresse en minuscules) : elle attend la fin du délai, même avec le bon mot de
+    passe (429 `SOCIAL_TOO_MANY_ATTEMPTS`, en-tête `Retry-After`, « Trop de mots de passe faux pour cette adresse :
+    réessayez dans 13 minutes, ou choisissez un nouveau mot de passe avec « Mot de passe oublié ». »). Ce refus ne compte
+    ni ne détruit le ticket ; le bon mot de passe remet le compteur à zéro ; une adresse sans compte est comptée de même,
+    et son mot de passe est haché aussi (`Hash::make`, comme pour un compte sans mot de passe) : ni le refus ni la durée
+    de la réponse ne disent si l'adresse a un compte.
 - **Routes du compte connecté** (`SocialAccountController`, groupe `account.active` : compte validé, adresse vérifiée) :
   - `GET /api/me/social-accounts` (`ListSocialAccountsAction`) : une ligne par fournisseur proposé, `{provider, available,
     linked, email, name, linked_at, can_unlink}` (`SocialAccountResource`) ; un fournisseur sans clés n'est listé que s'il
@@ -783,7 +791,8 @@ public function toDTO(): CheckInDTO
   autre fournisseur, autre intention, autre compte) ; 503 `SOCIAL_PROVIDER_FAILED` (pas de réponse, code refusé, jeton
   d'identité refusé) ; 422 `SOCIAL_TICKET_INVALID` (expiré, ou cinq mots de passe faux) ; 409
   `SOCIAL_IDENTITY_ALREADY_LINKED` et `SOCIAL_PROVIDER_ALREADY_LINKED` ; 422 `SOCIAL_EMAIL_MISSING` ; 409
-  `SOCIAL_EMAIL_TAKEN` ; 422 `SOCIAL_PASSWORD_REQUIRED` ; 404 `SOCIAL_ACCOUNT_NOT_LINKED` ; 409 `SOCIAL_LAST_LOGIN_METHOD`.
+  `SOCIAL_EMAIL_TAKEN` ; 422 `SOCIAL_PASSWORD_REQUIRED` ; 404 `SOCIAL_ACCOUNT_NOT_LINKED` ; 409 `SOCIAL_LAST_LOGIN_METHOD` ;
+  429 `SOCIAL_TOO_MANY_ATTEMPTS` (dix mots de passe faux pour une adresse sur `social/link`, avec `Retry-After`).
   Limites d'appels, chacune avec son compteur : 60 par minute pour la liste des fournisseurs, 30 pour chaque `redirect` et
   chaque `callback`, 5 pour `social/register`, 10 pour `social/link`.
 - **Variables** : `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` (client OAuth « Application Web » de Google Cloud),
@@ -802,8 +811,11 @@ public function toDTO(): CheckInDTO
     personne vérifie en cliquant le lien puis rejoint par Google, garde le mot de passe de son créateur jusqu'à un
     « Mot de passe oublié ». Le mail « compte lié » dit comment reprendre la main ; lier la vérification à la session de qui
     a créé le compte serait la suite ;
-  - `social/link` avec un mot de passe répond plus vite pour une adresse inconnue que pour un mot de passe faux (aucun
-    hachage) ; l'écart est borné par le ticket (cinq essais) et par la limite d'appels ;
+  - le compteur par adresse de `social/link` ne vaut que pour cette route : la connexion (`POST /api/auth/login`) n'a
+    toujours aucune limite d'appels ni hachage pour une adresse inconnue (limites relevées par KAN-85, hors ticket). Lui
+    donner le même compteur, commun aux deux routes, serait la suite. Ce compteur permet aussi à quelqu'un de faire
+    attendre l'adresse d'un autre sur cette route (dix mots de passe faux par quart d'heure) : la personne se connecte
+    alors par son mot de passe et lie son compte depuis « Comptes liés », où la session vaut preuve ;
   - les compteurs par adresse IP sont communs à toutes les personnes derrière le proxy de Railway (limite relevée par
     KAN-85, `trustProxies` absent) ;
   - une identité Facebook sans adresse ne crée pas de compte : la personne autorise son adresse (`rerequest`) ou lie un
@@ -811,7 +823,7 @@ public function toDTO(): CheckInDTO
 - **Vérifié** (branche `feature/kan-2-connexion-google-facebook`) :
   - tests (fournisseurs simulés par `Http::fake()`, trait `FakesSocialProviders` ; `Http::preventStrayRequests()` : aucun
     appel réel) :
-    - `SocialLoginTest` (111) : fournisseurs proposés selon leurs clés ; adresse de départ de Google (`state`, nonce, PKCE)
+    - `SocialLoginTest` (118) : fournisseurs proposés selon leurs clés ; adresse de départ de Google (`state`, nonce, PKCE)
       et de Facebook (`rerequest`, PKCE seulement si configuré), adresse de retour lue dans la configuration ; échange du
       code (secret, vérificateur, `appsecret_proof`) ; `state` inconnu, déjà servi, expiré ou d'un autre fournisseur ; jeton
       d'identité refusé à chaque contrôle manqué ; réponses inutilisables ; panne journalisée sans secret ; adresse mal
@@ -820,7 +832,10 @@ public function toDTO(): CheckInDTO
       (en attente, sans mot de passe, adresse vérifiée ou à vérifier, noms coupés, courses converties en refus) ; ticket
       (une fois, quinze minutes) ; liaison par Google seul et reprise d'un compte jamais vérifié, compte Google lié avant
       compris ; liaison par mot de passe, cinq essais, essais incomplets non comptés ; identité jamais déplacée, un compte par
-      fournisseur ; compteur propre à chaque route ;
+      fournisseur ; compteur propre à chaque route ; après la revue : dix mots de passe faux font attendre une adresse quel
+      que soit le ticket (bon mot de passe refusé, `Retry-After`, puis accepté le délai passé avec le même ticket), le
+      ticket reste à un autre compte, adresse sans compte comptée de même, casse de l'adresse sans effet, compteur remis à
+      zéro par le bon mot de passe et après quinze minutes, un hachage par essai avec ou sans compte ;
     - `SocialAccountsTest` (34) : liste, fournisseur sans clés listé tant qu'il porte un compte, dernier moyen de connexion
       gardé ; compte validé exigé ; liaison par la session, sans rien retirer au compte ; demande envoyée deux fois : une
       liaison, un mail ; `state` propre au compte et à l'intention ; déliaison, autres sessions fermées, aucune après un
@@ -830,7 +845,9 @@ public function toDTO(): CheckInDTO
     - `PkceTest` (2) ; `PasswordResetTest` (31, dont comptes déliés et annoncés, rien de délié après un refus, adresse
       vérifiée par un nouveau mot de passe, date d'une adresse déjà vérifiée gardée) ;
   - suite complète sous SQLite (2469 réussis, 28 ignorés : verrous de PostgreSQL) et sous PostgreSQL (2497 réussis),
-    `vendor/bin/pint --test` ;
+    `vendor/bin/pint --test` ; de nouveau après la fusion de `develop` (KAN-127) dans la branche : 2533 réussis et 29
+    ignorés sous SQLite, 2562 réussis sous PostgreSQL ; après la revue, `tests/Feature/Auth` sous SQLite (212 réussis, 1
+    ignoré) et sous PostgreSQL (213 réussis), `vendor/bin/pint --test` ;
   - base de dev (copie `kantica_kan2`) : les deux migrations jouées ; sans clés, `GET /api/auth/providers` rend une liste
     vide, à travers le proxy du front.
 - **Non vérifié** : une vraie connexion par Google et par Facebook (aucune clé créée au 6 décembre 2026 : la création du

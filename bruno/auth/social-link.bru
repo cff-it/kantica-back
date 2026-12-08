@@ -45,6 +45,8 @@ docs {
   Lie l'identité gardée sous le ticket à un compte existant, puis le connecte (KAN-2). Sans connexion, 10 requêtes par minute.
 
   - Avec `mail` et `password` : ceux du compte Kantica, comme à la connexion. Cinq mots de passe faux détruisent le ticket.
+    Dix mots de passe faux en quinze minutes pour une même adresse, quels que soient les tickets : elle attend la fin du
+    délai (429 `SOCIAL_TOO_MANY_ATTEMPTS`, en-tête `Retry-After`), même avec le bon mot de passe.
   - Sans eux (`{"ticket": "…"}`) : seulement quand `link_without_password` était vrai au retour du fournisseur (Google fait
     foi pour l'adresse du compte). Sinon 422 `SOCIAL_PASSWORD_REQUIRED`.
 
