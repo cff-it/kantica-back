@@ -7,11 +7,13 @@ use App\Exceptions\SocialAuthException;
 use App\Models\User;
 use App\Notifications\SocialAccountLinkedNotification;
 use App\Notifications\SocialAccountUnlinkedNotification;
+use App\Repositories\UserRepository;
 use App\Support\Pkce;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
@@ -682,6 +684,48 @@ class SocialAccountsTest extends TestCase
         // La session depuis laquelle on délie reste ouverte
         $this->app['auth']->forgetGuards();
         $this->withToken($current)->getJson('/api/me/social-accounts')->assertOk()->assertJsonPath('data.0.linked', false);
+    }
+
+    // ── Session relue compte verrouillé (revue de la PR) ────────────────
+
+    public function test_a_session_closed_while_the_link_waits_for_the_account_links_nothing(): void
+    {
+        $user = User::factory()->create(['mail' => 'hanta@chorale.example',]);
+        $this->withToken($user->createToken('ordinateur')->plainTextToken);
+
+        $start = $this->startLink(SocialProvider::Facebook);
+        $this->facebookReturns();
+
+        // Pendant l'aller-retour chez Facebook, le titulaire du compte choisit un nouveau mot de passe : toutes ses sessions
+        // se ferment. Celle qui attendait le compte, encore ouverte quand sa requête est arrivée, n'y lie plus rien
+        $this->whileWaitingForTheAccount(
+            fn () => (new UserRepository)->resetPassword($user->fresh(), Hash::make('Nouveau-Mot-2026')),
+        );
+
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/me/social-accounts/facebook/callback', ['code' => 'code-facebook', 'state' => $start['state'],])
+            ->assertUnauthorized();
+
+        $this->assertSame(0, $user->socialAccounts()->count());
+        Notification::assertNothingSent();
+    }
+
+    public function test_a_session_closed_while_the_unlinking_waits_for_the_account_unlinks_nothing(): void
+    {
+        $user = User::factory()->create();
+        $this->linkAccount($user, SocialProvider::Google);
+        $current = $user->createToken('ordinateur')->plainTextToken;
+        $user->createToken('ailleurs');
+
+        // Une déliaison faite ailleurs vient de fermer cette session : sa requête, arrivée juste avant, ne délie plus rien et
+        // ne ferme pas la session qui l'a écartée
+        $this->whileWaitingForTheAccount(fn () => $user->tokens()->where('name', 'ordinateur')->delete());
+
+        $this->withToken($current)->deleteJson('/api/me/social-accounts/google')->assertUnauthorized();
+
+        $this->assertSame(1, $user->socialAccounts()->count());
+        $this->assertTrue($user->tokens()->where('name', 'ailleurs')->exists());
+        Notification::assertNothingSent();
     }
 
     public function test_a_refused_unlinking_closes_no_session(): void

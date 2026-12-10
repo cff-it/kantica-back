@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\PersonalAccessToken;
 use Spatie\Permission\Models\Role;
 
 class UserRepository
@@ -203,6 +204,19 @@ class UserRepository
         $user->forceFill(['password' => null, 'email_verified_at' => now(),])->save();
         $user->tokens()->delete();
         $user->socialAccounts()->delete();
+    }
+
+    // La session de la requête est encore ouverte (KAN-2) : le jeton de connexion qu'elle a présenté existe toujours. À lire
+    // compte verrouillé (findForUpdate) : un nouveau mot de passe, la reprise du compte ou une déliaison ferment ses sessions,
+    // et la requête d'une session fermée pendant qu'elle attendait le verrou ne doit plus rien changer au compte. Vrai sans
+    // jeton enregistré à relire (compte qui ne vient pas d'une requête, jeton simulé d'un test)
+    public function sessionIsOpen(User $user): bool
+    {
+        $token = $user->currentAccessToken();
+
+        return !$token instanceof PersonalAccessToken
+            || !$token->exists
+            || $user->tokens()->whereKey($token->getKey())->exists();
     }
 
     // Ferme les sessions du compte, sauf celle du jeton donné (KAN-2, déliaison d'un compte Google ou Facebook) : quelqu'un

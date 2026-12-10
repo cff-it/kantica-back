@@ -16,7 +16,8 @@ use App\Services\Social\SocialTicketStore;
  * l'identité, puis :
  *
  * - l'identité est déjà liée à un compte Kantica : connexion, comme avec un mot de passe (un compte en attente de validation
- *   reste en attente) ;
+ *   reste en attente). Le jeton est émis compte verrouillé (OpenSocialSessionAction) : déliée au même instant, l'identité
+ *   n'ouvre pas de session, et la personne confirme comme pour une première connexion ;
  * - sinon, rien n'est créé ni lié ici : l'identité attend sous un ticket, et l'écran demande à la personne de créer son compte
  *   ou de lier le sien. **Un compte existant n'est jamais lié sans cette confirmation**, même quand il porte la même adresse.
  *
@@ -31,6 +32,7 @@ readonly class CompleteSocialLoginAction
         private SocialTicketStore $tickets,
         private SocialAccountRepository $accounts,
         private UserRepository $users,
+        private OpenSocialSessionAction $openSession,
     ) {}
 
     public function __invoke(SocialCallbackDTO $dto): SocialLoginResultDTO
@@ -43,8 +45,11 @@ readonly class CompleteSocialLoginAction
 
         if ($account !== null) {
             $this->accounts->refreshDetails($account, $identity);
+            $token = ($this->openSession)($account->user, $identity);
 
-            return SocialLoginResultDTO::authenticated($account->user->createToken('api')->plainTextToken);
+            if ($token !== null) {
+                return SocialLoginResultDTO::authenticated($token);
+            }
         }
 
         $existing = $identity->email === null ? null : $this->users->findByMailIgnoringCase($identity->email);

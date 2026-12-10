@@ -187,7 +187,7 @@ public function toDTO(): CheckInDTO
 |---|---|
 | **Répertoire chants** | `CreateSong`, `UpdateSong`, `AttachSongToMass`, `ListSongsAction` (`GET /api/songs`, KAN-18 : recherche par titre ou auteur, 20 par page ; KAN-95 : `?category=` ; KAN-96 : `?libretto=`, tri par page, un nombre seul trouve la page ; KAN-98 : noms usuels cherchés, `matched_alias` ; KAN-99 : `?mass_setting=` ; KAN-101 : recherche en SQL dans tout le chant, `match` ; KAN-102 : `categories[]`, `with_score`, `with_video` ; KAN-108 : `suggest_category`, `suggest_season`, `suggested`), `RefreshSongSearchAction` (`app:refresh-song-search`, KAN-101), `ListMassSettingsAction`, `ShowMassSettingAction`, `CreateMassSettingAction`, `UpdateMassSettingAction`, `DeleteMassSettingAction` (`/api/mass-settings`, KAN-99 : messes chantées), `StoreSongScoreAction`, `UpdateSongScoreAction`, `DeleteSongScoreAction`, `OpenSongScoreAction` (partitions, KAN-100), `ListSongCategoriesAction`, `CreateSongCategoryAction`, `UpdateSongCategoryAction`, `DeleteSongCategoryAction` (`/api/song-categories`, KAN-95, qui remplacent les thèmes liturgiques de KAN-23), `ListLibrettiAction`, `CreateLibrettoAction`, `UpdateLibrettoAction`, `DeleteLibrettoAction` (`/api/libretti`, KAN-96 : livrets et page d'un chant dans chacun), `ShowSongAction` (`GET /api/songs/{song}`, fiche du cantique, KAN-25 : `display_number`, `can.update`), `DeleteSongAction` (`DELETE /api/songs/{song}`, admin) |
 | **Liturgie messes** | `ListMassesAction` (`GET /api/masses?period=upcoming\|past&page=`, KAN-21), `CreateMassAction` (`POST /api/masses`, KAN-21 : parties créées vides dans l'ordre liturgique), `UpdateMassAction` et `DeleteMassAction` (`PUT` et `DELETE /api/masses/{mass}`, KAN-21), `DuplicateMassAction` (`POST /api/masses/{mass}/duplicate`, KAN-24), `ListMassStructureAction` et `UpdateMassStructureAction` (`GET` et `PUT /api/mass-structure`, KAN-107 : structure des messes de la chorale, recopiée par chaque nouvelle messe), `ShowChoirSettingsAction` et `UpdateChoirSettingsAction` (`GET` et `PATCH /api/choir-settings`, KAN-106 : heure habituelle des messes ; création et duplication reçoivent aussi l'heure et « Messe dominicale »), `FetchMassReadingsAction` (`POST /api/masses/{mass}/readings`, KAN-109 : lectures du jour de l'AELF, aussi récupérées à la création et à la duplication) et `ShowLiturgicalDayAction` (`GET /api/liturgical-days/{date}`, KAN-109 : nom du jour proposé), éléments d'une messe : `AddMassPartAction`, `UpdateMassPartAction`, `RemoveMassPartAction`, `SetMassPartOrderAction` (`POST /api/masses/{mass}/parts`, `PUT` et `DELETE …/parts/{part}`, `PUT …/parts/order`, KAN-107), `SetMassStatusAction` (`PUT /api/masses/{mass}/status`, KAN-110 : statut du programme, qui remplace le partage de KAN-11), `ShowPublicMassAction` et `ShowPublicMassLyricsAction` (`GET /api/public/masses/{uuid}` et `/parts/{part}`, sans connexion, KAN-11, par UUID depuis KAN-105), `ResolveLegacyMassLinkAction` (`GET /api/public/masses/{token}` : ancien lien de partage vers l'UUID, KAN-105) ; toutes les routes `/api/masses/{mass}` désignent la messe par son UUID (KAN-105), composition : `AssignSongToMassPartAction`, `RemoveSongFromMassPartAction` (`PUT` et `DELETE /api/masses/{mass}/parts/{part}/song`, KAN-7), `SetMassPartSectionOrderAction` (`PUT /api/masses/{mass}/parts/{part}/sections`, KAN-17), `BuildMassProgramAction` (`GET /api/masses/{mass}/program`, KAN-5) et `GenerateMassPptxAction` (`GET /api/masses/{mass}/pptx`, KAN-19) (tous les éléments depuis KAN-112 : refrain du psaume, annonces et prières cochées « Projeter »), diapositives enregistrées (KAN-124) : `ShowMassSlidesAction`, `RefreshMassSlideAction`, `KeepMassSlideAction`, `DeleteMassSlideAction`, `ResetMassSlidesAction` (`/api/masses/{mass}/slides`), retouches depuis l'éditeur (KAN-125) : `UpdateMassSlideAction` (`PUT /api/masses/{mass}/slides/{slide}`), ordre des diapositives (KAN-126) : `CreateMassSlideAction`, `MoveMassSlideAction`, `RestoreMassSlideAction` (`POST /api/masses/{mass}/slides`, `…/slides/{slide}/move` et `…/restore`), images des diapositives (KAN-127) : `StoreMassSlideImageAction`, `OpenMassSlideImageAction` (`POST /api/masses/{mass}/slide-images`, `GET …/slide-images/{image}`) |
-| **Compte** | `RegisterUserAction` (`POST /api/register`), `LoginAction` et `LogoutAction` (`POST /api/auth/login` et `/api/auth/logout`), `VerifyEmailAction` et `ResendEmailVerificationAction` (vérification de l'adresse), `SendPasswordResetLinkAction` et `ResetPasswordAction` (`POST /api/password/forgot` et `/api/password/reset`, KAN-85 : mot de passe oublié), connexion par Google et par Facebook (KAN-2) : `ListSocialProvidersAction`, `StartSocialLoginAction`, `CompleteSocialLoginAction`, `RegisterWithSocialAccountAction`, `LinkSocialAccountByTicketAction` (`/api/auth/providers`, `/api/auth/{provider}/redirect` et `/callback`, `/api/auth/social/register` et `/link`), comptes liés : `ListSocialAccountsAction`, `StartSocialLinkAction`, `CompleteSocialLinkAction`, `UnlinkSocialAccountAction` (`/api/me/social-accounts`), `LinkSocialIdentityAction` (règles communes de liaison) |
+| **Compte** | `RegisterUserAction` (`POST /api/register`), `LoginAction` et `LogoutAction` (`POST /api/auth/login` et `/api/auth/logout`), `VerifyEmailAction` et `ResendEmailVerificationAction` (vérification de l'adresse), `SendPasswordResetLinkAction` et `ResetPasswordAction` (`POST /api/password/forgot` et `/api/password/reset`, KAN-85 : mot de passe oublié), connexion par Google et par Facebook (KAN-2) : `ListSocialProvidersAction`, `StartSocialLoginAction`, `CompleteSocialLoginAction`, `RegisterWithSocialAccountAction`, `LinkSocialAccountByTicketAction` (`/api/auth/providers`, `/api/auth/{provider}/redirect` et `/callback`, `/api/auth/social/register` et `/link`), comptes liés : `ListSocialAccountsAction`, `StartSocialLinkAction`, `CompleteSocialLinkAction`, `UnlinkSocialAccountAction` (`/api/me/social-accounts`), `LinkSocialIdentityAction` (règles communes de liaison), `OpenSocialSessionAction` (jeton de connexion émis compte verrouillé) |
 | **Préférences** | `ShowPreferencesAction`, `UpdatePreferencesAction` (`GET` et `PATCH /api/me/preferences`, KAN-103 : informations de la liste du répertoire, thème, taille du texte des paroles) |
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : pupitre seul, 422 sans fiche, type de voix effacé si le pupitre change ; KAN-116 : `type`), `ValidateMemberAction` (`POST /api/members/{member}/validate`) ; `{member}` et `{user}` sont l'UUID du compte, rôle « Bureau » au lieu de « Secrétaire » (KAN-113) ; commissions et droits (KAN-114) : `ListCommissionsAction`, `CreateCommissionAction`, `UpdateCommissionAction`, `DeleteCommissionAction`, `SetCommissionMembersAction`, `SetCommissionRightsAction` (`/api/commissions`), `ListRoleRightsAction`, `SetRoleRightsAction` (`/api/roles`), `ShowCurrentUserAction` (`GET /api/me` avec `rights`) ; types de voix de chaque pupitre (KAN-116) : `ListVoiceTypesAction`, `CreateVoiceTypeAction`, `UpdateVoiceTypeAction`, `DeleteVoiceTypeAction` (`/api/voice-types`) ; externes (KAN-115 : famille, invités, musiciens, sans compte) : `ListExternalsAction`, `CreateExternalAction`, `UpdateExternalAction`, `DeleteExternalAction` (`/api/externals`) |
 | **Événements** | `ListEventsAction` (`GET /api/events?period=upcoming\|past&type=&page=`, KAN-118 : « À venir » et « Passés »), `GetEventAction` (`GET /api/events/{event}`, KAN-118 : fiche pour tout membre), `CreateEventAction` (`POST /api/events`, KAN-12 ; KAN-117 : type et lieu en table, responsable), `UpdateEventAction`, `SetEventCancellationAction` et `DeleteEventAction` (`PUT /api/events/{event}`, `PUT …/cancellation`, `DELETE /api/events/{event}`, KAN-117), `ListEventTypesAction` et `SaveEventTypesAction` (`GET` et `PUT /api/event-types`, KAN-117), `ListPlacesAction`, `SavePlaceAction`, `DeletePlaceAction` (`/api/places`, KAN-117) ; `{event}` est l'UUID de l'événement depuis KAN-117, inscriptions (KAN-119) : `SaveOwnSubscriptionAction`, `CancelOwnSubscriptionAction` (`PUT /api/events/{event}/subscription` et `…/subscription/cancellation`), `ListEventSubscriptionsAction` (`GET /api/events/{event}/subscriptions`), `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté), `ListEventHistoryAction` (`GET /api/events/{event}/history`, KAN-123 : historique des modifications, écrit par `EventHistoryService`) |
@@ -689,10 +689,13 @@ public function toDTO(): CheckInDTO
     ne le documente que pour sa variante OpenID Connect).
   - **Ticket** (`SocialTicketStore`) : une identité qu'aucun compte ne porte encore attend quinze minutes en cache, sous 64
     caractères aléatoires remis à l'écran. L'identité vérifiée ne repasse jamais par le navigateur ; cinq mots de passe
-    faux détruisent le ticket.
+    faux détruisent le ticket. **Il n'ouvre qu'une session** (`SocialTicketStore::consume`, une marque posée par
+    `Cache::add`, atomique ; revue de la PR) : de deux demandes de liaison arrivées ensemble, une seule reçoit un jeton,
+    l'autre un 422 `SOCIAL_TICKET_INVALID`. Il reste valable après un refus (mot de passe faux, mot de passe demandé,
+    409) : la personne corrige sa saisie, ou lie un autre compte, sans repasser par le fournisseur.
   - `state` et ticket s'écrivent dans le cache, donc par la connexion de la base (`CACHE_STORE=database`) : **ne jamais les
     appeler dans une transaction qui peut être annulée** (un `state` consommé reviendrait, un essai manqué ne serait pas
-    compté).
+    compté, un ticket consommé resservirait).
   - Aucun jeton du fournisseur n'est gardé. Ni code, ni jeton, ni secret ne sont journalisés : un refus du fournisseur
     journalise son statut et son type d'erreur (`Log::warning`), jamais son message, qui peut citer la requête.
 - **Fournisseurs** (`App\Enums\SocialProvider` : `google`, `facebook` ; `App\Services\Social\`) : proposés seulement quand
@@ -725,7 +728,8 @@ public function toDTO(): CheckInDTO
   - `POST /api/auth/{provider}/redirect` (`StartSocialLoginAction` ; `{rerequest}` facultatif, pour Facebook) : `{url,
     state}`, l'adresse du fournisseur où envoyer le navigateur ;
   - `POST /api/auth/{provider}/callback` (`CompleteSocialLoginAction`, `{code, state}`) : identité déjà liée,
-    `{status: "authenticated", token}` (un compte en attente reste en attente) ; sinon **rien n'est créé ni lié** :
+    `{status: "authenticated", token}` (un compte en attente reste en attente ; le jeton est émis compte verrouillé, voir
+    « Preuve relue compte verrouillé ») ; sinon **rien n'est créé ni lié** :
     `{status: "confirmation_required", ticket, provider, identity: {email, name}, account_exists, link_without_password,
     can_register}` (`SocialLoginResultResource`, sans enveloppe `data`, comme la connexion). `account_exists` : un compte
     porte l'adresse, sans tenir compte de la casse ; `link_without_password` : le fournisseur fait foi pour elle ;
@@ -736,14 +740,19 @@ public function toDTO(): CheckInDTO
     vérification part. Refusé sans adresse (422), et si un compte porte déjà l'adresse (409 : il se lie, il ne se double
     pas) ;
   - `POST /api/auth/social/link` (`LinkSocialAccountByTicketAction`, `{ticket, mail?, password?}`) : `{token}`. Avec
-    l'adresse et le mot de passe du compte, comme à la connexion (422 sur `password`, « Adresse email ou mot de passe
-    incorrect. ») ; sans eux, seulement si le fournisseur fait foi pour l'adresse du compte (la personne l'a confirmé à
-    l'écran), sinon 422 `SOCIAL_PASSWORD_REQUIRED`. **Les mots de passe faux sont aussi comptés par adresse visée** (revue
+    l'adresse et le mot de passe du compte (422 sur `password`, « Adresse email ou mot de passe incorrect. ») : le compte
+    est cherché **sans tenir compte de la casse de l'adresse**, le compte exact d'abord
+    (`UserRepository::findByMailIgnoringCase`, comme `account_exists` ; relecture du front : l'écran propose l'adresse
+    rendue par le fournisseur, qui peut différer par la casse de celle du compte, et son bon mot de passe était refusé),
+    et le mot de passe reste la preuve ; sans eux, seulement si le fournisseur fait foi pour l'adresse du compte (la
+    personne l'a confirmé à l'écran), sinon 422 `SOCIAL_PASSWORD_REQUIRED`. **Les mots de passe faux sont aussi comptés par adresse visée** (revue
     de la PR) : un ticket s'obtient à volonté avec son propre compte Google ou Facebook, et la limite d'appels de la route
     compte par adresse IP. Dix mots de passe faux en quinze minutes pour une adresse, quels que soient les tickets
     (`RateLimiter`, clé : l'empreinte de l'adresse en minuscules) : elle attend la fin du délai, même avec le bon mot de
     passe (429 `SOCIAL_TOO_MANY_ATTEMPTS`, en-tête `Retry-After`, « Trop de mots de passe faux pour cette adresse :
-    réessayez dans 13 minutes, ou choisissez un nouveau mot de passe avec « Mot de passe oublié ». »). Ce refus ne compte
+    réessayez dans 13 minutes. En attendant, connectez-vous à Kantica avec votre mot de passe (ou « Mot de passe
+    oublié »), puis liez votre compte Google depuis « Comptes liés », dans votre profil. » : le message donne le chemin
+    qui reste ouvert, quelqu'un d'autre ayant pu épuiser les essais de cette adresse). Ce refus ne compte
     ni ne détruit le ticket ; le bon mot de passe remet le compteur à zéro ; une adresse sans compte est comptée de même,
     et son mot de passe est haché aussi (`Hash::make`, comme pour un compte sans mot de passe) : ni le refus ni la durée
     de la réponse ne disent si l'adresse a un compte.
@@ -770,6 +779,23 @@ public function toDTO(): CheckInDTO
     connecte. La reprise passe avant la règle « un compte par fournisseur » : un compte Google lié par cette personne ne
     doit pas interdire au titulaire de l'adresse d'y entrer ;
   - le compte reçoit un mail à chaque liaison et à chaque déliaison.
+- **Preuve relue compte verrouillé** (revue de la PR) : tout changement des moyens de connexion d'un compte, et tout jeton
+  émis par un fournisseur, se fait compte verrouillé, la preuve relue. La preuve (`App\Enums\SocialLinkProof` : `Password`,
+  `Session`, `Provider`) est vérifiée avant le verrou, et le hachage du mot de passe ou l'échange avec le fournisseur
+  durent : un nouveau mot de passe, la reprise du compte ou une déliaison ont pu passer entre-temps, qui retirent ce qui
+  permettait d'y entrer. Sans relecture, celui qu'on vient d'écarter du compte y liait son identité, ou gardait un jeton,
+  juste après.
+  - `LinkSocialIdentityAction` relit la preuve sur la ligne verrouillée : le mot de passe vérifié est toujours celui du
+    compte (sinon 422 sur `password`, « Adresse email ou mot de passe incorrect. », le refus d'un mot de passe faux) ; le
+    jeton de la session existe toujours (`UserRepository::sessionIsOpen`, sinon 401) ; pour le fournisseur seul, l'adresse
+    dont il fait foi est comparée à celle du compte verrouillé ;
+  - `OpenSocialSessionAction` émet le jeton de connexion dans une transaction, compte verrouillé, seulement si l'identité
+    est toujours liée à ce compte : à la connexion par une identité liée (déliée au même instant, la réponse devient
+    `confirmation_required`) et après une liaison par ticket (422 `SOCIAL_TICKET_INVALID`, la personne recommence) ;
+  - `UnlinkSocialAccountAction` relit la session de même : fermée pendant qu'elle attendait le verrou, elle ne délie rien
+    et ne ferme aucune session (401) ;
+  - `sessionIsOpen` répond vrai sans jeton enregistré à relire (compte qui ne vient pas d'une requête, jeton simulé de
+    `Sanctum::actingAs` dans les tests) : un test de cette règle passe un vrai jeton (`withToken`).
 - **Garder un moyen de connexion** (`SocialProviders::leavesLoginMethod`) : une adresse avec un mot de passe, ou un autre
   compte lié dont le fournisseur est proposé. Un compte créé par Google qui veut un mot de passe passe par « Mot de passe
   oublié ».
@@ -781,7 +807,9 @@ public function toDTO(): CheckInDTO
   - il **vérifie aussi l'adresse** du compte si elle ne l'était pas (`UserRepository::resetPassword`) : sans cela, une
     liaison par Google seul retirerait ensuite le mot de passe que la personne vient de choisir ;
   - **délier ferme les autres sessions du compte** (`UserRepository::closeOtherSessions` ; celle de la requête reste) : un
-    jeton de connexion n'expire pas de lui-même, quelqu'un entré par le compte délié resterait sinon connecté.
+    jeton de connexion n'expire pas de lui-même, quelqu'un entré par le compte délié resterait sinon connecté. La session
+    de la requête est relue compte verrouillé (voir « Preuve relue compte verrouillé ») : de deux déliaisons arrivées
+    ensemble depuis deux sessions, la seconde, dont la session vient d'être fermée par la première, ne délie plus rien.
 - **Mails** (mis en file ; `resources/views/mail/social-account-linked.blade.php` et `social-account-unlinked.blade.php`) :
   `SocialAccountLinkedNotification` (« Un compte Google est lié à votre compte Kantica », bouton « Voir mes comptes liés »
   vers `{KANTICA_FRONT_URL}/profile/linked-accounts`, et comment reprendre la main si ce n'est pas soi) et
@@ -789,10 +817,12 @@ public function toDTO(): CheckInDTO
 - **Refus** (`App\Exceptions\SocialAuthException`, corps `{message, code}` ; les messages, en français, nomment le
   fournisseur et s'affichent tels quels) : 404 `SOCIAL_PROVIDER_DISABLED` ; 422 `SOCIAL_STATE_INVALID` (expiré, déjà servi,
   autre fournisseur, autre intention, autre compte) ; 503 `SOCIAL_PROVIDER_FAILED` (pas de réponse, code refusé, jeton
-  d'identité refusé) ; 422 `SOCIAL_TICKET_INVALID` (expiré, ou cinq mots de passe faux) ; 409
-  `SOCIAL_IDENTITY_ALREADY_LINKED` et `SOCIAL_PROVIDER_ALREADY_LINKED` ; 422 `SOCIAL_EMAIL_MISSING` ; 409
-  `SOCIAL_EMAIL_TAKEN` ; 422 `SOCIAL_PASSWORD_REQUIRED` ; 404 `SOCIAL_ACCOUNT_NOT_LINKED` ; 409 `SOCIAL_LAST_LOGIN_METHOD` ;
-  429 `SOCIAL_TOO_MANY_ATTEMPTS` (dix mots de passe faux pour une adresse sur `social/link`, avec `Retry-After`).
+  d'identité refusé) ; 422 `SOCIAL_TICKET_INVALID` (expiré, cinq mots de passe faux, déjà servi à ouvrir une session, ou
+  liaison retirée au même instant) ; 409 `SOCIAL_IDENTITY_ALREADY_LINKED` et `SOCIAL_PROVIDER_ALREADY_LINKED` ; 422
+  `SOCIAL_EMAIL_MISSING` ; 409 `SOCIAL_EMAIL_TAKEN` ; 422 `SOCIAL_PASSWORD_REQUIRED` ; 404 `SOCIAL_ACCOUNT_NOT_LINKED` ; 409
+  `SOCIAL_LAST_LOGIN_METHOD` ; 429 `SOCIAL_TOO_MANY_ATTEMPTS` (dix mots de passe faux pour une adresse sur `social/link`,
+  avec `Retry-After`). Hors de cette exception : le 401 de Laravel (« Unauthenticated. ») quand la session d'une liaison
+  ou d'une déliaison a été fermée pendant qu'elle attendait le verrou du compte.
   Limites d'appels, chacune avec son compteur : 60 par minute pour la liste des fournisseurs, 30 pour chaque `redirect` et
   chaque `callback`, 5 pour `social/register`, 10 pour `social/link`.
 - **Variables** : `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` (client OAuth « Application Web » de Google Cloud),
@@ -815,7 +845,19 @@ public function toDTO(): CheckInDTO
     toujours aucune limite d'appels ni hachage pour une adresse inconnue (limites relevées par KAN-85, hors ticket). Lui
     donner le même compteur, commun aux deux routes, serait la suite. Ce compteur permet aussi à quelqu'un de faire
     attendre l'adresse d'un autre sur cette route (dix mots de passe faux par quart d'heure) : la personne se connecte
-    alors par son mot de passe et lie son compte depuis « Comptes liés », où la session vaut preuve ;
+    alors par son mot de passe et lie son compte depuis « Comptes liés », où la session vaut preuve, et le message du 429
+    le lui dit. Seul un compte encore en attente de validation, qui n'ouvre pas « Comptes liés », attend la fin du
+    délai. Compter par adresse et par adresse IP (proposé par la revue de la PR) n'a pas été retenu : derrière le proxy
+    de Railway, toutes les personnes ont la même adresse IP, et ailleurs changer d'adresse IP rouvrirait le nombre
+    d'essais que ce compteur borne ;
+  - la connexion par mot de passe (`LoginAction`, antérieure à KAN-2) émet toujours son jeton hors du verrou du compte :
+    quelqu'un qui connaît l'ancien mot de passe, et dont la demande arrive pendant qu'un nouveau mot de passe s'enregistre,
+    peut garder une session. La même relecture (hachage relu compte verrouillé, jeton émis sous ce verrou) serait la
+    suite, avec la limite d'appels de cette route ;
+  - la connexion par mot de passe compare toujours l'adresse telle quelle, casse comprise, alors que la liaison ne tient
+    plus compte de la casse. L'inscription ne refusant que l'adresse exacte, deux comptes peuvent ne différer que par
+    la casse : à la liaison, l'adresse exacte désigne son compte, toute autre casse le plus ancien. Une adresse unique
+    sans tenir compte de la casse (index sur `lower(mail)`, connexion comprise) serait la suite ;
   - les compteurs par adresse IP sont communs à toutes les personnes derrière le proxy de Railway (limite relevée par
     KAN-85, `trustProxies` absent) ;
   - une identité Facebook sans adresse ne crée pas de compte : la personne autorise son adresse (`rerequest`) ou lie un
@@ -823,7 +865,7 @@ public function toDTO(): CheckInDTO
 - **Vérifié** (branche `feature/kan-2-connexion-google-facebook`) :
   - tests (fournisseurs simulés par `Http::fake()`, trait `FakesSocialProviders` ; `Http::preventStrayRequests()` : aucun
     appel réel) :
-    - `SocialLoginTest` (118) : fournisseurs proposés selon leurs clés ; adresse de départ de Google (`state`, nonce, PKCE)
+    - `SocialLoginTest` (126) : fournisseurs proposés selon leurs clés ; adresse de départ de Google (`state`, nonce, PKCE)
       et de Facebook (`rerequest`, PKCE seulement si configuré), adresse de retour lue dans la configuration ; échange du
       code (secret, vérificateur, `appsecret_proof`) ; `state` inconnu, déjà servi, expiré ou d'un autre fournisseur ; jeton
       d'identité refusé à chaque contrôle manqué ; réponses inutilisables ; panne journalisée sans secret ; adresse mal
@@ -834,12 +876,24 @@ public function toDTO(): CheckInDTO
       compris ; liaison par mot de passe, cinq essais, essais incomplets non comptés ; identité jamais déplacée, un compte par
       fournisseur ; compteur propre à chaque route ; après la revue : dix mots de passe faux font attendre une adresse quel
       que soit le ticket (bon mot de passe refusé, `Retry-After`, puis accepté le délai passé avec le même ticket), le
-      ticket reste à un autre compte, adresse sans compte comptée de même, casse de l'adresse sans effet, compteur remis à
-      zéro par le bon mot de passe et après quinze minutes, un hachage par essai avec ou sans compte ;
-    - `SocialAccountsTest` (34) : liste, fournisseur sans clés listé tant qu'il porte un compte, dernier moyen de connexion
+      ticket reste à un autre compte, adresse sans compte comptée de même, même compteur quelle que soit la casse de
+      l'adresse, compteur remis à
+      zéro par le bon mot de passe et après quinze minutes, un hachage par essai avec ou sans compte ; après la seconde
+      revue, courses jouées juste avant le verrou du compte (`whileWaitingForTheAccount` du trait) : identité déliée
+      pendant la connexion (aucune session, confirmation demandée), mot de passe changé pendant la liaison (422, rien de
+      lié, le ticket sert encore avec le nouveau mot de passe), compte repris par le titulaire de l'adresse pendant la
+      liaison de celui qui l'avait créé (422), liaison retirée avant l'ouverture de la session (aucun jeton), un ticket
+      n'ouvre qu'une session, ticket encore valable après un refus et plus après une liaison ; après la relecture du
+      front : compte trouvé quelle que soit la casse de l'adresse saisie, et, entre deux comptes qui ne diffèrent que par
+      la casse, celui de l'adresse exacte, sinon le plus ancien (ces deux tests échouent sans la correction) ;
+    - `SocialAccountsTest` (36) : liste, fournisseur sans clés listé tant qu'il porte un compte, dernier moyen de connexion
       gardé ; compte validé exigé ; liaison par la session, sans rien retirer au compte ; demande envoyée deux fois : une
       liaison, un mail ; `state` propre au compte et à l'intention ; déliaison, autres sessions fermées, aucune après un
-      refus ; verrou du compte (sous PostgreSQL) ; compte supprimé ; mails en file, en français ;
+      refus ; verrou du compte (sous PostgreSQL) ; compte supprimé ; mails en file, en français ; après la seconde
+      revue (vrai jeton, `withToken`) : session fermée pendant la liaison (401, rien de lié), session fermée pendant la
+      déliaison (401, rien de délié, aucune autre session fermée) ;
+    - chacune de ces corrections retirée tour à tour (preuve relue, jeton sous verrou, ticket consommé, session relue à
+      la déliaison), sept de ces tests échouent ;
     - `SocialAccountsMigrationTest` (6) : table et index uniques, mot de passe facultatif, colonne `facebook_id` retirée,
       retour arrière arrêté sur des comptes sans mot de passe, puis rejoué ;
     - `PkceTest` (2) ; `PasswordResetTest` (31, dont comptes déliés et annoncés, rien de délié après un refus, adresse
@@ -847,7 +901,8 @@ public function toDTO(): CheckInDTO
   - suite complète sous SQLite (2469 réussis, 28 ignorés : verrous de PostgreSQL) et sous PostgreSQL (2497 réussis),
     `vendor/bin/pint --test` ; de nouveau après la fusion de `develop` (KAN-127) dans la branche : 2533 réussis et 29
     ignorés sous SQLite, 2562 réussis sous PostgreSQL ; après la revue, `tests/Feature/Auth` sous SQLite (212 réussis, 1
-    ignoré) et sous PostgreSQL (213 réussis), `vendor/bin/pint --test` ;
+    ignoré) et sous PostgreSQL (213 réussis), `vendor/bin/pint --test` ; après la seconde revue et la relecture du front,
+    suite complète sous SQLite (2550 réussis, 29 ignorés) et sous PostgreSQL (2579 réussis), `vendor/bin/pint --test` ;
   - base de dev (copie `kantica_kan2`) : les deux migrations jouées ; sans clés, `GET /api/auth/providers` rend une liste
     vide, à travers le proxy du front.
 - **Non vérifié** : une vraie connexion par Google et par Facebook (aucune clé créée au 6 décembre 2026 : la création du

@@ -4,6 +4,8 @@ namespace App\Actions\Auth;
 
 use App\DTOs\Auth\SocialIdentityDTO;
 use App\DTOs\Auth\SocialLinkDTO;
+use App\Enums\SocialLinkProof;
+use App\Enums\SocialProvider;
 use App\Exceptions\SocialAuthException;
 use App\Models\User;
 use App\Repositories\UserRepository;
@@ -17,7 +19,9 @@ use Illuminate\Validation\ValidationException;
  * Liaison d'une identité Google ou Facebook en attente à un compte Kantica existant, depuis l'écran de retour du fournisseur
  * (KAN-2), puis connexion à ce compte. La personne prouve qu'elle tient le compte :
  *
- * - par son adresse et son mot de passe, comme à la connexion (cinq mots de passe faux détruisent le ticket) ;
+ * - par son adresse et son mot de passe (cinq mots de passe faux détruisent le ticket). Le compte est cherché sans tenir
+ *   compte de la casse de l'adresse, le compte exact d'abord, comme au retour du fournisseur (`account_exists`) : l'écran
+ *   propose l'adresse rendue par le fournisseur, qui peut différer par la casse de celle du compte ;
  * - sans mot de passe, seulement si le fournisseur fait foi pour l'adresse du compte (Google, adresse Gmail ou Workspace) :
  *   le compte est alors celui de cette adresse, et la personne l'a confirmé à l'écran.
  *
@@ -28,11 +32,13 @@ use Illuminate\Validation\ValidationException;
  * proxy. Dix mots de passe faux en quinze minutes pour une adresse, quels que soient les tickets : elle attend la fin de ce
  * délai (429), même avec le bon mot de passe. L'adresse est comptée qu'un compte la porte ou non, sans tenir compte de la
  * casse : le refus ne dit pas si elle a un compte.
+ *
+ * Le ticket ne sert qu'une fois (revue de la PR) : de deux demandes arrivées ensemble, une seule ouvre une session. Il reste
+ * valable après un refus (mot de passe faux, mot de passe demandé, compte déjà lié à un autre compte du fournisseur) : la
+ * personne corrige sa saisie, ou lie un autre compte, sans repasser par le fournisseur.
  */
 readonly class LinkSocialAccountByTicketAction
 {
-    public const string INVALID_CREDENTIALS = 'Adresse email ou mot de passe incorrect.';
-
     public const int MAX_FAILURES_PER_ADDRESS = 10;
 
     public const int FAILURES_WINDOW_SECONDS = 900;
@@ -41,6 +47,7 @@ readonly class LinkSocialAccountByTicketAction
         private SocialTicketStore $tickets,
         private UserRepository $users,
         private LinkSocialIdentityAction $link,
+        private OpenSocialSessionAction $openSession,
     ) {}
 
     // Jeton de connexion du compte lié
@@ -48,25 +55,32 @@ readonly class LinkSocialAccountByTicketAction
     {
         $identity = $this->tickets->find($dto->ticket);
         $withPassword = $dto->mail !== null && $dto->password !== null;
-        $user = $withPassword ? $this->accountOfCredentials($dto) : $this->accountOfTrustedAddress($identity);
+        $user = $withPassword
+            ? $this->accountOfCredentials($dto, $identity->provider)
+            : $this->accountOfTrustedAddress($identity);
 
-        ($this->link)($user, $identity, provenByProvider: !$withPassword);
+        ($this->link)($user, $identity, $withPassword ? SocialLinkProof::Password : SocialLinkProof::Provider);
 
-        $this->tickets->forget($dto->ticket);
+        if (!$this->tickets->consume($dto->ticket)) {
+            throw SocialAuthException::ticketInvalid();
+        }
 
-        // Après la liaison : elle retire les jetons d'un compte dont l'adresse n'avait jamais été vérifiée
-        return $user->createToken('api')->plainTextToken;
+        // Après la liaison, qui retire les jetons d'un compte dont l'adresse n'avait jamais été vérifiée. Pas de jeton : la
+        // liaison vient d'être retirée (nouveau mot de passe choisi au même instant), la personne recommence
+        return ($this->openSession)($user, $identity) ?? throw SocialAuthException::ticketInvalid();
     }
 
-    private function accountOfCredentials(SocialLinkDTO $dto): User
+    private function accountOfCredentials(SocialLinkDTO $dto, SocialProvider $provider): User
     {
         $attempts = $this->attemptsKey($dto->mail);
 
         if (RateLimiter::tooManyAttempts($attempts, self::MAX_FAILURES_PER_ADDRESS)) {
-            throw SocialAuthException::tooManyPasswordAttempts(RateLimiter::availableIn($attempts));
+            throw SocialAuthException::tooManyPasswordAttempts($provider, RateLimiter::availableIn($attempts));
         }
 
-        $user = $this->users->findByMail($dto->mail);
+        // Sans tenir compte de la casse, comme `account_exists` : sinon l'écran annoncerait un compte à l'adresse rendue par le
+        // fournisseur, puis refuserait son bon mot de passe. Le mot de passe reste la preuve
+        $user = $this->users->findByMailIgnoringCase($dto->mail);
 
         if (!$this->passwordMatches($dto->password, $user)) {
             RateLimiter::hit($attempts, self::FAILURES_WINDOW_SECONDS);
@@ -75,7 +89,7 @@ readonly class LinkSocialAccountByTicketAction
                 throw SocialAuthException::tooManyAttempts();
             }
 
-            throw ValidationException::withMessages(['password' => self::INVALID_CREDENTIALS,]);
+            throw ValidationException::withMessages(['password' => LinkSocialIdentityAction::INVALID_CREDENTIALS,]);
         }
 
         RateLimiter::clear($attempts);

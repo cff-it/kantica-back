@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
  * créer son compte ou de lier le sien. L'identité vérifiée ne repasse donc jamais par le navigateur : seul le ticket revient.
  *
  * Cinq mots de passe faux détruisent le ticket. La clé du cache est son empreinte. Comme pour le `state`, ne jamais appeler ce
- * service dans une transaction qui peut être annulée : un essai manqué ne serait pas compté.
+ * service dans une transaction qui peut être annulée : un essai manqué ne serait pas compté, un ticket consommé reviendrait.
  */
 class SocialTicketStore
 {
@@ -49,6 +49,17 @@ class SocialTicketStore
         Cache::forget($this->failuresKey($ticket));
     }
 
+    // Retire le ticket qui vient de lier un compte. Vrai pour une seule demande, même quand deux arrivent ensemble (`add` est
+    // atomique) : un ticket n'ouvre qu'une session. La marque dure ce qu'aurait duré le ticket
+    public function consume(#[\SensitiveParameter] string $ticket): bool
+    {
+        $first = Cache::add($this->consumedKey($ticket), true, now()->addMinutes(self::MINUTES));
+
+        $this->forget($ticket);
+
+        return $first;
+    }
+
     // Compte un mot de passe faux. Au cinquième, le ticket est détruit : vrai, et la personne recommence chez le fournisseur
     public function recordFailure(#[\SensitiveParameter] string $ticket): bool
     {
@@ -71,5 +82,10 @@ class SocialTicketStore
     private function failuresKey(string $ticket): string
     {
         return 'social:ticket-failures:'.hash('sha256', $ticket);
+    }
+
+    private function consumedKey(string $ticket): string
+    {
+        return 'social:ticket-consumed:'.hash('sha256', $ticket);
     }
 }

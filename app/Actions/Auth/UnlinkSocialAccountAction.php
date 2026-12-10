@@ -11,6 +11,7 @@ use App\Notifications\SocialAccountUnlinkedNotification;
 use App\Repositories\SocialAccountRepository;
 use App\Repositories\UserRepository;
 use App\Services\Social\SocialProviders;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\PersonalAccessToken;
 
@@ -18,7 +19,8 @@ use Laravel\Sanctum\PersonalAccessToken;
 // lui faut un mot de passe, ou un autre compte lié dont le fournisseur est proposé. Le compte est verrouillé : deux déliaisons
 // simultanées passent l'une après l'autre, la seconde est refusée. Les autres sessions du compte sont fermées : celui qui
 // serait entré par le compte délié n'y reste pas (un jeton de connexion n'expire pas de lui-même), et « choisir un nouveau mot
-// de passe, puis délier » suffit à reprendre un compte. Le compte reçoit un mail qui l'en informe
+// de passe, puis délier » suffit à reprendre un compte. Le compte reçoit un mail qui l'en informe. La session est relue compte
+// verrouillé (revue de la PR) : fermée pendant qu'elle attendait le verrou, elle ne délie plus rien et ne ferme aucune session
 readonly class UnlinkSocialAccountAction
 {
     public function __construct(
@@ -35,6 +37,11 @@ readonly class UnlinkSocialAccountAction
     {
         $removed = DB::transaction(function () use ($user, $provider): UserSocialAccount {
             $locked = $this->users->findForUpdate($user->id);
+
+            if (!$this->users->sessionIsOpen($user)) {
+                throw new AuthenticationException;
+            }
+
             $accounts = $this->accounts->forUser($locked);
             $account = $accounts->first(fn (UserSocialAccount $account) => $account->provider === $provider);
 

@@ -5,9 +5,12 @@ namespace Tests\Feature\Auth\Concerns;
 use App\Enums\SocialProvider;
 use App\Models\User;
 use App\Models\UserSocialAccount;
+use App\Repositories\UserRepository;
+use Closure;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
+use Mockery\MockInterface;
 
 /**
  * Faux Google et faux Facebook des tests de KAN-2 : leurs clés, et leurs réponses simulées par `Http::fake`. Les trois
@@ -231,6 +234,32 @@ trait FakesSocialProviders
     protected function ticketOf(TestResponse $response): string
     {
         return $response->assertOk()->assertJsonPath('status', 'confirmation_required')->json('ticket');
+    }
+
+    /**
+     * Course simulée : `$meanwhile` passe juste avant que le compte soit verrouillé, comme le ferait une autre requête
+     * validée pendant que celle du test attendait le verrou. Le verrou est la première lecture de chaque transaction qui
+     * change les moyens de connexion d'un compte : ce qui est écrit juste avant est ce qu'elle trouve en l'obtenant.
+     *
+     * `$meanwhile` écrit par la connexion de la requête, donc dans sa transaction : quand la requête est refusée, ce qu'il a
+     * écrit est annulé avec elle. Les tests vérifient ce que la requête a fait, pas ce qu'il reste de `$meanwhile`.
+     *
+     * @param  int  $at  la prise de verrou visée, dans l'ordre des requêtes du test (1 : la première)
+     */
+    protected function whileWaitingForTheAccount(Closure $meanwhile, int $at = 1): void
+    {
+        $users = new UserRepository;
+        $locks = 0;
+
+        $this->partialMock(UserRepository::class, function (MockInterface $mock) use ($users, $meanwhile, $at, &$locks) {
+            $mock->shouldReceive('findForUpdate')->andReturnUsing(function (int $id) use ($users, $meanwhile, $at, &$locks) {
+                if (++$locks === $at) {
+                    $meanwhile();
+                }
+
+                return $users->findForUpdate($id);
+            });
+        });
     }
 
     protected function linkAccount(User $user, SocialProvider $provider, ?string $providerUserId = null, ?string $email = null): UserSocialAccount

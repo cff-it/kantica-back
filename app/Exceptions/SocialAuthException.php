@@ -85,15 +85,18 @@ class SocialAuthException extends HttpException
         return new self(422, 'Trop d\'essais : recommencez la connexion.', self::TICKET_INVALID);
     }
 
-    // Trop de mots de passe faux pour une même adresse, quels que soient les tickets : elle attend. Le ticket reste valable
-    public static function tooManyPasswordAttempts(int $seconds): self
+    // Trop de mots de passe faux pour une même adresse, quels que soient les tickets : elle attend. Le ticket reste valable.
+    // Le message donne le chemin qui reste ouvert pendant l'attente (la session vaut preuve dans « Comptes liés ») : quelqu'un
+    // d'autre a pu épuiser les essais de cette adresse
+    public static function tooManyPasswordAttempts(SocialProvider $provider, int $seconds): self
     {
         $minutes = max(1, (int) ceil($seconds / 60));
 
         return new self(
             429,
             'Trop de mots de passe faux pour cette adresse : réessayez dans '.$minutes.' minute'.($minutes > 1 ? 's' : '')
-            .', ou choisissez un nouveau mot de passe avec « Mot de passe oublié ».',
+            .'. En attendant, connectez-vous à Kantica avec votre mot de passe (ou « Mot de passe oublié »), puis liez votre '
+            ."compte {$provider->label()} depuis « Comptes liés », dans votre profil.",
             self::TOO_MANY_ATTEMPTS,
             ['Retry-After' => (string) max(1, $seconds),],
         );

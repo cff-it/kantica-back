@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Notifications\SocialAccountLinkedNotification;
 use App\Notifications\VerifyEmailNotification;
 use App\Repositories\UserRepository;
+use App\Services\Social\SocialTicketStore;
 use App\Support\Pkce;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Contracts\Hashing\Hasher;
@@ -584,6 +585,28 @@ class SocialLoginTest extends TestCase
 
     // ── Retour : identité que personne ne porte ─────────────────────────
 
+    public function test_an_identity_unlinked_while_the_login_waits_for_the_account_opens_no_session(): void
+    {
+        $user = User::factory()->create(['mail' => 'hanta@gmail.com',]);
+        $this->linkAccount($user, SocialProvider::Google);
+
+        // L'identité est encore liée quand Google la rend ; le titulaire du compte choisit un nouveau mot de passe, qui délie
+        // ses comptes et ferme ses sessions, avant que le jeton soit émis
+        $this->whileWaitingForTheAccount(
+            fn () => (new UserRepository)->resetPassword($user->fresh(), Hash::make('Nouveau-Mot-2026')),
+        );
+
+        // Elle n'est plus celle d'aucun compte : la personne confirme, comme pour une première connexion
+        $this->googleLogin()
+            ->assertOk()
+            ->assertJsonPath('status', 'confirmation_required')
+            ->assertJsonPath('account_exists', true)
+            ->assertJsonMissingPath('token');
+
+        $this->assertSame(0, $user->tokens()->count());
+        $this->assertSame(0, $user->socialAccounts()->count());
+    }
+
     public function test_an_identity_with_a_new_address_can_create_an_account(): void
     {
         $response = $this->googleLogin()->assertOk();
@@ -1144,6 +1167,48 @@ class SocialLoginTest extends TestCase
         $this->withToken($token)->getJson('/api/me')->assertOk()->assertJsonPath('data.uuid', $user->uuid);
     }
 
+    public function test_the_account_is_found_whatever_the_case_of_the_typed_address(): void
+    {
+        // Le compte a été créé avec des majuscules (l'inscription garde la casse saisie), Facebook rend l'adresse en
+        // minuscules : l'écran annonce un compte à cette adresse et la propose telle que Facebook la donne (revue du front)
+        $user = User::factory()->create(['mail' => 'Hery@Yahoo.fr',]);
+        $response = $this->facebookLogin()->assertJsonPath('account_exists', true);
+
+        $token = $this->postJson('/api/auth/social/link', ['ticket' => $this->ticketOf($response), 'mail' => 'hery@yahoo.fr', 'password' => 'password',])
+            ->assertOk()
+            ->json('token');
+
+        $this->assertDatabaseHas('user_social_accounts', ['user_id' => $user->id, 'provider' => 'facebook', 'provider_user_id' => self::FACEBOOK_ID,]);
+        $this->withToken($token)->getJson('/api/me')->assertOk()->assertJsonPath('data.uuid', $user->uuid);
+    }
+
+    public function test_between_two_accounts_that_differ_by_case_the_exact_address_chooses(): void
+    {
+        // L'inscription ne refuse que l'adresse exacte : deux comptes peuvent ne différer que par la casse
+        $older = User::factory()->create(['mail' => 'Hery@yahoo.fr', 'password' => Hash::make('Ancien-1'),]);
+        $newer = User::factory()->create(['mail' => 'hery@yahoo.fr', 'password' => Hash::make('Recent-2'),]);
+
+        // L'adresse exacte désigne son compte, même plus récent, et seul son mot de passe le prouve
+        $ticket = $this->ticketOf($this->facebookLogin());
+        $this->postJson('/api/auth/social/link', ['ticket' => $ticket, 'mail' => 'hery@yahoo.fr', 'password' => 'Ancien-1',])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['password' => 'Adresse email ou mot de passe incorrect.',]);
+        $this->postJson('/api/auth/social/link', ['ticket' => $ticket, 'mail' => 'hery@yahoo.fr', 'password' => 'Recent-2',])->assertOk();
+
+        $this->assertSame(0, $older->socialAccounts()->count());
+        $this->assertSame(1, $newer->socialAccounts()->count());
+
+        // Dans une casse qu'aucun des deux ne porte : le plus ancien, comme au retour du fournisseur
+        $this->postJson('/api/auth/social/link', [
+            'ticket'   => $this->ticketOf($this->googleLogin()),
+            'mail'     => 'HERY@YAHOO.FR',
+            'password' => 'Ancien-1',
+        ])->assertOk();
+
+        $this->assertSame(1, $older->socialAccounts()->count());
+        $this->assertSame(1, $newer->socialAccounts()->count());
+    }
+
     public function test_the_password_and_google_together_verify_the_address_and_remove_nothing(): void
     {
         $user = User::factory()->unverified()->create(['mail' => 'hanta@gmail.com',]);
@@ -1203,8 +1268,8 @@ class SocialLoginTest extends TestCase
         $attempts = [
             ['mail' => 'hery@yahoo.fr', 'password' => 'mauvais',],
             ['mail' => 'inconnu@example.com', 'password' => 'password',],
-            // Adresse comparée telle quelle, comme à la connexion
-            ['mail' => 'HERY@yahoo.fr', 'password' => 'password',],
+            // Adresse dans une autre casse : le même compte, et le mot de passe reste la preuve
+            ['mail' => 'HERY@yahoo.fr', 'password' => 'mauvais',],
             ['mail' => 'hery@yahoo.fr', 'password' => 'Password',],
         ];
 
@@ -1264,8 +1329,9 @@ class SocialLoginTest extends TestCase
             ->assertTooManyRequests()
             ->assertHeader('Retry-After', '778')
             ->assertExactJson([
-                'message' => 'Trop de mots de passe faux pour cette adresse : réessayez dans 13 minutes, ou choisissez un nouveau '
-                    .'mot de passe avec « Mot de passe oublié ».',
+                'message' => 'Trop de mots de passe faux pour cette adresse : réessayez dans 13 minutes. En attendant, '
+                    .'connectez-vous à Kantica avec votre mot de passe (ou « Mot de passe oublié »), puis liez votre compte '
+                    .'Facebook depuis « Comptes liés », dans votre profil.',
                 'code' => SocialAuthException::TOO_MANY_ATTEMPTS,
             ]);
 
@@ -1318,9 +1384,8 @@ class SocialLoginTest extends TestCase
         $this->freezeSecond();
         $user = User::factory()->create(['mail' => 'hery@yahoo.fr',]);
 
-        // L'adresse est comparée telle quelle, comme à la connexion : dans une autre casse, le bon mot de passe est refusé, et
-        // l'essai compte pour la même adresse
-        $this->failLinkTenTimes('HERY@Yahoo.fr', 'password');
+        // Dix mots de passe faux pour l'adresse écrite dans une autre casse : c'est la même adresse qui attend
+        $this->failLinkTenTimes('HERY@Yahoo.fr');
 
         $this->postJson('/api/auth/social/link', [
             'ticket'   => $this->ticketOf($this->facebookLogin()),
@@ -1445,6 +1510,131 @@ class SocialLoginTest extends TestCase
 
         $this->assertSame(['un-autre-compte-google',], $user->socialAccounts()->pluck('provider_user_id')->all());
         Notification::assertNothingSent();
+    }
+
+    // ── Preuve relue compte verrouillé, ticket qui ne sert qu'une fois (revue de la PR) ──
+
+    public function test_a_password_changed_while_the_link_waits_for_the_account_links_nothing(): void
+    {
+        $user = User::factory()->create(['mail' => 'hery@yahoo.fr',]);
+        $user->createToken('telephone');
+        $ticket = $this->ticketOf($this->facebookLogin());
+
+        // Le mot de passe saisi est le bon quand il est vérifié ; le titulaire du compte en choisit un nouveau (« Mot de passe
+        // oublié ») avant que le compte soit verrouillé : celui qui ne connaît que l'ancien n'y lie plus rien
+        $this->whileWaitingForTheAccount(
+            fn () => (new UserRepository)->resetPassword($user->fresh(), Hash::make('Nouveau-Mot-2026')),
+        );
+
+        $this->postJson('/api/auth/social/link', ['ticket' => $ticket, 'mail' => 'hery@yahoo.fr', 'password' => 'password',])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.password.0', 'Adresse email ou mot de passe incorrect.');
+
+        // Rien de lié, aucune session ouverte : il ne reste que le jeton d'avant
+        $this->assertSame(0, $user->socialAccounts()->count());
+        $this->assertSame(['telephone',], $user->tokens()->pluck('name')->all());
+        Notification::assertNothingSent();
+
+        // Le ticket reste valable : une fois le nouveau mot de passe choisi, il lie le compte
+        (new UserRepository)->resetPassword($user->fresh(), Hash::make('Nouveau-Mot-2026'));
+
+        $this->postJson('/api/auth/social/link', ['ticket' => $ticket, 'mail' => 'hery@yahoo.fr', 'password' => 'password',])
+            ->assertUnprocessable();
+        $this->postJson('/api/auth/social/link', ['ticket' => $ticket, 'mail' => 'hery@yahoo.fr', 'password' => 'Nouveau-Mot-2026',])
+            ->assertOk();
+        $this->assertSame(1, $user->socialAccounts()->count());
+    }
+
+    public function test_an_account_taken_over_while_the_link_waits_keeps_out_the_one_who_created_it(): void
+    {
+        // Quelqu'un a créé le compte avec l'adresse d'un autre, et tente d'y lier son compte Facebook par le mot de passe
+        // qu'il a choisi, au moment où le titulaire de l'adresse reprend le compte par Google
+        $user = User::factory()->unverified()->create(['mail' => 'hanta@gmail.com',]);
+        $ticket = $this->ticketOf($this->facebookLogin());
+
+        $this->whileWaitingForTheAccount(fn () => (new UserRepository)->takeOverUnverified($user->fresh()));
+
+        $this->postJson('/api/auth/social/link', ['ticket' => $ticket, 'mail' => 'hanta@gmail.com', 'password' => 'password',])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.password.0', 'Adresse email ou mot de passe incorrect.');
+
+        $this->assertSame(0, $user->socialAccounts()->count());
+        $this->assertSame(0, $user->tokens()->count());
+        Notification::assertNothingSent();
+    }
+
+    public function test_a_link_withdrawn_before_the_session_opens_gives_no_token(): void
+    {
+        $user = User::factory()->create(['mail' => 'hery@yahoo.fr',]);
+        $ticket = $this->ticketOf($this->facebookLogin());
+
+        // Le compte est lié (premier verrou) ; un nouveau mot de passe le délie avant que la session soit ouverte (second)
+        $this->whileWaitingForTheAccount(
+            fn () => (new UserRepository)->resetPassword($user->fresh(), Hash::make('Nouveau-Mot-2026')),
+            at: 2,
+        );
+
+        $this->postJson('/api/auth/social/link', ['ticket' => $ticket, 'mail' => 'hery@yahoo.fr', 'password' => 'password',])
+            ->assertUnprocessable()
+            ->assertExactJson([
+                'message' => 'Cette demande a expiré : recommencez la connexion.',
+                'code'    => SocialAuthException::TICKET_INVALID,
+            ]);
+
+        $this->assertSame(0, $user->socialAccounts()->count());
+        $this->assertSame(0, $user->tokens()->count());
+
+        // Le ticket a servi : la personne repasse par Facebook
+        $this->postJson('/api/auth/social/link', ['ticket' => $ticket, 'mail' => 'hery@yahoo.fr', 'password' => 'Nouveau-Mot-2026',])
+            ->assertUnprocessable()
+            ->assertJsonPath('code', SocialAuthException::TICKET_INVALID);
+    }
+
+    public function test_a_ticket_opens_only_one_session(): void
+    {
+        $user = User::factory()->create(['mail' => 'hery@yahoo.fr',]);
+        $ticket = $this->ticketOf($this->facebookLogin());
+
+        // Deux demandes arrivent ensemble avec le même ticket : l'autre lie le compte et consomme le ticket pendant que
+        // celle-ci, qui a déjà lu le ticket et vérifié le mot de passe, attend le compte
+        $this->whileWaitingForTheAccount(function () use ($user, $ticket) {
+            $this->linkAccount($user, SocialProvider::Facebook);
+            $this->assertTrue(app(SocialTicketStore::class)->consume($ticket));
+        });
+
+        $this->postJson('/api/auth/social/link', ['ticket' => $ticket, 'mail' => 'hery@yahoo.fr', 'password' => 'password',])
+            ->assertUnprocessable()
+            ->assertExactJson([
+                'message' => 'Cette demande a expiré : recommencez la connexion.',
+                'code'    => SocialAuthException::TICKET_INVALID,
+            ]);
+
+        $this->assertSame(1, $user->socialAccounts()->count());
+        $this->assertSame(0, $user->tokens()->count());
+        Notification::assertNothingSent();
+    }
+
+    public function test_a_ticket_still_serves_after_a_refused_link_and_no_more_once_an_account_is_linked(): void
+    {
+        // Le compte de l'adresse a déjà un autre compte Google : refus, qui ne consomme pas le ticket
+        $taken = User::factory()->create(['mail' => 'hanta@gmail.com',]);
+        $this->linkAccount($taken, SocialProvider::Google, 'un-autre-compte-google', 'ancien@gmail.com');
+        $other = User::factory()->create(['mail' => 'autre@example.com',]);
+        $ticket = $this->ticketOf($this->googleLogin());
+
+        $this->postJson('/api/auth/social/link', ['ticket' => $ticket,])
+            ->assertStatus(409)
+            ->assertJsonPath('code', SocialAuthException::PROVIDER_ALREADY_LINKED);
+
+        // La personne lie un autre compte Kantica, par son mot de passe, sans repasser par Google
+        $this->postJson('/api/auth/social/link', ['ticket' => $ticket, 'mail' => 'autre@example.com', 'password' => 'password',])
+            ->assertOk();
+        $this->assertSame(1, $other->socialAccounts()->count());
+
+        $this->postJson('/api/auth/social/link', ['ticket' => $ticket, 'mail' => 'autre@example.com', 'password' => 'password',])
+            ->assertUnprocessable()
+            ->assertJsonPath('code', SocialAuthException::TICKET_INVALID);
+        $this->assertSame(1, $other->tokens()->count());
     }
 
     /**
