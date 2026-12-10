@@ -917,10 +917,18 @@ public function toDTO(): CheckInDTO
     `vendor/bin/pint --test` ;
   - base de dev (copie `kantica_kan2`) : les deux migrations jouées ; sans clés, `GET /api/auth/providers` rend une liste
     vide, à travers le proxy du front.
-- **Non vérifié** : une vraie connexion par Google et par Facebook (aucune clé créée au 6 décembre 2026 : la création du
+- **Vérifié en préprod** (10 décembre 2026, après la fusion, aucune clé n'y étant configurée) : `/version.txt` =
+  `efa6ecc`, CI de `develop` verte, workflow « Deploy » vert ; migrations `2026_12_06_200001` et `2026_12_06_200002`
+  jouées au démarrage à 12 h 39 UTC (journal du déploiement) ; `GET /api/auth/providers` rend `{"data":[]}`, aussi à
+  travers le proxy du front ; `POST /api/auth/google/redirect`, `/facebook/redirect` et `/google/callback` : 404
+  `SOCIAL_PROVIDER_DISABLED` ; un autre nom de fournisseur ou une autre casse : 404 ; `POST /api/auth/social/register` et
+  `/link` avec un faux ticket : 422 `SOCIAL_TICKET_INVALID` ; `GET /api/me/social-accounts` et sa déliaison sans jeton :
+  401 ; `POST /api/auth/login` pour une adresse inconnue : 401, comme avant.
+- **Non vérifié** : une vraie connexion par Google et par Facebook (aucune clé créée au 10 décembre 2026 : la création du
   client Google et de l'application Meta se fait avec l'utilisateur) ; ce que Meta accepte en mode « Development »
   (adresse de retour `http://localhost`, `FACEBOOK_PKCE`, échange du code en POST) et Google en mode « Testing » ; la
-  préprod Railway (après la fusion, puis avec ses clés).
+  préprod Railway avec ses clés ; en préprod, une connexion par mot de passe réussie depuis la migration (aucun compte
+  d'essai n'y a été ouvert).
 
 ### Vocabulaire du répertoire (KAN-94, lot 5)
 
