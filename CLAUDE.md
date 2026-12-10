@@ -837,6 +837,31 @@ public function toDTO(): CheckInDTO
   `FACEBOOK_PKCE`. **Adresses de retour à déclarer telles quelles chez chaque fournisseur** :
   `{KANTICA_FRONT_URL}/auth/google/callback` et `/auth/facebook/callback` (en local `http://localhost:5173/…`, sur la
   préprod `https://kantica-front-preprod.up.railway.app/…`). Les secrets ne se commitent pas et ne quittent jamais le back.
+- **Clés créées le 10 décembre 2026**, par l'utilisateur, sur ses propres comptes Google et Facebook (ceux de ses
+  consoles ; d'autres propriétaires peuvent y être ajoutés : IAM du projet Google, rôles de l'application Meta). Les
+  secrets sont dans le `.env` local du back et dans les variables du service `kantica-back` de la préprod, nulle part
+  ailleurs :
+  - **Google** : projet Google Cloud « Kantica » (`kantica-517318`), Google Auth Platform, audience externe en mode
+    **« Testing »** : seuls les comptes inscrits comme utilisateurs test s'y connectent (« Audience », cent au plus ; un
+    seul inscrit, celui de l'utilisateur). Client « Kantica (web) », de type « Application Web » (ID client
+    `682704064855-2d05hpiklpjjhqlr8jpacrg0vsv53qf5.apps.googleusercontent.com`), avec trois adresses de retour : celle
+    de la préprod, `http://localhost:5173/auth/google/callback` et la même sur le port 5175 (pile de travail de KAN-2).
+    **Google n'affiche un secret qu'à sa création** : pour en ravoir un, « Add secret », sur la page du client, en crée
+    un second, puis l'ancien se désactive et se supprime. Le client en porte deux au 10 décembre 2026 : celui des
+    variables, et le premier, dont personne n'a gardé la valeur, à supprimer. Les portées `openid email profile` ne sont
+    pas déclarées dans « Accès aux données » : la connexion passe sans cela ;
+  - **Meta** : application « Kantica » de Meta for Developers (App ID `2181311069131173`), cas d'utilisation
+    « Authentifier et demander les données des utilisateur(ice)s avec Facebook Login », permission `email` ajoutée,
+    **non publiée** (mode développement) : seuls les comptes qui ont un rôle sur l'application s'y connectent (« Rôles
+    dans l'application »). Adresse de retour déclarée : celle de la préprod. La console refuse `http://localhost…` dans
+    cette liste, parce que ces adresses sont acceptées d'office en mode développement (son validateur d'adresse les dit
+    pourtant « pas valides » : ne pas s'y fier). La publier demande la vérification de l'entreprise et le contrôle de
+    l'application par Meta, une icône de 1024 × 1024, une adresse de politique de confidentialité, la suppression des
+    données des utilisateurs et une catégorie (relevé dans la console) ;
+  - **pour ouvrir la connexion à d'autres personnes** (recette comprise) : inscrire leur compte Google comme utilisateur
+    test et leur donner un rôle sur l'application Meta, ou publier les deux. Pour une autre adresse du front
+    (production), déclarer ses deux adresses de retour chez les fournisseurs et définir les quatre variables sur son
+    back.
 - Requêtes Bruno `auth/social-providers`, `social-redirect`, `social-callback`, `social-register`, `social-link` et
   `me/social-accounts`, `social-accounts-redirect`, `social-accounts-callback`, `social-accounts-unlink` (variables
   `socialProvider`, `socialState`, `socialCode`, `socialTicket` ; le code vient du navigateur, les requêtes qui en dépendent
@@ -924,11 +949,41 @@ public function toDTO(): CheckInDTO
   `SOCIAL_PROVIDER_DISABLED` ; un autre nom de fournisseur ou une autre casse : 404 ; `POST /api/auth/social/register` et
   `/link` avec un faux ticket : 422 `SOCIAL_TICKET_INVALID` ; `GET /api/me/social-accounts` et sa déliaison sans jeton :
   401 ; `POST /api/auth/login` pour une adresse inconnue : 401, comme avant.
-- **Non vérifié** : une vraie connexion par Google et par Facebook (aucune clé créée au 10 décembre 2026 : la création du
-  client Google et de l'application Meta se fait avec l'utilisateur) ; ce que Meta accepte en mode « Development »
-  (adresse de retour `http://localhost`, `FACEBOOK_PKCE`, échange du code en POST) et Google en mode « Testing » ; la
-  préprod Railway avec ses clés ; en préprod, une connexion par mot de passe réussie depuis la migration (aucun compte
-  d'essai n'y a été ouvert).
+- **Vérifié avec les vrais Google et Facebook, en local** (10 décembre 2026 ; pile de travail à part, base
+  `kantica_kan2`, front sur `http://localhost:5175`, navigateur et comptes de l'utilisateur, qui a fait lui-même chaque
+  geste chez les fournisseurs) :
+  - Facebook, première connexion : fenêtre de consentement de Facebook ouverte avec l'adresse de retour
+    `http://localhost:5175/…`, retour, confirmation, compte créé : en attente, sans mot de passe, rôle membre, lié à
+    `facebook` (identifiant de 16 chiffres), adresse rendue par Facebook et **non vérifiée**, mail de vérification en
+    file. Tout cela sans `FACEBOOK_PKCE`, code échangé en POST, `/me` avec `appsecret_proof`, Graph `v27.0` ;
+  - Facebook, reconnexion : Facebook redemande à chaque fois de continuer (« Vous vous êtes précédemment connecté(e) à
+    Kantica avec Facebook »), puis session ouverte sur le même compte, reconnu à son identifiant, sans doublon ;
+  - Google, liaison depuis « Comptes liés » (`POST /api/me/social-accounts/google/callback`) : ligne `google` créée
+    (identifiant de 21 chiffres, adresse, nom), compte inchangé, mail « Un compte Google est lié à votre compte » ; puis
+    déliaison (`DELETE /api/me/social-accounts/google`) : ligne retirée, session gardée, mail « n'est plus lié » relu
+    dans le journal ;
+  - Google, première connexion : page « Sélectionnez un compte » de Google (`prompt=select_account`, PKCE S256, nonce),
+    confirmation sans rien créer, puis compte créé : en attente, sans mot de passe, rôle membre, **adresse vérifiée
+    d'office** (Gmail), aucun mail ;
+  - Google, reconnexion : session ouverte sur le même compte, sans doublon ;
+  - aucun avertissement ni erreur dans `storage/logs/laravel.log` pendant ces essais.
+- **Préprod avec ses clés** (10 décembre 2026) : les quatre variables collées par l'utilisateur sur le service
+  `kantica-back` ; Railway a relancé le dernier déploiement sans rien reconstruire (voir « Source des services et incident
+  du 5 décembre 2026 »), `/version.txt` toujours égal au dernier commit de `develop` (`1bfdf33`) ;
+  `GET /api/auth/providers` rend `{"data":["google","facebook"]}`, aussi à travers le proxy du front ;
+  `POST /api/auth/google/redirect` et `/facebook/redirect` rendent l'adresse du fournisseur avec le bon `client_id` et
+  l'adresse de retour de la préprod ; `GET /api/me/social-accounts` répond pour une session admin déjà ouverte (deux
+  fournisseurs proposés, aucun lié).
+- **Non vérifié** : **une vraie connexion ou liaison en préprod** (l'utilisateur a choisi de ne pas la faire le
+  10 décembre 2026) : les deux secrets collés sur Railway n'y ont donc servi à aucun échange de code ; ce sont les lignes
+  du `.env` local, éprouvées en local. Avec les vrais fournisseurs, restent non essayés : la liaison à un compte existant
+  depuis l'écran de connexion (d'un appui ou par mot de passe), une identité déjà liée à un autre compte, un refus chez
+  le fournisseur, une identité Facebook sans adresse (`rerequest`), la liaison de Facebook depuis « Comptes liés », un
+  compte Google Workspace ou d'une autre adresse que Gmail, un téléphone. En préprod : une connexion par mot de passe
+  réussie depuis la migration (une session admin déjà ouverte dans le navigateur de l'utilisateur y fonctionne) ; et,
+  faute de SMTP (`MAIL_MAILER=log`), un compte créé par Facebook n'y reçoit pas son mail de vérification : son lien n'est
+  que dans le journal du service, et sans lui le compte, une fois validé, reçoit le 403 `EMAIL_NOT_VERIFIED`
+  (`EnsureAccountIsActive`), comme tout compte inscrit par mot de passe.
 
 ### Vocabulaire du répertoire (KAN-94, lot 5)
 
@@ -3256,10 +3311,11 @@ Le service `kantica-back` du projet Railway `kantica` (environnement `preprod`) 
 - Les mails partent dans les logs (`MAIL_MAILER=log`) tant qu'aucun SMTP n'est configuré, liens de réinitialisation du mot de passe
   compris (KAN-85).
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET` (KAN-2) : clés de la connexion par
-  Google et par Facebook. Un fournisseur n'est proposé que si ses deux clés sont définies ; **aucune n'est définie sur la
-  préprod au 6 décembre 2026** : les boutons n'y apparaissent pas. Les adresses de retour à déclarer chez chaque fournisseur
-  sont `{KANTICA_FRONT_URL}/auth/google/callback` et `/auth/facebook/callback`. Voir « Connexion par Google et par Facebook
-  (KAN-2) ».
+  Google et par Facebook. Un fournisseur n'est proposé que si ses deux clés sont définies ; **elles le sont sur la préprod
+  depuis le 10 décembre 2026** (collées par l'utilisateur) : les boutons y apparaissent. Les adresses de retour déclarées
+  chez chaque fournisseur sont `{KANTICA_FRONT_URL}/auth/google/callback` et `/auth/facebook/callback`. Google est en
+  mode « Testing » et l'application Meta n'est pas publiée : seuls les comptes inscrits chez eux s'y connectent. Voir
+  « Connexion par Google et par Facebook (KAN-2) ».
 
 Vérifié en local (image construite, migrations, compte admin, connexion, worker démarré). L'envoi réel de mails
 et l'import de membres sur Railway ne sont pas vérifiés.
@@ -3353,8 +3409,12 @@ simulés).
     de Railway), puis données de référence sans rien recréer (« 0 créé(s) ou mis à jour ») ; écran « Types de voix »
     revenu aux trois types de départ de chaque pupitre, sans S1 à B2. Aucun écran ne liste les rôles de la base (le
     tableau des droits suit `RoleName`) : le retrait de `secretaire` n'est vu que par la migration jouée.
-- **Non vérifié** : un changement de variable depuis le débranchement. Après un tel changement, comparer `/version.txt`
-  au dernier commit de `develop` ; s'il diffère, relancer la dernière exécution du workflow « Deploy ».
+- **Changement de variable depuis le débranchement, vérifié le 10 décembre 2026** : les quatre clés de KAN-2, collées
+  dans l'éditeur brut des variables du back, puis « Deploy ». Railway a relancé le dernier déploiement envoyé par le
+  workflow (raison « redeploy », en ligne en quinze secondes, sans construction) : `/version.txt` est resté égal au
+  dernier commit de `develop`, et son journal porte « Nothing to migrate » et des données de référence à « 0 créé(s) ou
+  mis à jour ». La consigne reste : après un tel changement, comparer `/version.txt` au dernier commit de `develop` ;
+  s'il diffère, relancer la dernière exécution du workflow « Deploy ».
 
 ## Dépendances (Composer)
 
