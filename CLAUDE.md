@@ -681,8 +681,10 @@ public function toDTO(): CheckInDTO
   jamais d'après la requête), qui transmet le code et le `state` à l'API.
   - **`state`** (`SocialStateStore`) : 48 caractères aléatoires créés par l'API, gardés dix minutes en cache avec le
     fournisseur, l'intention (`SocialIntent` : `login` ou `link`), le compte pour une liaison, l'adresse de retour, le
-    vérificateur PKCE et le nonce. Il ne sert qu'une fois (`Cache::pull`, que le retour soit accepté ou non) et seulement à
-    la demande qui l'a créé : même fournisseur, même intention, même compte. La clé du cache est son empreinte SHA-256.
+    vérificateur PKCE et le nonce. Il ne sert qu'une fois, que le retour soit accepté ou non, et seulement à la demande
+    qui l'a créé : même fournisseur, même intention, même compte. De deux retours arrivés ensemble avec le même `state`,
+    un seul l'obtient : une marque posée par `Cache::add`, atomique, comme pour le ticket (`Cache::pull` lit puis efface
+    en deux temps ; troisième revue de la PR). La clé du cache est son empreinte SHA-256.
     **Le front garde le `state` reçu et le compare à celui qui revient** : l'API, sans session, ne sait pas quel navigateur
     a fait la demande, et c'est ce contrôle qui empêche de faire entrer quelqu'un dans le compte d'un autre.
   - **PKCE** (S256, `App\Support\Pkce`) : toujours envoyé à Google ; à Facebook seulement si `FACEBOOK_PKCE` est vrai (Meta
@@ -691,8 +693,11 @@ public function toDTO(): CheckInDTO
     caractères aléatoires remis à l'écran. L'identité vérifiée ne repasse jamais par le navigateur ; cinq mots de passe
     faux détruisent le ticket. **Il n'ouvre qu'une session** (`SocialTicketStore::consume`, une marque posée par
     `Cache::add`, atomique ; revue de la PR) : de deux demandes de liaison arrivées ensemble, une seule reçoit un jeton,
-    l'autre un 422 `SOCIAL_TICKET_INVALID`. Il reste valable après un refus (mot de passe faux, mot de passe demandé,
-    409) : la personne corrige sa saisie, ou lie un autre compte, sans repasser par le fournisseur.
+    l'autre un 422 `SOCIAL_TICKET_INVALID` dont le message dit que le compte est lié et qu'on entre avec le fournisseur
+    (`SocialAuthException::ticketAlreadyUsed`, troisième revue de la PR : quand le ticket se révèle déjà servi, la
+    liaison est faite, par l'une ou par l'autre). Le ticket est consommé après la liaison, et non réservé avant : il
+    reste valable après un refus (mot de passe faux, mot de passe demandé, 409), sans chemin de libération à tenir, et
+    la personne corrige sa saisie, ou lie un autre compte, sans repasser par le fournisseur.
   - `state` et ticket s'écrivent dans le cache, donc par la connexion de la base (`CACHE_STORE=database`) : **ne jamais les
     appeler dans une transaction qui peut être annulée** (un `state` consommé reviendrait, un essai manqué ne serait pas
     compté, un ticket consommé resservirait).
@@ -817,10 +822,11 @@ public function toDTO(): CheckInDTO
 - **Refus** (`App\Exceptions\SocialAuthException`, corps `{message, code}` ; les messages, en français, nomment le
   fournisseur et s'affichent tels quels) : 404 `SOCIAL_PROVIDER_DISABLED` ; 422 `SOCIAL_STATE_INVALID` (expiré, déjà servi,
   autre fournisseur, autre intention, autre compte) ; 503 `SOCIAL_PROVIDER_FAILED` (pas de réponse, code refusé, jeton
-  d'identité refusé) ; 422 `SOCIAL_TICKET_INVALID` (expiré, cinq mots de passe faux, déjà servi à ouvrir une session, ou
-  liaison retirée au même instant) ; 409 `SOCIAL_IDENTITY_ALREADY_LINKED` et `SOCIAL_PROVIDER_ALREADY_LINKED` ; 422
-  `SOCIAL_EMAIL_MISSING` ; 409 `SOCIAL_EMAIL_TAKEN` ; 422 `SOCIAL_PASSWORD_REQUIRED` ; 404 `SOCIAL_ACCOUNT_NOT_LINKED` ; 409
-  `SOCIAL_LAST_LOGIN_METHOD` ; 429 `SOCIAL_TOO_MANY_ATTEMPTS` (dix mots de passe faux pour une adresse sur `social/link`,
+  d'identité refusé) ; 422 `SOCIAL_TICKET_INVALID` (expiré, cinq mots de passe faux, liaison retirée au même instant, ou
+  déjà servi à ouvrir une session : le message dit alors que le compte est lié) ; 409 `SOCIAL_IDENTITY_ALREADY_LINKED` et
+  `SOCIAL_PROVIDER_ALREADY_LINKED` ; 422 `SOCIAL_EMAIL_MISSING` ; 409 `SOCIAL_EMAIL_TAKEN` ; 422
+  `SOCIAL_PASSWORD_REQUIRED` ; 404 `SOCIAL_ACCOUNT_NOT_LINKED` ; 409 `SOCIAL_LAST_LOGIN_METHOD` ; 429
+  `SOCIAL_TOO_MANY_ATTEMPTS` (dix mots de passe faux pour une adresse sur `social/link`,
   avec `Retry-After`). Hors de cette exception : le 401 de Laravel (« Unauthenticated. ») quand la session d'une liaison
   ou d'une déliaison a été fermée pendant qu'elle attendait le verrou du compte.
   Limites d'appels, chacune avec son compteur : 60 par minute pour la liste des fournisseurs, 30 pour chaque `redirect` et
@@ -865,7 +871,7 @@ public function toDTO(): CheckInDTO
 - **Vérifié** (branche `feature/kan-2-connexion-google-facebook`) :
   - tests (fournisseurs simulés par `Http::fake()`, trait `FakesSocialProviders` ; `Http::preventStrayRequests()` : aucun
     appel réel) :
-    - `SocialLoginTest` (126) : fournisseurs proposés selon leurs clés ; adresse de départ de Google (`state`, nonce, PKCE)
+    - `SocialLoginTest` (127) : fournisseurs proposés selon leurs clés ; adresse de départ de Google (`state`, nonce, PKCE)
       et de Facebook (`rerequest`, PKCE seulement si configuré), adresse de retour lue dans la configuration ; échange du
       code (secret, vérificateur, `appsecret_proof`) ; `state` inconnu, déjà servi, expiré ou d'un autre fournisseur ; jeton
       d'identité refusé à chaque contrôle manqué ; réponses inutilisables ; panne journalisée sans secret ; adresse mal
@@ -885,7 +891,11 @@ public function toDTO(): CheckInDTO
       liaison de celui qui l'avait créé (422), liaison retirée avant l'ouverture de la session (aucun jeton), un ticket
       n'ouvre qu'une session, ticket encore valable après un refus et plus après une liaison ; après la relecture du
       front : compte trouvé quelle que soit la casse de l'adresse saisie, et, entre deux comptes qui ne diffèrent que par
-      la casse, celui de l'adresse exacte, sinon le plus ancien (ces deux tests échouent sans la correction) ;
+      la casse, celui de l'adresse exacte, sinon le plus ancien (ces deux tests échouent sans la correction) ; après la
+      troisième revue : de deux retours arrivés ensemble avec le même `state`, joués par un écouteur du cache
+      (`CacheHit`) qui consomme le `state` juste après sa lecture, un seul passe et l'autre est refusé avant tout appel
+      au fournisseur (ce test échoue avec `Cache::pull`) ; la demande de liaison écartée par un ticket déjà servi lit
+      que le compte est lié (message exact comparé) ;
     - `SocialAccountsTest` (36) : liste, fournisseur sans clés listé tant qu'il porte un compte, dernier moyen de connexion
       gardé ; compte validé exigé ; liaison par la session, sans rien retirer au compte ; demande envoyée deux fois : une
       liaison, un mail ; `state` propre au compte et à l'intention ; déliaison, autres sessions fermées, aucune après un
@@ -903,6 +913,8 @@ public function toDTO(): CheckInDTO
     ignorés sous SQLite, 2562 réussis sous PostgreSQL ; après la revue, `tests/Feature/Auth` sous SQLite (212 réussis, 1
     ignoré) et sous PostgreSQL (213 réussis), `vendor/bin/pint --test` ; après la seconde revue et la relecture du front,
     suite complète sous SQLite (2550 réussis, 29 ignorés) et sous PostgreSQL (2579 réussis), `vendor/bin/pint --test` ;
+    après la troisième revue, suite complète sous SQLite (2551 réussis, 29 ignorés) et sous PostgreSQL (2580 réussis),
+    `vendor/bin/pint --test` ;
   - base de dev (copie `kantica_kan2`) : les deux migrations jouées ; sans clés, `GET /api/auth/providers` rend une liste
     vide, à travers le proxy du front.
 - **Non vérifié** : une vraie connexion par Google et par Facebook (aucune clé créée au 6 décembre 2026 : la création du

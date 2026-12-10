@@ -79,6 +79,19 @@ class SocialAuthException extends HttpException
         return new self(422, 'Cette demande a expiré : recommencez la connexion.', self::TICKET_INVALID);
     }
 
+    // Ticket qui vient de servir : de deux demandes de liaison arrivées ensemble, l'autre a ouvert la session. L'identité est
+    // liée au compte, par l'une ou par l'autre : le message le dit, plutôt qu'une demande « expirée », et la personne entre
+    // avec le fournisseur (troisième revue de la PR)
+    public static function ticketAlreadyUsed(SocialProvider $provider): self
+    {
+        return new self(
+            422,
+            "Cette demande a déjà servi : votre compte {$provider->label()} est lié à votre compte Kantica. Connectez-vous avec "
+            ."{$provider->label()}.",
+            self::TICKET_INVALID,
+        );
+    }
+
     // Trop de mots de passe faux pour un même ticket : il est détruit
     public static function tooManyAttempts(): self
     {

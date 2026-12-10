@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Auth;
 
+use App\DTOs\Auth\SocialStateDTO;
+use App\Enums\SocialIntent;
 use App\Enums\SocialProvider;
 use App\Enums\UserStatus;
 use App\Exceptions\SocialAuthException;
@@ -10,13 +12,16 @@ use App\Models\User;
 use App\Notifications\SocialAccountLinkedNotification;
 use App\Notifications\VerifyEmailNotification;
 use App\Repositories\UserRepository;
+use App\Services\Social\SocialStateStore;
 use App\Services\Social\SocialTicketStore;
 use App\Support\Pkce;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Cache\Events\CacheHit;
 use Illuminate\Contracts\Hashing\Hasher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Hashing\HashManager;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -229,6 +234,30 @@ class SocialLoginTest extends TestCase
             ->assertJsonPath('code', SocialAuthException::STATE_INVALID);
 
         Http::assertSentCount(1);
+    }
+
+    public function test_a_state_serves_only_one_of_two_returns_that_arrive_together(): void
+    {
+        $start = $this->startLogin(SocialProvider::Google);
+        $this->googleReturns($start['query']['nonce']);
+        $other = null;
+
+        // Deux retours arrivent ensemble avec le même `state` : l'autre le consomme pendant que celui-ci, qui vient de le
+        // lire, ne l'a pas encore retiré
+        Event::listen(function (CacheHit $event) use ($start, &$other) {
+            if ($other === null && str_starts_with($event->key, 'social:state:')) {
+                // La consommation de l'autre relit le `state` : elle ne doit pas rappeler cet écouteur
+                $other = false;
+                $other = app(SocialStateStore::class)->consume($start['state'], SocialProvider::Google, SocialIntent::Login, null);
+            }
+        });
+
+        $this->postJson('/api/auth/google/callback', ['code' => 'code-google', 'state' => $start['state'],])
+            ->assertUnprocessable()
+            ->assertJsonPath('code', SocialAuthException::STATE_INVALID);
+
+        $this->assertInstanceOf(SocialStateDTO::class, $other);
+        Http::assertNothingSent();
     }
 
     public function test_a_state_is_valid_for_ten_minutes(): void
@@ -1602,10 +1631,12 @@ class SocialLoginTest extends TestCase
             $this->assertTrue(app(SocialTicketStore::class)->consume($ticket));
         });
 
+        // Le compte est lié, par l'autre demande : le refus le dit, au lieu d'une demande « expirée » (troisième revue)
         $this->postJson('/api/auth/social/link', ['ticket' => $ticket, 'mail' => 'hery@yahoo.fr', 'password' => 'password',])
             ->assertUnprocessable()
             ->assertExactJson([
-                'message' => 'Cette demande a expiré : recommencez la connexion.',
+                'message' => 'Cette demande a déjà servi : votre compte Facebook est lié à votre compte Kantica. Connectez-vous '
+                    .'avec Facebook.',
                 'code'    => SocialAuthException::TICKET_INVALID,
             ]);
 

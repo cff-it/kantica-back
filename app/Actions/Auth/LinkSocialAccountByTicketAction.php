@@ -33,7 +33,8 @@ use Illuminate\Validation\ValidationException;
  * délai (429), même avec le bon mot de passe. L'adresse est comptée qu'un compte la porte ou non, sans tenir compte de la
  * casse : le refus ne dit pas si elle a un compte.
  *
- * Le ticket ne sert qu'une fois (revue de la PR) : de deux demandes arrivées ensemble, une seule ouvre une session. Il reste
+ * Le ticket ne sert qu'une fois (revue de la PR) : de deux demandes arrivées ensemble, une seule ouvre une session, l'autre
+ * apprend que le compte est lié et que la personne peut entrer avec le fournisseur (422 `SOCIAL_TICKET_INVALID`). Il reste
  * valable après un refus (mot de passe faux, mot de passe demandé, compte déjà lié à un autre compte du fournisseur) : la
  * personne corrige sa saisie, ou lie un autre compte, sans repasser par le fournisseur.
  */
@@ -61,8 +62,11 @@ readonly class LinkSocialAccountByTicketAction
 
         ($this->link)($user, $identity, $withPassword ? SocialLinkProof::Password : SocialLinkProof::Provider);
 
+        // Le ticket n'est consommé qu'une fois la liaison faite : un refus (mot de passe faux, 409) le laisse valable, sans
+        // chemin de « libération » à tenir. De deux demandes arrivées ensemble, la seconde trouve donc l'identité liée
+        // (par l'autre, ou par elle juste avant) et le ticket déjà servi : le refus le lui dit
         if (!$this->tickets->consume($dto->ticket)) {
-            throw SocialAuthException::ticketInvalid();
+            throw SocialAuthException::ticketAlreadyUsed($identity->provider);
         }
 
         // Après la liaison, qui retire les jetons d'un compte dont l'adresse n'avait jamais été vérifiée. Pas de jeton : la
