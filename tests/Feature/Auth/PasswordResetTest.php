@@ -3,7 +3,9 @@
 namespace Tests\Feature\Auth;
 
 use App\Actions\Auth\ResetPasswordAction;
+use App\Enums\UserStatus;
 use App\Models\User;
+use App\Models\UserSocialAccount;
 use App\Notifications\ResetPasswordNotification;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -194,6 +196,76 @@ class PasswordResetTest extends TestCase
 
         $this->postJson('/api/auth/login', ['mail' => 'hanta@example.com', 'password' => self::NEW_PASSWORD,])->assertOk();
         $this->postJson('/api/auth/login', ['mail' => 'hanta@example.com', 'password' => 'password',])->assertUnauthorized();
+    }
+
+    // KAN-2 : le lien du mail prouve que la personne tient la boîte du compte, rien ne dit qui avait lié ses comptes Google et
+    // Facebook. Un nouveau mot de passe les délie donc tous : il suffit à reprendre un compte, comme avant les comptes liés
+    #[DataProvider('verificationStates')]
+    public function test_a_new_password_unlinks_the_google_and_facebook_accounts_and_says_so(bool $verified): void
+    {
+        $user = User::factory()->create(['mail' => 'hanta@example.com', 'email_verified_at' => $verified ? now() : null,]);
+        $other = User::factory()->create();
+
+        foreach ([[$user, 'google', 'compte-google-de-hanta',], [$user, 'facebook', 'compte-facebook',], [$other, 'google', 'autre-compte-google',],] as [$owner, $provider, $id]) {
+            UserSocialAccount::create(['user_id' => $owner->id, 'provider' => $provider, 'provider_user_id' => $id,]);
+        }
+
+        $this->postJson('/api/password/reset', $this->resetBody($user, Password::broker()->createToken($user)))
+            ->assertOk()
+            ->assertExactJson([
+                'message' => 'Votre mot de passe a été modifié. Par sécurité, les comptes Google et Facebook liés à votre compte '
+                    .'ont été déliés : vous pourrez les lier de nouveau. Vous pouvez vous connecter avec votre mot de passe.',
+            ]);
+
+        $this->assertSame(0, $user->socialAccounts()->count());
+        // Ceux des autres comptes ne bougent pas
+        $this->assertSame(1, $other->socialAccounts()->count());
+    }
+
+    /**
+     * @return array<string, array{0: bool}>
+     */
+    public static function verificationStates(): array
+    {
+        return ['adresse vérifiée' => [true,], 'adresse jamais vérifiée' => [false,],];
+    }
+
+    public function test_a_refused_new_password_unlinks_nothing(): void
+    {
+        $user = User::factory()->unverified()->create();
+        UserSocialAccount::create(['user_id' => $user->id, 'provider' => 'google', 'provider_user_id' => 'compte-google',]);
+        $token = Password::broker()->createToken($user);
+
+        $this->postJson('/api/password/reset', $this->resetBody($user, 'faux-jeton'))->assertUnprocessable();
+        $this->postJson('/api/password/reset', $this->resetBody($user, $token, 'court'))->assertUnprocessable();
+
+        $this->assertSame(1, $user->socialAccounts()->count());
+        $this->assertFalse($user->refresh()->hasVerifiedEmail());
+    }
+
+    // Le lien du mail prouve que la personne tient la boîte du compte : son adresse est vérifiée (KAN-2)
+    public function test_a_new_password_verifies_an_address_never_verified(): void
+    {
+        $this->freezeSecond();
+        $user = User::factory()->unverified()->pending()->create();
+
+        $this->travel(5)->minutes();
+        $this->postJson('/api/password/reset', $this->resetBody($user, Password::broker()->createToken($user)))->assertOk();
+
+        $this->assertTrue($user->refresh()->email_verified_at->equalTo(now()));
+        // Le compte reste en attente de validation par le bureau
+        $this->assertSame(UserStatus::Pending, $user->status);
+    }
+
+    public function test_a_new_password_keeps_the_date_of_a_verified_address(): void
+    {
+        $this->freezeSecond();
+        $user = User::factory()->create(['email_verified_at' => now()->subYear(),]);
+        $verifiedAt = $user->email_verified_at;
+
+        $this->postJson('/api/password/reset', $this->resetBody($user, Password::broker()->createToken($user)))->assertOk();
+
+        $this->assertTrue($user->refresh()->email_verified_at->equalTo($verifiedAt));
     }
 
     public function test_a_link_serves_only_once(): void

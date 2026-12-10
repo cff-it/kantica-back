@@ -1,0 +1,51 @@
+meta {
+  name: social-redirect
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/auth/{{socialProvider}}/redirect
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {}
+}
+
+script:pre-request {
+  if (!bru.getVar("socialProvider")) {
+    bru.setVar("socialProvider", "google");
+  }
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("socialState", res.body.state);
+  }
+}
+
+tests {
+  test("adresse du fournisseur et state", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.url).to.be.a("string");
+    expect(res.body.state).to.have.lengthOf(48);
+  });
+}
+
+docs {
+  Départ vers Google ou Facebook pour se connecter (KAN-2). Sans connexion, 30 requêtes par minute.
+
+  `socialProvider` : `google` (par défaut) ou `facebook`. La réponse donne `url`, l'adresse du fournisseur à ouvrir dans un
+  navigateur, et `state`, rangé dans `socialState`. Le `state` vaut dix minutes et ne sert qu'une fois.
+
+  Après s'être identifié, le navigateur revient sur `{KANTICA_FRONT_URL}/auth/{fournisseur}/callback?code=…&state=…` : copier
+  le paramètre `code` dans la variable `socialCode`, puis lancer `social-callback`.
+
+  Facebook seulement : `{"rerequest": true}` redemande l'adresse email à une personne qui l'a refusée.
+}

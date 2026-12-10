@@ -1,0 +1,55 @@
+meta {
+  name: social-link
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/auth/social/link
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "ticket": "{{socialTicket}}",
+    "mail": "{{memberMail}}",
+    "password": "{{memberPassword}}"
+  }
+}
+
+script:pre-request {
+  if (!bru.getVar("socialTicket") && bru.runner && bru.runner.skipRequest) {
+    bru.runner.skipRequest();
+  }
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("token", res.body.token);
+  }
+}
+
+tests {
+  test("compte lié et connecté", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.token).to.be.a("string");
+  });
+}
+
+docs {
+  Lie l'identité gardée sous le ticket à un compte existant, puis le connecte (KAN-2). Sans connexion, 10 requêtes par minute.
+
+  - Avec `mail` et `password` : ceux du compte Kantica, comme à la connexion. Cinq mots de passe faux détruisent le ticket.
+    Dix mots de passe faux en quinze minutes pour une même adresse, quels que soient les tickets : elle attend la fin du
+    délai (429 `SOCIAL_TOO_MANY_ATTEMPTS`, en-tête `Retry-After`), même avec le bon mot de passe.
+  - Sans eux (`{"ticket": "…"}`) : seulement quand `link_without_password` était vrai au retour du fournisseur (Google fait
+    foi pour l'adresse du compte). Sinon 422 `SOCIAL_PASSWORD_REQUIRED`.
+
+  Refus : identité déjà liée à un autre compte (409 `SOCIAL_IDENTITY_ALREADY_LINKED`), compte qui a déjà un autre compte de
+  ce fournisseur (409 `SOCIAL_PROVIDER_ALREADY_LINKED`). Le compte reçoit un mail qui l'informe de la liaison.
+}

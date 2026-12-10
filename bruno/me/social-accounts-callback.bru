@@ -1,0 +1,39 @@
+meta {
+  name: social-accounts-callback
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/me/social-accounts/{{socialProvider}}/callback
+  body: json
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "code": "{{socialCode}}",
+    "state": "{{socialState}}"
+  }
+}
+
+script:pre-request {
+  if (!bru.getVar("socialCode") && bru.runner && bru.runner.skipRequest) {
+    bru.runner.skipRequest();
+  }
+}
+
+docs {
+  Retour du fournisseur après `social-accounts-redirect` (KAN-2) : l'identité est liée au compte connecté, qui reçoit un mail.
+  Réponse : « Comptes liés », à jour (comme `social-accounts`).
+
+  409 `SOCIAL_IDENTITY_ALREADY_LINKED` si ce compte Google ou Facebook est déjà lié à un autre compte Kantica.
+}

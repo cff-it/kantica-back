@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\RoleName;
+use App\Enums\SocialProvider;
 use App\Http\Controllers\AttendanceHistoryController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ChoirSettingsController;
@@ -28,6 +29,8 @@ use App\Http\Controllers\PreferencesController;
 use App\Http\Controllers\PublicMassController;
 use App\Http\Controllers\RankingController;
 use App\Http\Controllers\RoleController;
+use App\Http\Controllers\SocialAccountController;
+use App\Http\Controllers\SocialAuthController;
 use App\Http\Controllers\SongCategoryController;
 use App\Http\Controllers\SongController;
 use App\Http\Controllers\SongScoreController;
@@ -60,6 +63,24 @@ Route::prefix('auth')->group(function () {
 });
 
 Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
+
+// ── Connexion par Google ou Facebook (KAN-2) ────────────────────────────
+// Sans connexion. Flux « code d'autorisation » par redirection de la page : l'écran demande l'adresse du fournisseur
+// (`redirect`), y envoie le navigateur, puis transmet le code et le `state` revenus sur le front (`callback`). Identité déjà
+// liée : jeton de connexion. Sinon un ticket, avec lequel la personne crée son compte (`social/register`) ou lie le sien
+// (`social/link`) : un compte existant n'est jamais lié sans elle. Un fournisseur sans clés répond 404 (code
+// `SOCIAL_PROVIDER_DISABLED`), un autre nom 404 (contrainte). Chaque route a son compteur, comme le mot de passe oublié
+Route::prefix('auth')->group(function () {
+    Route::get('/providers', [SocialAuthController::class, 'providers'])->middleware('throttle:60,1,social-providers');
+    Route::post('/social/register', [SocialAuthController::class, 'register'])->middleware('throttle:5,1,social-register');
+    Route::post('/social/link', [SocialAuthController::class, 'link'])->middleware('throttle:10,1,social-link');
+    Route::post('/{provider}/redirect', [SocialAuthController::class, 'redirect'])
+        ->whereIn('provider', SocialProvider::values())
+        ->middleware('throttle:30,1,social-redirect');
+    Route::post('/{provider}/callback', [SocialAuthController::class, 'callback'])
+        ->whereIn('provider', SocialProvider::values())
+        ->middleware('throttle:30,1,social-callback');
+});
 
 // ── Mot de passe oublié (KAN-85) ────────────────────────────────────────
 // Sans connexion. La demande répond de même que l'adresse ait un compte ou non ; le lien du mail mène au front
@@ -523,6 +544,21 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
     // Celles du compte connecté : informations de la liste du répertoire, thème, taille du texte des paroles
     Route::get('/me/preferences', [PreferencesController::class, 'show']);
     Route::patch('/me/preferences', [PreferencesController::class, 'update']);
+
+    // ── Comptes liés (KAN-2) ────────────────────────────────────────────
+    // Comptes Google et Facebook du compte connecté : liste, liaison (départ vers le fournisseur, puis retour avec le code
+    // et le `state`, qui ne vaut que pour ce compte) et déliaison, refusée (409) si c'est le dernier moyen de connexion
+    Route::prefix('me/social-accounts')->group(function () {
+        Route::get('/', [SocialAccountController::class, 'index']);
+        Route::post('/{provider}/redirect', [SocialAccountController::class, 'redirect'])
+            ->whereIn('provider', SocialProvider::values())
+            ->middleware('throttle:30,1,social-account-redirect');
+        Route::post('/{provider}/callback', [SocialAccountController::class, 'callback'])
+            ->whereIn('provider', SocialProvider::values())
+            ->middleware('throttle:30,1,social-account-callback');
+        Route::delete('/{provider}', [SocialAccountController::class, 'destroy'])
+            ->whereIn('provider', SocialProvider::values());
+    });
 
     // ── Classements (KAN-3, KAN-26) ─────────────────────────────────────
     // Lecture seule pour les trois rôles (porte `view-rankings`, RankingPolicy) : 403 pour un compte sans rôle

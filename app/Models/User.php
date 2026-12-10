@@ -22,11 +22,10 @@ use Spatie\Permission\Traits\HasRoles;
  * @property int $id
  * @property string $uuid
  * @property string|null $mail null pour un membre ajouté sans adresse par le bureau : ni connexion ni mail
- * @property int|null $facebook_id
  * @property string|null $last_name
  * @property string|null $nick_name
  * @property string|null $token
- * @property string $password
+ * @property string|null $password null pour un compte créé par Google ou Facebook (KAN-2), tant qu'il n'en a pas choisi
  * @property UserStatus $status
  * @property Carbon|null $email_verified_at
  * @property Carbon $created_at
@@ -41,7 +40,6 @@ class User extends Authenticatable implements MustVerifyEmail
         'mail',
         'last_name',
         'nick_name',
-        'facebook_id',
         'token',
         'password',
         'status',
@@ -150,5 +148,11 @@ class User extends Authenticatable implements MustVerifyEmail
     public function externals(): HasMany
     {
         return $this->hasMany(External::class, 'member_id');
+    }
+
+    // Comptes Google et Facebook liés (KAN-2) : un par fournisseur au plus
+    public function socialAccounts(): HasMany
+    {
+        return $this->hasMany(UserSocialAccount::class);
     }
 }

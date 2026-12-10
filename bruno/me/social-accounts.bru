@@ -1,0 +1,34 @@
+meta {
+  name: social-accounts
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/me/social-accounts
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("une ligne par fournisseur proposé", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data).to.be.an("array");
+  });
+}
+
+docs {
+  « Comptes liés » du compte connecté (KAN-2) : une ligne par fournisseur proposé, `{provider, available, linked, email, name,
+  linked_at, can_unlink}`. Compte validé seulement.
+
+  `can_unlink` est faux quand ce compte lié est le dernier moyen de connexion (pas de mot de passe, pas d'autre compte lié).
+  Un fournisseur qui n'a plus ses clés n'est listé que s'il porte encore un compte lié (`available` faux).
+}
