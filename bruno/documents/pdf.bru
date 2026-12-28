@@ -1,0 +1,30 @@
+meta {
+  name: pdf
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/documents/{{documentUuid}}/pdf
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("PDF", function () {
+    expect(res.status).to.equal(200);
+    expect(res.headers["content-type"]).to.contain("application/pdf");
+  });
+}
+
+docs {
+  PDF d'un document rédigé, fabriqué à la demande (30 par minute et par compte). PDF importé : 422, il s'ouvre par `file.url`.
+}

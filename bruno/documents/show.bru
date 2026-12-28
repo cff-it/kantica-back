@@ -1,0 +1,31 @@
+meta {
+  name: show
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/documents/{{documentUuid}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("document et contenu", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.can).to.have.property("update");
+  });
+}
+
+docs {
+  Un document, son `content` (null pour un PDF importé) et `can.update`. Un brouillon répond 404 à qui ne gère pas la
+  documentation.
+}

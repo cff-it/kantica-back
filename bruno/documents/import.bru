@@ -1,0 +1,45 @@
+meta {
+  name: import
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/documents
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:multipart-form {
+  title: Statuts
+  document_category_id: {{documentCategoryId}}
+  file: @file(documents/document.pdf)
+}
+
+script:post-response {
+  if (res.status === 201) {
+    bru.setVar("importedDocumentUuid", res.body.data.uuid);
+  }
+}
+
+tests {
+  test("PDF importé", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.data.kind).to.equal("imported");
+    expect(res.body.data.file.url).to.match(/^\/api\/documents\/[^/]+\/file\?/);
+  });
+}
+
+docs {
+  Importe un PDF tel quel, en brouillon (droit « gérer la documentation ») : multipart, `file` de 10 Mo au plus, type reconnu
+  sur le contenu, avec les champs de `create`. `file.url` : adresse signée et relative, sans jeton, valable 120 minutes (10
+  pour un brouillon).
+}

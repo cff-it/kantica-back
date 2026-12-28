@@ -192,6 +192,7 @@ public function toDTO(): CheckInDTO
 | **Membres & rôles** | `ListMembersAction` (`GET /api/members?search=&voice=&page=`, 20 par page, `page` bornée à 100 000 comme la liste des rôles : voir « Rôles (KAN-35) »), `CreateUser`, `AssignRole`, `AssignMassRole`, `AssignVoiceAction` (`PUT /api/members/{member}/voice`, KAN-34 : pupitre seul, 422 sans fiche, type de voix effacé si le pupitre change ; KAN-116 : `type`), `ValidateMemberAction` (`POST /api/members/{member}/validate`) ; `{member}` et `{user}` sont l'UUID du compte, rôle « Bureau » au lieu de « Secrétaire » (KAN-113) ; commissions et droits (KAN-114) : `ListCommissionsAction`, `CreateCommissionAction`, `UpdateCommissionAction`, `DeleteCommissionAction`, `SetCommissionMembersAction`, `SetCommissionRightsAction` (`/api/commissions`), `ListRoleRightsAction`, `SetRoleRightsAction` (`/api/roles`), `ShowCurrentUserAction` (`GET /api/me` avec `rights`) ; types de voix de chaque pupitre (KAN-116) : `ListVoiceTypesAction`, `CreateVoiceTypeAction`, `UpdateVoiceTypeAction`, `DeleteVoiceTypeAction` (`/api/voice-types`) ; externes (KAN-115 : famille, invités, musiciens, sans compte) : `ListExternalsAction`, `CreateExternalAction`, `UpdateExternalAction`, `DeleteExternalAction` (`/api/externals`) |
 | **Événements** | `ListEventsAction` (`GET /api/events?period=upcoming\|past&type=&page=`, KAN-118 : « À venir » et « Passés »), `GetEventAction` (`GET /api/events/{event}`, KAN-118 : fiche pour tout membre), `CreateEventAction` (`POST /api/events`, KAN-12 ; KAN-117 : type et lieu en table, responsable), `UpdateEventAction`, `SetEventCancellationAction` et `DeleteEventAction` (`PUT /api/events/{event}`, `PUT …/cancellation`, `DELETE /api/events/{event}`, KAN-117), `ListEventTypesAction` et `SaveEventTypesAction` (`GET` et `PUT /api/event-types`, KAN-117), `ListPlacesAction`, `SavePlaceAction`, `DeletePlaceAction` (`/api/places`, KAN-117) ; `{event}` est l'UUID de l'événement depuis KAN-117, inscriptions (KAN-119) : `SaveOwnSubscriptionAction`, `CancelOwnSubscriptionAction` (`PUT /api/events/{event}/subscription` et `…/subscription/cancellation`), `ListEventSubscriptionsAction` (`GET /api/events/{event}/subscriptions`), `ListAttendanceOverviewAction` (`GET /api/events/attendance-overview`, KAN-12 : choix de l'événement en trois groupes), `ListEventAttendancesAction` (`GET /api/events/{event}/attendances`, KAN-12 : liste de saisie des présences), `RecordAttendancesAction` (`PUT /api/events/{event}/attendances`, KAN-12 : liste complète des présents, synchronisée), `GetOwnAttendanceHistoryAction` (`GET /api/me/attendances`, KAN-22 : historique de présence du membre connecté), `ListEventHistoryAction` (`GET /api/events/{event}/history`, KAN-123 : historique des modifications, écrit par `EventHistoryService`) |
 | **Classements** | `GetAttendanceRankingAction` (`GET /api/rankings/attendance`, KAN-3 et KAN-122 : Top 7 de la présence aux répétitions depuis janvier 2023), `GetAnimationRankingAction` (`GET /api/rankings/animation`, KAN-26 : Top 3 de l'animation), `BuildRankingAction` (rangs et départage, commun aux classements), `SetMassAnimatorsAction` (`PUT /api/masses/{mass}/animators`, KAN-26 : animateurs d'une messe) |
+| **Documentation** | `ListDocumentsAction`, `ShowDocumentAction`, `CreateDocumentAction`, `UpdateDocumentInfoAction`, `UpdateDocumentContentAction`, `ReplaceDocumentFileAction`, `SetDocumentPublicationAction`, `DeleteDocumentAction`, `OpenDocumentFileAction`, `ExportDocumentPdfAction` (`/api/documents`), `ListDocumentCategoriesAction`, `SaveDocumentCategoryAction`, `DeleteDocumentCategoryAction` (`/api/document-categories`) |
 | **Cotisations** | `ListEventDuesAction`, `RecordDuesPaymentAction`, `CancelDuesPaymentAction` (`GET /api/events/{event}/dues`, `POST …/dues/payments`, `PUT …/dues/payments/{payment}/cancellation`, KAN-120 : tableau des cotisations d'un événement, paiements annulés sans être effacés), `ListMyDuesAction` (`GET /api/me/dues`, KAN-120 : « Mes cotisations ») ; remplacent `CreateEventPayment` et `RecordUserPayment` |
 
 ---
@@ -283,18 +284,18 @@ public function toDTO(): CheckInDTO
 
 ### Commissions et droits (KAN-114, lot 7)
 
-- Décisions du cadrage du lot 7 (4 décembre 2026) : **huit droits** (`App\Enums\PermissionName`, une permission Spatie
+- Décisions du cadrage du lot 7 (4 décembre 2026) : **huit droits**, neuf depuis « Documentation » (`App\Enums\PermissionName`, une permission Spatie
   chacun, garde `web`) : `manage_songs` (gérer le répertoire : chants, catégories, livrets, messes chantées, libellés des
   strophes), `upload_scores` (déposer des partitions : dépôt, masquage, retrait, partitions masquées visibles),
   `edit_masses` (modifier les messes : création, duplication, modification, éléments, composition, lectures, statut ;
   supprimer celles qu'on a créées), `configure_masses` (régler les messes : structure, heure habituelle, animateurs),
   `manage_members` (gérer les membres : liste, fiches, ajout, voix, validation, export, import), `manage_events` (gérer les
   événements : création, inscriptions), `record_attendances` (saisir les présences, pointage), `track_dues` (suivre les
-  cotisations). Les droits d'un compte sont **ceux de son rôle plus ceux de ses commissions** ; **l'admin les a tous,
+  cotisations), `manage_documents` (gérer la documentation, donné à aucun rôle au départ). Les droits d'un compte sont **ceux de son rôle plus ceux de ses commissions** ; **l'admin les a tous,
   toujours**, sans permission enregistrée. Le front masque, le back refuse. Rôles, commissions et tableau des droits : admin
   seul.
-- **Droits de départ** (`PermissionName::startingRoles`) : Membre = modifier les messes ; Bureau = tout sauf le répertoire
-  et les partitions. Ils reproduisent le fonctionnement d'avant. Étape « Droits » de `app:deploy` (`SyncPermissionsAction`,
+- **Droits de départ** (`PermissionName::startingRoles`) : Membre = modifier les messes ; Bureau = tout sauf le répertoire,
+  les partitions et la documentation. Ils reproduisent le fonctionnement d'avant. Étape « Droits » de `app:deploy` (`SyncPermissionsAction`,
   après « Rôles », aussi dans `RoleSeeder`) : crée les droits manquants, et un droit ne reçoit ses rôles de départ **qu'à sa
   création** (dans la même transaction) : un droit retiré par l'admin n'est jamais redonné au déploiement suivant. Un droit
   ajouté par une version future arrivera de même avec ses rôles de départ. Les permissions sont lues en base, jamais dans
@@ -3239,6 +3240,43 @@ public function toDTO(): CheckInDTO
   adresse en 405, une route inconnue en 404.
 - **Non vérifié** : en préprod, un historique lu avec un compte (la table part vide : rien n'est repris d'avant le
   déploiement).
+
+### Documentation
+
+- **Besoin** (validé le 28 décembre 2026) : les documents que tous les membres doivent connaître (statuts, règlement, codes de
+  conduite) et les informations pratiques des événements. Tous les rôles lisent ; une commission rédige, importe, classe et
+  publie, avec le droit **`manage_documents`** (« gérer la documentation »). Il n'est donné à **aucun rôle au départ** :
+  `app:deploy` le crée, l'admin l'a toujours et le donne à la commission dans « Commissions et droits ».
+- **Tables** : `document_categories` (`name`, `code` ; « Vie courante » et « Événementiel », insérées par la migration ;
+  `code` = `event` pour la seconde, clé stable) et `documents` (`uuid`, titre, description, `kind` `written` ou `imported`,
+  `content` JSON, fichier, catégorie, événement facultatif, `version`, `published_at`).
+- **Droits** (`DocumentPolicy`) : `viewAny` pour les trois rôles, `manage` avec le droit. Sans le droit : 403 avant tout 404 ;
+  un brouillon répond 404 et n'est pas dans la liste. `Route::bind('document')` cherche par UUID.
+- **Routes** : `GET /api/documents` (`?event={uuid}`), `GET /{uuid}`, `POST` (JSON, ou multipart avec `file`), `PUT /{uuid}`
+  (informations), `PUT …/content`, `PUT …/publication`, `POST …/file`, `DELETE`, `GET …/pdf`, `GET …/file` (adresse signée,
+  sans jeton) ; `/api/document-categories`. La liste est **complète**, sans pagination ni filtre de catégorie : quelques dizaines
+  de documents, que le front filtre à la frappe.
+- **Contenu** (`App\Support\DocumentContent`) : le JSON de l'éditeur du front (TipTap), 1 Mo au plus. Seuls les éléments et les
+  styles connus passent : un élément inconnu ou mal placé est refusé (422), un style ou un attribut inconnu est retiré
+  (collages de Word). Liens `http(s)`, `mailto:` et `tel:` seulement. **Ajouter un élément à l'éditeur** : l'ajouter aussi ici, dans
+  `DocumentHtml` (export) et, côté front, dans `DocumentContentView`.
+- **Deux personnes à la fois** : `version` part avec chaque modification du texte ou des informations ; dépassée, **409** et rien
+  n'est enregistré.
+- **Publication** : un document naît en brouillon ; un document vide ne se publie pas, et un document publié ne se vide pas (422).
+- **Export** (`ExportDocumentPdfAction`, dompdf, vue `exports/document`) : HTML construit et échappé par `DocumentHtml`, jamais
+  celui du navigateur. `isFontSubsettingEnabled` : sans lui, les polices entières font passer un document de 67 Ko à 1,3 Mo.
+- **PDF importé** : 10 Mo au plus, type lu dans le contenu, disque `config('kantica.documents.disk')` ; ouvert par une adresse
+  signée, relative, de 120 minutes (10 pour un brouillon), sur le modèle des partitions (KAN-100). La version modifiable d'un
+  PDF est faite par le front, qui en lit le texte et crée un nouveau document : le back n'a rien de particulier.
+- **Catégories** : nom unique sans casse ni accents ; suppression refusée (422 `category`) si elle a des documents, ou pour
+  « Événementiel ». `event_uuid` n'est accepté qu'avec cette catégorie.
+- `bootstrap/app.php` : `content.*` échappe à `TrimStrings`, qui collerait les mots de part et d'autre d'un style.
+- Requêtes Bruno `documents/*` (lancer `categories` d'abord ; `import` envoie `documents/document.pdf`).
+- **Vérifié** : `DocumentsTest`, `DocumentCategoriesTest`, `DocumentFilesTest`, `DocumentContentTest`, `UserRightsTest` ; suite
+  complète sous SQLite ; `pint --test` ; à l'écran, avec le vrai back local (voir le `CLAUDE.md` du front).
+  Sous Windows, `SlideDeckZipAdapterTest::test_the_temporary_file_of_an_image_is_removed_once_the_archive_is_closed` échoue
+  sans rapport : `tempnam` n'y garde que trois lettres du préfixe cherché.
+- **Non vérifié** : PostgreSQL (Docker arrêté), les requêtes Bruno, la préprod.
 
 ### Animateurs d'une messe et Top 3 de l'animation (KAN-26)
 

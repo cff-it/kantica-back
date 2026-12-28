@@ -1,0 +1,50 @@
+meta {
+  name: content
+  type: http
+  seq: 6
+}
+
+put {
+  url: {{baseUrl}}/documents/{{documentUuid}}/content
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "version": {{documentVersion}},
+    "content": {
+      "type": "doc",
+      "content": [
+        { "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "Présences" }] },
+        { "type": "paragraph", "content": [{ "type": "text", "text": "Chacun prévient de son absence." }] }
+      ]
+    }
+  }
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("documentVersion", res.body.data.version);
+  }
+}
+
+tests {
+  test("texte enregistré", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data.content.type).to.equal("doc");
+  });
+}
+
+docs {
+  Enregistre le texte d'un document rédigé (droit « gérer la documentation »). `version` : celle lue avant de modifier ; si le
+  document a changé depuis, **409** et rien n'est enregistré. Vider un document publié : 422.
+}

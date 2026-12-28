@@ -3,7 +3,7 @@
 namespace App\Enums;
 
 /**
- * Les huit droits (KAN-114, décisions du cadrage du lot 7) : une permission Spatie chacun (garde `web`). Un compte a ceux de
+ * Les neuf droits (KAN-114, décisions du cadrage du lot 7 ; `manage_documents` depuis le menu « Documentation ») : une permission Spatie chacun (garde `web`). Un compte a ceux de
  * son rôle et ceux de ses commissions ; l'admin les a tous, toujours (UserRightsService). L'ordre des cas est celui de `rights`
  * dans `GET /api/me` et des listes de droits des réponses.
  */
@@ -25,6 +25,8 @@ enum PermissionName: string
     case RecordAttendances = 'record_attendances';
     // Cotisations d'un événement
     case TrackDues = 'track_dues';
+    // Documentation : documents (brouillons compris), PDF importés et catégories
+    case ManageDocuments = 'manage_documents';
 
     /**
      * Rôles qui reçoivent le droit à sa création (SyncPermissionsAction), une seule fois : ces droits de départ reproduisent
@@ -36,7 +38,8 @@ enum PermissionName: string
     public function startingRoles(): array
     {
         return match ($this) {
-            self::ManageSongs, self::UploadScores => [],
+            // `ManageDocuments` : à une commission, que l'admin choisit
+            self::ManageSongs, self::UploadScores, self::ManageDocuments => [],
             self::EditMasses => [RoleName::Bureau, RoleName::Member,],
             self::ConfigureMasses,
             self::ManageMembers,

@@ -1,0 +1,33 @@
+meta {
+  name: file-replace
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/documents/{{importedDocumentUuid}}/file
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:multipart-form {
+  file: @file(documents/document.pdf)
+}
+
+tests {
+  test("PDF remplacé", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Remplace le PDF d'un document importé (droit « gérer la documentation ») ; l'ancien fichier est supprimé.
+}

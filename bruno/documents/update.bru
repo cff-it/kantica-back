@@ -1,0 +1,45 @@
+meta {
+  name: update
+  type: http
+  seq: 7
+}
+
+put {
+  url: {{baseUrl}}/documents/{{documentUuid}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "title": "Code de conduite des choristes",
+    "description": null,
+    "document_category_id": {{documentCategoryId}},
+    "version": {{documentVersion}}
+  }
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("documentVersion", res.body.data.version);
+  }
+}
+
+tests {
+  test("informations enregistrées", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Titre, description, catégorie et événement (droit « gérer la documentation »). Mêmes règles que `create`, et `version` comme
+  `content` (409).
+}

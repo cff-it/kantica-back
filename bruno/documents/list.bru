@@ -1,0 +1,31 @@
+meta {
+  name: list
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/documents
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("liste des documents", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.data).to.be.an("array");
+  });
+}
+
+docs {
+  Tous les documents, par titre, sans pagination ni filtre de catégorie (le front filtre). `?event={uuid}` : ceux d'un
+  événement. Les brouillons ne sont envoyés qu'avec le droit « gérer la documentation ».
+}

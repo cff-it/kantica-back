@@ -1,0 +1,51 @@
+meta {
+  name: create
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/documents
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "title": "Code de conduite",
+    "description": "Les règles de vie de la chorale.",
+    "document_category_id": {{documentCategoryId}}
+  }
+}
+
+script:post-response {
+  if (res.status === 201) {
+    bru.setVar("documentUuid", res.body.data.uuid);
+    bru.setVar("documentVersion", res.body.data.version);
+  }
+}
+
+tests {
+  test("document créé, en brouillon", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.data.kind).to.equal("written");
+    expect(res.body.data.published_at).to.equal(null);
+  });
+}
+
+docs {
+  Ajoute un document à rédiger, toujours en brouillon (droit « gérer la documentation »). Lancer d'abord `categories`.
+
+  - `title` (150 caractères), `description` facultative (500), `document_category_id`
+  - `event_uuid` facultatif, seulement avec la catégorie « Événementiel » (422 sinon)
+  - `content` facultatif : le JSON de l'éditeur (TipTap), 1 Mo au plus ; un élément inconnu est refusé, un style inconnu est
+    retiré (`App\Support\DocumentContent`)
+}

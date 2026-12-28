@@ -6,6 +6,7 @@ use App\Models\UserProfile;
 use App\Policies\MemberProfilePolicy;
 use App\Policies\RankingPolicy;
 use App\Policies\RightsPolicy;
+use App\Repositories\DocumentRepository;
 use App\Repositories\EventRepository;
 use App\Repositories\MassRepository;
 use App\Repositories\UserRepository;
@@ -52,6 +53,9 @@ class AppServiceProvider extends ServiceProvider
 
         // KAN-117 : même traduction pour les événements (`/api/events/{event}` et ses sous-routes)
         Route::bind('event', fn (string $value) => app(EventRepository::class)->idForUuid($value) ?? 0);
+
+        // Documentation : même traduction (`/api/documents/{document}`)
+        Route::bind('document', fn (string $value) => app(DocumentRepository::class)->idForUuid($value) ?? 0);
 
         // KAN-113 : même traduction pour les comptes (`/api/members/{member}`, `/api/users/{user}`, lien de vérification de
         // l'adresse). Un contrôleur qui attend un `User` le reçoit ensuite par la liaison implicite, sur cet identifiant

@@ -86,6 +86,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | PDF de la documentation
+    |--------------------------------------------------------------------------
+    |
+    | Disque des PDF importés dans le menu « Documentation » : par défaut celui des partitions (`local` : sa racine
+    | storage/app/private est sur le volume durable de la préprod Railway). Comme une partition, un PDF s'ouvre par une adresse
+    | signée de courte durée ; celle d'un brouillon, émise pour qui gère la documentation, vaut moins longtemps.
+    |
+    */
+
+    'documents' => [
+        'disk'              => env('KANTICA_DOCUMENTS_DISK', env('KANTICA_SCORES_DISK', 'local')),
+        'url_minutes'       => (int) env('KANTICA_DOCUMENTS_URL_MINUTES', 120),
+        'draft_url_minutes' => (int) env('KANTICA_DOCUMENTS_DRAFT_URL_MINUTES', 10),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Début des classements
     |--------------------------------------------------------------------------
     |

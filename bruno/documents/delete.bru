@@ -1,0 +1,29 @@
+meta {
+  name: delete
+  type: http
+  seq: 14
+}
+
+delete {
+  url: {{baseUrl}}/documents/{{documentUuid}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("document supprimé", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Supprime un document et son fichier, définitivement (droit « gérer la documentation »).
+}
