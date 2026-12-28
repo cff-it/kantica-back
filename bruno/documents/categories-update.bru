@@ -1,0 +1,35 @@
+meta {
+  name: categories-update
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{baseUrl}}/document-categories/{{addedDocumentCategoryId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "name": "Vie administrative"
+  }
+}
+
+tests {
+  test("catégorie renommée", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Renomme une catégorie (droit « gérer la documentation »), « Événementiel » compris : elle garde son `code`.
+}

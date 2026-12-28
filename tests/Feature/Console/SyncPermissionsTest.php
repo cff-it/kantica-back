@@ -13,7 +13,7 @@ use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
-// Étape « Droits » de `app:deploy` (KAN-114) : les huit droits existent, et un droit reçoit ses rôles de départ à sa création
+// Étape « Droits » de `app:deploy` (KAN-114) : les droits existent, et un droit reçoit ses rôles de départ à sa création
 // seulement ; ensuite, seul l'admin les règle (tableau des droits)
 class SyncPermissionsTest extends TestCase
 {
@@ -77,7 +77,7 @@ class SyncPermissionsTest extends TestCase
 
     // Un cache de Spatie périmé ne fait pas échouer l'étape (revue de la PR) : un droit déjà en base mais absent du cache (rempli
     // par l'ancien conteneur pendant le déploiement précédent) n'est pas recréé, ce que refuserait l'index unique. Le cache est
-    // vidé à la fin : il rend les huit droits
+    // vidé à la fin : il rend tous les droits
     public function test_a_stale_permission_cache_does_not_break_the_step(): void
     {
         app(SyncRolesAction::class)();

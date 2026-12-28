@@ -283,7 +283,7 @@ class CommissionsTest extends TestCase
             'inconnu'     => [['rights' => ['manage_rights',],], 'rights.0', 'Ce droit n\'existe pas.',],
             'pas texte'   => [['rights' => [3,],], 'rights.0', 'Chaque droit doit être un texte.',],
             'en double'   => [['rights' => ['track_dues', 'track_dues',],], 'rights.0', 'Un droit est choisi deux fois.',],
-            'trop'        => [['rights' => array_fill(0, 9, 'track_dues'),], 'rights', 'Il n\'existe que 8 droits.',],
+            'trop'        => [['rights' => array_fill(0, 10, 'track_dues'),], 'rights', 'Il n\'existe que 9 droits.',],
         ];
     }
 

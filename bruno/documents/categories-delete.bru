@@ -1,0 +1,30 @@
+meta {
+  name: categories-delete
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{baseUrl}}/document-categories/{{addedDocumentCategoryId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("catégorie supprimée", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Supprime une catégorie vide (droit « gérer la documentation »). 422 (`category`) si elle a encore des documents, ou pour
+  « Événementiel ».
+}

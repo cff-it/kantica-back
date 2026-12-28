@@ -6,6 +6,8 @@ use App\Http\Controllers\AttendanceHistoryController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ChoirSettingsController;
 use App\Http\Controllers\CommissionController;
+use App\Http\Controllers\DocumentCategoryController;
+use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\EventDuesController;
@@ -38,6 +40,7 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserImportController;
 use App\Http\Controllers\VoiceTypeController;
 use App\Models\ChoirSetting;
+use App\Models\Document;
 use App\Models\Event;
 use App\Models\External;
 use App\Models\Libretto;
@@ -112,6 +115,13 @@ Route::get('/scores/{score}/file', [SongScoreController::class, 'file'])
     ->where('score', '[0-9]{1,18}')
     ->middleware(['signed:relative', 'throttle:60,1',])
     ->name('scores.file');
+
+// ── PDF importé de la documentation ────────────────────────────────────
+// Comme une partition : nouvel onglet sans jeton, adresse signée, relative et de courte durée (DocumentFileUrl)
+Route::get('/documents/{document}/file', [DocumentController::class, 'file'])
+    ->whereUuid('document')
+    ->middleware(['signed:relative', 'throttle:60,1,document-file',])
+    ->name('documents.file');
 
 // Lien signé envoyé par email : ouvert sans token. `{user}` est l'UUID du compte depuis KAN-113 (traduit en identifiant
 // par `Route::bind`, puis le compte est chargé par la liaison implicite)
@@ -567,5 +577,43 @@ Route::middleware(['auth:sanctum', 'account.active',])->group(function () {
         Route::get('/attendance', [RankingController::class, 'attendance']);
         // Top 3 de l'animation (KAN-26, US-14) : messes animées depuis le 1er janvier 2023
         Route::get('/animation', [RankingController::class, 'animation']);
+    });
+
+    // ── Documentation ───────────────────────────────────────────────────
+    // Lecture des documents publiés pour tout membre ; brouillons, écriture et catégories avec le droit « gérer la
+    // documentation ». `{document}` est l'UUID du document. Chaque route contrôle le droit avec la classe : 403 avant tout 404
+    Route::prefix('documents')->group(function () {
+        Route::get('/', [DocumentController::class, 'index'])->can('viewAny', Document::class);
+        Route::post('/', [DocumentController::class, 'store'])->can('manage', Document::class);
+        Route::get('/{document}', [DocumentController::class, 'show'])
+            ->whereUuid('document')
+            ->can('viewAny', Document::class);
+        // Mise en page coûteuse : 30 exports par minute et par compte
+        Route::get('/{document}/pdf', [DocumentController::class, 'pdf'])
+            ->whereUuid('document')
+            ->can('viewAny', Document::class)
+            ->middleware('throttle:30,1,document-pdf');
+        Route::put('/{document}', [DocumentController::class, 'update'])
+            ->whereUuid('document')
+            ->can('manage', Document::class);
+        Route::put('/{document}/content', [DocumentController::class, 'updateContent'])
+            ->whereUuid('document')
+            ->can('manage', Document::class);
+        Route::post('/{document}/file', [DocumentController::class, 'replaceFile'])
+            ->whereUuid('document')
+            ->can('manage', Document::class);
+        Route::put('/{document}/publication', [DocumentController::class, 'publish'])
+            ->whereUuid('document')
+            ->can('manage', Document::class);
+        Route::delete('/{document}', [DocumentController::class, 'destroy'])
+            ->whereUuid('document')
+            ->can('manage', Document::class);
+    });
+
+    Route::prefix('document-categories')->where(['category' => '[0-9]{1,18}',])->group(function () {
+        Route::get('/', [DocumentCategoryController::class, 'index'])->can('viewAny', Document::class);
+        Route::post('/', [DocumentCategoryController::class, 'store'])->can('manage', Document::class);
+        Route::put('/{category}', [DocumentCategoryController::class, 'update'])->can('manage', Document::class);
+        Route::delete('/{category}', [DocumentCategoryController::class, 'destroy'])->can('manage', Document::class);
     });
 });

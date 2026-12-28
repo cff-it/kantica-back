@@ -100,6 +100,11 @@ class UserRightsTest extends TestCase
                 fn (self $test) => $test->getJson('/api/events/'.Event::factory()->create()->uuid.'/dues'),
                 200,
             ],
+            'gérer la documentation' => [
+                PermissionName::ManageDocuments,
+                fn (self $test) => $test->postJson('/api/document-categories', ['name' => 'Textes officiels',]),
+                201,
+            ],
         ];
     }
 
