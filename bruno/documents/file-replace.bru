@@ -20,6 +20,13 @@ headers {
 
 body:multipart-form {
   file: @file(documents/document.pdf)
+  version: {{importedDocumentVersion}}
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("importedDocumentVersion", res.body.data.version);
+  }
 }
 
 tests {
@@ -29,5 +36,6 @@ tests {
 }
 
 docs {
-  Remplace le PDF d'un document importé (droit « gérer la documentation ») ; l'ancien fichier est supprimé.
+  Remplace le PDF d'un document importé (droit « gérer la documentation ») ; l'ancien fichier est supprimé. `version`
+  dépassée : 409.
 }

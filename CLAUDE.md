@@ -3260,8 +3260,9 @@ public function toDTO(): CheckInDTO
   styles connus passent : un élément inconnu ou mal placé est refusé (422), un style ou un attribut inconnu est retiré
   (collages de Word). Liens `http(s)`, `mailto:` et `tel:` seulement. **Ajouter un élément à l'éditeur** : l'ajouter aussi ici, dans
   `DocumentHtml` (export) et, côté front, dans `DocumentContentView`.
-- **Deux personnes à la fois** : `version` part avec chaque modification du texte ou des informations ; dépassée, **409** et rien
-  n'est enregistré.
+- **Deux personnes à la fois** : `version` part avec chaque modification (texte, informations, publication, remplacement du
+  PDF) ; dépassée, **409** et rien n'est enregistré. Publier la fait avancer : un texte ouvert en brouillon ne s'enregistre pas
+  sans savoir que les membres le lisent.
 - **Publication** : un document naît en brouillon ; un document vide ne se publie pas, et un document publié ne se vide pas (422).
 - **Export** (`ExportDocumentPdfAction`, dompdf, vue `exports/document`) : HTML construit et échappé par `DocumentHtml`, jamais
   celui du navigateur. `isFontSubsettingEnabled` : sans lui, les polices entières font passer un document de 67 Ko à 1,3 Mo.

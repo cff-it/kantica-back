@@ -76,7 +76,13 @@ class DocumentController extends Controller
         ReplaceDocumentFileAction $replace,
         ShowDocumentAction $show,
     ): DocumentDetailResource {
-        $replace($document, $request->document(), $request->documentName(), (int) $request->user()->id);
+        $replace(
+            $document,
+            $request->document(),
+            $request->documentName(),
+            $request->integer('version'),
+            (int) $request->user()->id,
+        );
 
         return DocumentDetailResource::make($show($document, true));
     }
@@ -87,7 +93,7 @@ class DocumentController extends Controller
         SetDocumentPublicationAction $publish,
         ShowDocumentAction $show,
     ): DocumentDetailResource {
-        $publish($document, $request->boolean('published'));
+        $publish($document, $request->boolean('published'), $request->integer('version'));
 
         return DocumentDetailResource::make($show($document, true));
     }

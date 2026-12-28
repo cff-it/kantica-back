@@ -38,11 +38,18 @@ class DocumentFilingService
             ]);
         }
 
+        $eventId = $info->eventUuid === null ? null : $this->events->idForUuid($info->eventUuid);
+
+        // Supprimé depuis la validation de la requête : l'enregistrer sans événement le ferait sans le dire
+        if ($info->eventUuid !== null && $eventId === null) {
+            throw ValidationException::withMessages(['event_uuid' => ['Cet événement n\'existe plus.',],]);
+        }
+
         return [
             'title'                => $info->title,
             'description'          => $info->description,
             'document_category_id' => $category->id,
-            'event_id'             => $info->eventUuid === null ? null : $this->events->idForUuid($info->eventUuid),
+            'event_id'             => $eventId,
         ];
     }
 

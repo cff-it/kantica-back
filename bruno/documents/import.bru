@@ -27,6 +27,7 @@ body:multipart-form {
 script:post-response {
   if (res.status === 201) {
     bru.setVar("importedDocumentUuid", res.body.data.uuid);
+    bru.setVar("importedDocumentVersion", res.body.data.version);
   }
 }
 

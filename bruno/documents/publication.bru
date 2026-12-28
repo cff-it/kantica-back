@@ -20,7 +20,14 @@ headers {
 
 body:json {
   {
-    "published": true
+    "published": true,
+    "version": {{documentVersion}}
+  }
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("documentVersion", res.body.data.version);
   }
 }
 
@@ -33,5 +40,5 @@ tests {
 
 docs {
   Publie (`true`) ou repasse en brouillon (`false`) un document (droit « gérer la documentation »). Document vide : 422
-  (`published`).
+  (`published`). `version` comme `content` : dépassée, 409 ; elle augmente quand l'état change.
 }

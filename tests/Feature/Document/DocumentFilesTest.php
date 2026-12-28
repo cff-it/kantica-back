@@ -34,7 +34,7 @@ class DocumentFilesTest extends TestCase
             ->assertJsonPath('data.file.name', 'Statuts 2026.pdf')
             ->assertJsonPath('data.published_at', null)
             ->json('data');
-        $this->putJson("/api/documents/{$data['uuid']}/publication", ['published' => true,])->assertOk();
+        $this->putJson("/api/documents/{$data['uuid']}/publication", ['published' => true, 'version' => 1,])->assertOk();
 
         $this->actingAsMember();
         $url = $this->getJson('/api/documents')->assertOk()->json('data.0.file.url');
@@ -60,10 +60,11 @@ class DocumentFilesTest extends TestCase
         $draft = $this->import()->json('data');
         $this->get($draft['file']['url'])->assertOk();
 
-        $published = $this->putJson("/api/documents/{$draft['uuid']}/publication", ['published' => true,])->json('data.file.url');
+        $published = $this->putJson("/api/documents/{$draft['uuid']}/publication", ['published' => true, 'version' => 1,])
+            ->json('data.file.url');
         $this->assertStringNotContainsString('draft', $published);
         $this->get($published)->assertOk();
-        $this->putJson("/api/documents/{$draft['uuid']}/publication", ['published' => false,])->assertOk();
+        $this->putJson("/api/documents/{$draft['uuid']}/publication", ['published' => false, 'version' => 2,])->assertOk();
         $this->get($published)->assertNotFound()->assertSee('Ce document n\'est plus disponible.', false);
 
         $this->travel(11)->minutes();
@@ -104,10 +105,16 @@ class DocumentFilesTest extends TestCase
         $uuid = $this->import()->json('data.uuid');
         $old = Document::sole()->file_path;
 
-        $this->post("/api/documents/{$uuid}/file", ['file' => self::pdf('v2.pdf'),], ['Accept' => 'application/json',])
+        $replace = fn (array $body) => $this->post("/api/documents/{$uuid}/file", $body, ['Accept' => 'application/json',]);
+        $replace(['file' => self::pdf('v2.pdf'), 'version' => 1,])
             ->assertOk()
             ->assertJsonPath('data.file.name', 'v2.pdf')
             ->assertJsonPath('data.version', 2);
+
+        // Une page périmée ne remplace rien, et son fichier n'est pas gardé
+        $replace(['file' => self::pdf('v3.pdf'), 'version' => 1,])->assertConflict();
+        $replace(['file' => self::pdf('v3.pdf'),])->assertUnprocessable()->assertJsonValidationErrors('version');
+        $this->assertSame('v2.pdf', Document::sole()->file_name);
 
         Storage::disk('local')->assertMissing($old);
         $this->assertSame([Document::sole()->file_path,], Storage::disk('local')->allFiles());
@@ -120,7 +127,7 @@ class DocumentFilesTest extends TestCase
         $written = $this->document();
         $imported = $this->import()->json('data.uuid');
 
-        $this->post("/api/documents/{$written->uuid}/file", ['file' => self::pdf(),], ['Accept' => 'application/json',])
+        $this->post("/api/documents/{$written->uuid}/file", ['file' => self::pdf(), 'version' => 1,], ['Accept' => 'application/json',])
             ->assertUnprocessable()->assertJsonValidationErrors('file');
         $this->assertCount(1, Storage::disk('local')->allFiles());
         $this->putJson("/api/documents/{$imported}/content", ['content' => self::text('a'), 'version' => 1,])

@@ -97,7 +97,7 @@ class DocumentsTest extends TestCase
         $this->assertSame($user->id, Document::sole()->created_by);
 
         // Vide, il ne se publie pas
-        $this->putJson("/api/documents/{$uuid}/publication", ['published' => true,])
+        $this->putJson("/api/documents/{$uuid}/publication", ['published' => true, 'version' => 1,])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('published');
 
@@ -111,10 +111,10 @@ class DocumentsTest extends TestCase
             ->assertJsonPath('data.content', $content)
             ->assertJsonPath('data.version', 2);
 
-        $this->assertNotNull($this->putJson("/api/documents/{$uuid}/publication", ['published' => true,])
+        $this->assertNotNull($this->putJson("/api/documents/{$uuid}/publication", ['published' => true, 'version' => 2,])
             ->assertOk()->json('data.published_at'));
-        $this->putJson("/api/documents/{$uuid}/publication", ['published' => false,])
-            ->assertOk()->assertJsonPath('data.published_at', null);
+        $this->putJson("/api/documents/{$uuid}/publication", ['published' => false, 'version' => 3,])
+            ->assertOk()->assertJsonPath('data.published_at', null)->assertJsonPath('data.version', 4);
     }
 
     // Reprise du texte d'un PDF : le document est créé avec son contenu
@@ -167,6 +167,42 @@ class DocumentsTest extends TestCase
             'event_uuid'           => Event::factory()->create()->uuid,
         ])->assertUnprocessable()->assertJsonValidationErrors('event_uuid');
         $this->assertSame(0, Document::count());
+    }
+
+    // L'événement disparaît entre la validation et l'enregistrement : rien n'est enregistré sans lui
+    public function test_an_event_deleted_meanwhile_is_refused(): void
+    {
+        $this->actingAsManager();
+        $event = Event::factory()->create();
+        DB::listen(function ($query) use ($event): void {
+            if (str_starts_with($query->sql, 'select count(*)') && str_contains($query->sql, 'events')) {
+                Event::query()->whereKey($event->id)->delete();
+            }
+        });
+
+        $this->postJson('/api/documents', [
+            'title'                => 'Sortie',
+            'document_category_id' => DocumentCategory::firstWhere('code', 'event')->id,
+            'event_uuid'           => $event->uuid,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['event_uuid' => 'Cet événement n\'existe plus.',]);
+        $this->assertSame(0, Document::count());
+    }
+
+    // Publier compte comme une modification : une page périmée ne publie pas, et un texte ouvert avant ne s'enregistre pas
+    public function test_the_publication_checks_and_changes_the_version(): void
+    {
+        $document = $this->document();
+        $this->actingAsManager();
+        $url = "/api/documents/{$document->uuid}";
+
+        $this->putJson("{$url}/publication", ['published' => false,])->assertUnprocessable()->assertJsonValidationErrors('version');
+        $this->putJson("{$url}/publication", ['published' => false, 'version' => 1,])->assertOk()->assertJsonPath('data.version', 2);
+        $this->putJson("{$url}/publication", ['published' => true, 'version' => 1,])->assertConflict();
+        $this->putJson("{$url}/content", ['content' => self::text('Périmé'), 'version' => 1,])->assertConflict();
+        $this->assertNull($document->fresh()->published_at);
+
+        // Déjà en brouillon : rien ne change
+        $this->putJson("{$url}/publication", ['published' => false, 'version' => 2,])->assertOk()->assertJsonPath('data.version', 2);
     }
 
     // Deux personnes ont ouvert la version 1 : la seconde n'écrase pas l'enregistrement de la première

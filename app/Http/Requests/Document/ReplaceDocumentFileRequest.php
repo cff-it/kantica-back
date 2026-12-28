@@ -12,12 +12,15 @@ class ReplaceDocumentFileRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['file' => ['required', ...$this->fileRules(),],];
+        return [
+            'file'    => ['required', ...$this->fileRules(),],
+            'version' => ['required', 'integer', 'min:1',],
+        ];
     }
 
     public function messages(): array
     {
-        return $this->fileMessages();
+        return [...$this->fileMessages(), 'version.*' => 'La version du document est obligatoire.',];
     }
 
     public function document(): UploadedFile
